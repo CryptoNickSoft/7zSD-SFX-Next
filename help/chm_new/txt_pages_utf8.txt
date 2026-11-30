@@ -15,4 +15,5 @@ history_s.html	История изменений: стабильные верс�
 extractonly.html	Сценарии в контейнере
 fileops.html	Файловые операции
 portable.html	Портативный профиль и реестр
+porting.html	Портирование программ: пошагово
 download.html	Ссылки для загрузки

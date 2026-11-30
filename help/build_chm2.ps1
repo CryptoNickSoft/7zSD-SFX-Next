@@ -25,6 +25,7 @@ W1251 (Join-Path $w "extractonly.html") (FixCharset (U8 "extractonly_page_utf8.h
 W1251 (Join-Path $w "antivirus.html") (FixCharset (U8 "antivirus_page_utf8.html"))
 W1251 (Join-Path $w "fileops.html") (FixCharset (U8 "fileops_page_utf8.html"))
 W1251 (Join-Path $w "portable.html") (FixCharset (U8 "portable_page_utf8.html"))
+W1251 (Join-Path $w "porting.html") (FixCharset (U8 "porting_page_utf8.html"))
 
 $p = Join-Path $w "parameters.html"
 $t = R1251 $p
@@ -170,6 +171,7 @@ $h = InsertAfterLocal $h "loader.html" (U8 "toc_extractonly_utf8.txt")
 $h = InsertAfterLocal $h "extractonly.html" (U8 "toc_antivirus_utf8.txt")
 $h = InsertAfterLocal $h "antivirus.html" (U8 "toc_fileops_utf8.txt")
 $h = InsertAfterLocal $h "fileops.html" (U8 "toc_portable_utf8.txt")
+$h = InsertAfterLocal $h "portable.html" (U8 "toc_porting_utf8.txt")
 # --- TOC entries for the new functions (inserted into the parameters book) ---
 function New-TocEntry([string]$name)
 {

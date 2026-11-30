@@ -1,0 +1,492 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Портирование программ: пошаговое руководство</TITLE>
+</HEAD>
+<BODY class=main>
+
+<H2>Портирование программ: пошаговое руководство</H2>
+
+<P>Эта страница - практическое руководство. Она объясняет, как превратить обычную
+программу для Windows в портативную с помощью SFX-модуля: что писать в конфиг,
+в каком порядке всё происходит и что делать, если настройки «не сохраняются»
+или, наоборот, «протекают» на компьютер.</P>
+
+<P>Примеры можно копировать целиком: каждый - законченный конфиг.</P>
+
+<H3>1. Что значит «портативная программа»</H3>
+
+<P>Обычная программа при первом запуске создаёт на компьютере три вида следов:</P>
+
+<UL>
+<LI>файлы в своём каталоге (часто в <TT>Program Files</TT> - туда писать нельзя);</LI>
+<LI>файлы в профиле пользователя (<TT>%APPDATA%</TT>, <TT>%LOCALAPPDATA%</TT>,
+<TT>%USERPROFILE%</TT>);</LI>
+<LI>записи в реестре (почти всегда <TT>HKCU\Software\...</TT>).</LI>
+</UL>
+
+<P>Портативная программа хранит всё это рядом с собой - на флешке, в сетевой папке
+или просто в отдельном каталоге, - и после выхода не оставляет следов на машине.</P>
+
+<P>SFX-модуль решает задачу в два приёма: <B>до запуска</B> подкладывает программе её
+настройки, а <B>после выхода</B> забирает изменения обратно и убирает временные записи.
+Это тот же подход, что у <I>PortableApps.com Launcher</I>, но без отдельного лаунчера:
+всё делает сам самораспаковывающийся архив.</P>
+
+<P><B>Чего модуль не делает.</B> Он не виртуализирует систему (как ThinApp, Cameyo
+или Turbo Studio) и не перехватывает обращения программы к файлам и реестру. Он
+работает «снимками»: снять состояние до, сравнить или восстановить после. Поэтому
+программы, которым нужны права администратора, службы, драйверы или запись в
+<TT>HKLM</TT>, портативными не станут - см. раздел <A href="#limits">Ограничения</A>.</P>
+
+<H3>2. Как это происходит по шагам</H3>
+
+<PRE class=pre40>
+1. извлечение архива во временную папку
+2. предусловия        RequireAdmin / RequireOS / RequireOnline / RequireDotNet / RequireJava
+3. снимок            RegistryRestore (что было до нас) и RegistryDelta (что было в ключе)
+4. накат настроек    RegistrySave → Registry → DataDir → LinkDir → PathRestore → IniWrite
+5. окружение         Env / EnvUnset / TempDir
+6. запуск            RunProgram (при портативных параметрах модуль ждёт завершения)
+7. ожидание          WaitProcess (фоновые процессы программы)
+8. сохранение        DataDir обратно → RegistrySave → RegistryDelta → RegistryExport
+9. уборка            RegistryCleanup → RegistryRestore, откат PathRestore
+10. финал            RunAfter → SystemRefresh → удаление временной папки
+</PRE>
+
+<P>Из этой схемы следуют два практических правила:</P>
+
+<UL>
+<LI>всё, что программа записала <B>в свои файлы и в перечисленные ключи реестра</B>,
+сохранится; всё, что она записала в неизвестные места, останется на машине;</LI>
+<LI>если программа не завершилась (осталась в трее, запустила фоновый процесс),
+модуль не дождётся её и заберёт данные слишком рано. Для этого есть
+<TT>WaitProcess</TT>.</LI>
+</UL>
+
+<H3>3. Три уровня портативности</H3>
+
+<TABLE class=main cellspacing=1 cellpadding=4 border=0>
+<TR><TH class=main>Уровень</TH><TH class=main>Когда подходит</TH><TH class=main>Что использовать</TH></TR>
+<TR><TD class=main>Простой</TD>
+<TD class=main>Программа не хранит настроек или хранит их в своей папке</TD>
+<TD class=main><TT>InstallPath</TT>, <TT>RunProgram</TT></TD></TR>
+<TR><TD class=main>Средний</TD>
+<TD class=main>Настройки в реестре <TT>HKCU</TT> и в <TT>%APPDATA%</TT></TD>
+<TD class=main><TT>DataDir</TT>, <TT>RegistrySave</TT>, <TT>RegistryCleanup</TT>, <TT>RegistryRestore</TT></TD></TR>
+<TR><TD class=main>Полный</TD>
+<TD class=main>Программа «расползается» по профилю, пишет в чужие папки, тянет зависимости</TD>
+<TD class=main><TT>PortableApp</TT>, <TT>PortableProfile</TT>, <TT>RegistryDelta</TT>, <TT>LinkDir</TT>, <TT>PathRestore</TT>, <TT>Env</TT></TD></TR>
+</TABLE>
+
+<P>Начинайте с простого уровня: часто хватает первых двух строк конфига.</P>
+
+<H3>4. Быстрый старт: минимальный конфиг</H3>
+
+<P>Программа <TT>App.exe</TT> лежит в архиве рядом с конфигом, настроек не имеет.
+Нужно распаковать её в выбранную папку и запустить.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="Моя программа"
+GUIMode="2"
+InstallPath="%ProgramFiles%\\Моя программа"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P>Как это прочитать:</P>
+
+<UL>
+<LI><TT>InstallPath</TT> - куда распаковать. <TT>%ProgramFiles%</TT> подставляется
+из системы; можно указать <TT>"%SystemDrive%\Tools\MyApp"</TT> или папку рядом с
+архивом через <TT>%SFXFolder%</TT>;</LI>
+<LI><TT>RunProgram</TT> - что запустить после распаковки. Голое имя ищется в папке
+распаковки;</LI>
+<LI><TT>GUIMode="2"</TT> - без окон и вопросов, тихая установка.</LI>
+</UL>
+
+<P>Такой архив уже удобен, но он <B>не портативный</B>: программа запишет настройки
+в профиль пользователя. Дальше - как это исправить.</P>
+
+<H3>5. Четыре места, куда пишут программы</H3>
+
+<P>Прежде чем что-то настраивать, найдите ответ на вопрос «а куда именно пишет эта
+программа». Практический способ: запустить её на чистой машине (или в песочнице)
+и посмотреть программой <I>Regshot</I> и <I>Process Monitor</I>. Обычно картина
+попадает в один из четырёх случаев.</P>
+
+<TABLE class=main cellspacing=1 cellpadding=4 border=0>
+<TR><TH class=main>Куда пишет</TH><TH class=main>Чем лечить</TH></TR>
+<TR><TD class=main>Своя папка (рядом с exe)</TD>
+<TD class=main>ничего не нужно, либо <TT>InstallPath</TT> на флешку</TD></TR>
+<TR><TD class=main><TT>%APPDATA%</TT>, <TT>%LOCALAPPDATA%</TT></TD>
+<TD class=main><TT>DataDir</TT> + <TT>PortableProfile</TT></TD></TR>
+<TR><TD class=main>Реестр <TT>HKCU</TT></TD>
+<TD class=main><TT>RegistrySave</TT> / <TT>RegistryDelta</TT> / <TT>RegistryRestore</TT></TD></TR>
+<TR><TD class=main>Чужие папки: <TT>%USERPROFILE%\.config</TT>, <TT>%ProgramData%</TT></TD>
+<TD class=main><TT>LinkDir</TT> или <TT>PathRestore</TT></TD></TR>
+</TABLE>
+
+<H3>6. Кирпичи: параметры портативности</H3>
+
+<TABLE class=main cellspacing=1 cellpadding=4 border=0>
+<TR><TH class=main>Параметр</TH><TH class=main>Что делает</TH></TR>
+<TR><TD class=main><TT>DataDir</TT></TD>
+<TD class=main>Папка настроек рядом с пакетом. Относительный путь считается от папки архива.</TD></TR>
+<TR><TD class=main><TT>RegistrySave</TT></TD>
+<TD class=main>Сохраняет указанные ключи в <TT>DataDir\settings\portable.reg</TT> и загружает их при следующем запуске.</TD></TR>
+<TR><TD class=main><TT>RegistryRestore</TT></TD>
+<TD class=main>Снимает состояние ключей до запуска и возвращает его после выхода.</TD></TR>
+<TR><TD class=main><TT>RegistryCleanup</TT></TD>
+<TD class=main>Удаляет перечисленные ключи после выхода.</TD></TR>
+<TR><TD class=main><TT>RegistryDelta</TT></TD>
+<TD class=main>Сам сравнивает состояние ключа до и после и записывает только изменения - без ручного перечисления значений.</TD></TR>
+<TR><TD class=main><TT>RegistryApply</TT></TD>
+<TD class=main><TT>missing</TT> - применять сохранённое, только если ключа ещё нет; <TT>always</TT> - всегда.</TD></TR>
+<TR><TD class=main><TT>RegistryRestoreScope</TT></TD>
+<TD class=main><TT>values</TT> - откатывать только значения, оставляя чужие подключи.</TD></TR>
+<TR><TD class=main><TT>PortableApp</TT></TD>
+<TD class=main>Одной строкой включает портативный режим и задаёт корень реестра, например <TT>Vendor\App</TT>.</TD></TR>
+<TR><TD class=main><TT>PortableProfile</TT></TD>
+<TD class=main>Подменяет <TT>APPDATA</TT> и <TT>LOCALAPPDATA</TT> на <TT>Data\Profile</TT>.</TD></TR>
+<TR><TD class=main><TT>PortableExclude</TT></TD>
+<TD class=main>Что не копировать обратно: кеши и логи, например <TT>"cache;*.log"</TT>.</TD></TR>
+<TR><TD class=main><TT>LinkDir</TT></TD>
+<TD class=main>Подменяет каталог точкой монтирования (junction): данные лежат в <TT>Data</TT>, программа видит обычную папку.</TD></TR>
+<TR><TD class=main><TT>PathRestore</TT></TD>
+<TD class=main>Снимок файлов и папок до запуска и откат после выхода; переживает падение.</TD></TR>
+<TR><TD class=main><TT>Env</TT>, <TT>EnvUnset</TT></TD>
+<TD class=main>Переменные окружения для программы: задать, изменить, убрать.</TD></TR>
+<TR><TD class=main><TT>TempDir</TT></TD>
+<TD class=main>Своя временная папка: <TT>"1"</TT> - <TT>Data\Temp</TT>, либо явный путь.</TD></TR>
+<TR><TD class=main><TT>WaitProcess</TT></TD>
+<TD class=main>Дождаться завершения фоновых процессов по маске перед сохранением и откатом.</TD></TR>
+<TR><TD class=main><TT>IniWrite</TT></TD>
+<TD class=main>Записать значение в ini-файл: <TT>файл|секция|ключ|значение</TT>.</TD></TR>
+<TR><TD class=main><TT>LockTimeout</TT></TD>
+<TD class=main>Сколько ждать освобождения <TT>DataDir</TT>, если пакет уже запущен.</TD></TR>
+</TABLE>
+
+<H3>7. Рецепты</H3>
+
+<H3>7.1. Программа без настроек: просто распаковать и запустить</H3>
+
+<P>Подходит для утилит, которые ничего не сохраняют. Данные не оставляет, ничего
+настраивать не нужно.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="Утилита"
+GUIMode="2"
+RunProgram="tool.exe"
+;!@InstallEnd@!
+</PRE>
+
+<H3>7.2. Настройки рядом с программой</H3>
+
+<P>Программа хранит всё в своей папке. Распакуем на флешку и запустим оттуда -
+настройки останутся рядом.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="Редактор"
+GUIMode="2"
+InstallPath="%SFXFolder%\\Editor"
+RunProgram="editor.exe"
+;!@InstallEnd@!
+</PRE>
+
+<H3>7.3. Классика: реестр и <TT>%APPDATA%</TT></H3>
+
+<P>Самый частый случай. Программа пишет настройки в <TT>HKCU\Software\Vendor\App</TT>
+и в <TT>%APPDATA%\App</TT>. Нужно: сохранить ключ в пакете, вернуть систему в исходное
+состояние и подложить программе её профиль.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="Моя программа"
+GUIMode="2"
+DataDir="Data"
+RegistrySave="HKCU\Software\Vendor\App"
+RegistryCleanup="HKCU\Software\Vendor\App"
+RegistryRestore="HKCU\Software\Vendor\App"
+PortableProfile="1"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P>Что произойдёт при первом запуске:</P>
+
+<UL>
+<LI>модуль снимет «до»-состояние ключа (<TT>RegistryRestore</TT>);</LI>
+<LI>перенесёт <TT>%APPDATA%\App</TT> в <TT>Data\Profile</TT> (если папки ещё нет -
+создаст);</LI>
+<LI>запустит программу и дождётся её;</LI>
+<LI>сохранит ключ в <TT>Data\settings\portable.reg</TT>;</LI>
+<LI>удалит ключ из системы и вернёт то, что было до запуска.</LI>
+</UL>
+
+<H3>7.4. Полный портативный профиль</H3>
+
+<P>Когда программа активно пишет в профиль, удобнее включить портативный режим
+целиком: временная папка, профиль, очистка и самоудаление exe.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="Портативная программа"
+GUIMode="2"
+PortableApp="Vendor\App"
+DataDir="Data"
+PortableProfile="1"
+TempDir="1"
+PortableExclude="cache;*.log;*.tmp"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P><TT>PortableApp</TT> задаёт корень реестра и включает портативный режим;
+<TT>PortableExclude</TT> не даёт копировать обратно кеш и логи, иначе папка
+<TT>Data</TT> растёт с каждым запуском.</P>
+
+<H3>7.5. Автоопределение изменений: <TT>RegistryDelta</TT></H3>
+
+<P>Если непонятно, какие именно значения пишет программа, перечислять их не нужно.
+Укажите корень - модуль сам найдёт изменения и сохранит их.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="Моя программа"
+GUIMode="2"
+DataDir="Data"
+RegistryDelta="HKCU\Software\Vendor\App"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P>После выхода изменённые и новые значения окажутся в <TT>portable.reg</TT>, а ключ
+вернётся в исходное состояние. При следующем запуске они загрузятся автоматически.</P>
+
+<H3>7.6. Программа пишет в домашнюю папку: <TT>LinkDir</TT></H3>
+
+<P>Некоторые программы упорно используют <TT>%USERPROFILE%\.config\app</TT>.
+Вместо отката файлов проще подменить каталог ссылкой: данные будут лежать в
+<TT>Data\config</TT>, а программа будет думать, что пишет в профиль.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="Моя программа"
+GUIMode="2"
+DataDir="Data"
+LinkDir="%USERPROFILE%\\.config\\app=%SFXFolder%\\Data\\config"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P>Ссылка создаётся без прав администратора. Если по пути уже есть данные, модуль
+перенесёт их в целевую папку.</P>
+
+<H3>7.7. Qt, Electron, Java: окружение и временная папка</H3>
+
+<P>Такие программы смотрят на переменные окружения и системный <TT>TEMP</TT>.
+Подменяем и то, и другое.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="Моя программа"
+GUIMode="2"
+DataDir="Data"
+TempDir="1"
+Env="QT_PLUGIN_PATH=%SFXFolder%\\plugins"
+Env="JAVA_HOME=%SFXFolder%\\jre"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P><TT>EnvUnset</TT> пригодится, когда переменная мешает: например, унаследованный
+<TT>JAVA_TOOL_OPTIONS</TT> или чужой <TT>PYTHONPATH</TT>. Не убирайте <TT>TMP</TT>/<TT>TEMP</TT>,
+если только что задали <TT>TempDir</TT> - иначе вы удалите только что подставленный путь.</P>
+
+<H3>7.8. Программа ломает файлы вне своей папки: <TT>PathRestore</TT></H3>
+
+<P>Бывает, что приложение правит общий конфиг или ярлык в чужом каталоге. Снимок
+до запуска и откат после выхода решают проблему.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="Моя программа"
+GUIMode="2"
+DataDir="Data"
+PathRestore="%APPDATA%\\Vendor\\shared.ini;%ProgramData%\\Vendor\\state.dat"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P>Отсутствовавший файл после отката удаляется, существовавший - восстанавливается.
+Снимок хранится в <TT>Data\settings\pathrestore</TT> и переживает падение: при
+следующем запуске файлы вернутся в исходное состояние.</P>
+
+<H3>7.9. Фоновые процессы и второй экземпляр</H3>
+
+<P>Программа оставляет в памяти процесс-обновлятор. Модуль должен дождаться его,
+прежде чем сохранять данные, а второй экземпляр запускать нельзя.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="Моя программа"
+GUIMode="2"
+DataDir="Data"
+RegistrySave="HKCU\Software\Vendor\App"
+WaitProcess="AppUpdate.exe;AppTray.exe"
+LockTimeout="15000"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<H3>7.10. Требования к системе</H3>
+
+<P>Проверки выполняются до распаковки. Если чего-то нет - установка не начинается,
+код возврата <TT>14</TT>.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="Моя программа"
+GUIMode="2"
+RequireOS="10.0"
+RequireDotNet="4"
+RequireJava="1"
+RequireOnline="1"
+RequireAdmin="1"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P><TT>RequireOS="10.0"</TT> означает «Windows 10 или новее». <TT>RequireAdmin</TT>
+перезапускает модуль с повышением прав через UAC.</P>
+
+<H3>7.11. Первый запуск: дописать ini и ключ</H3>
+
+<P>Иногда до первого запуска программе нужно подсунуть готовый конфиг или запись
+в реестре.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="Моя программа"
+GUIMode="2"
+DataDir="Data"
+IniWrite="config.ini|General|Language|ru"
+Registry="HKCU\Software\Vendor\App,FirstRun,REG_DWORD,0,create"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P>Формат <TT>Registry</TT>: <TT>ключ,имя,тип,данные[,флаги]</TT>. Обратная операция -
+<TT>delete</TT> для значения и <TT>deletekey</TT> для ключа.</P>
+
+<H3>7.12. Обновление версии с сохранением настроек</H3>
+
+<P>Настройки лежат в <TT>Data</TT>, программа - в отдельной папке. Новая версия
+распаковывается поверх, настройки остаются.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="Моя программа (обновление)"
+GUIMode="2"
+InstallPath="%SFXFolder%\\App"
+DataDir="%SFXFolder%\\Data"
+RegistrySave="HKCU\Software\Vendor\App"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P>Не удаляйте <TT>Data</TT> при обновлении и не переносите её внутрь папки программы,
+которую перезаписываете.</P>
+
+<H3>8. Как проверить результат</H3>
+
+<OL>
+<LI><B>Журнал.</B> Добавьте <TT>LogFile="%TEMP%\app.log"</TT> - в журнале видно каждый
+шаг: <TT>[extract] OK</TT>, <TT>[registry-save] saved</TT>,
+<TT>[registry-delta] saved N value(s)</TT>, <TT>[path-restore] restored</TT>.</LI>
+<LI><B>Реестр.</B> После выхода откройте <TT>regedit</TT>: ключа быть не должно,
+а в <TT>Data\settings\portable.reg</TT> - должны быть значения.</LI>
+<LI><B>Файлы.</B> Сравните <TT>%APPDATA%</TT> до и после: новых папок быть не должно.</LI>
+<LI><B>Чистая машина.</B> Лучшая проверка - второй компьютер или виртуальная машина
+без следов программы.</LI>
+</OL>
+
+<H3>9. Частые проблемы</H3>
+
+<TABLE class=main cellspacing=1 cellpadding=4 border=0>
+<TR><TH class=main>Симптом</TH><TH class=main>Причина и решение</TH></TR>
+<TR><TD class=main>Настройки не сохраняются</TD>
+<TD class=main>Ключ не указан в <TT>RegistrySave</TT>/<TT>RegistryDelta</TT>, либо
+программа не завершилась. Проверьте журнал и добавьте <TT>WaitProcess</TT>.</TD></TR>
+<TR><TD class=main>Настройки «протекают» на машину</TD>
+<TD class=main>Ключ или папка не охвачены параметрами. Добавьте <TT>RegistryRestore</TT>
+или <TT>PortableApp</TT>; для файлов - <TT>LinkDir</TT>/<TT>PathRestore</TT>.</TD></TR>
+<TR><TD class=main>Второй экземпляр портит данные</TD>
+<TD class=main>Увеличьте <TT>LockTimeout</TT>; при занятом <TT>DataDir</TT> модуль
+работает в режиме только чтения.</TD></TR>
+<TR><TD class=main>Файл настроек «пропал» после выхода</TD>
+<TD class=main>Он попал под <TT>PathRestore</TT> или <TT>RegistryRestore</TT>.
+Уберите путь из снимка.</TD></TR>
+<TR><TD class=main>Программа пишет в <TT>ProgramData</TT></TD>
+<TD class=main>Нужны права администратора; надёжного способа без виртуализации нет.</TD></TR>
+<TR><TD class=main>Антивирус ругается на SFX</TD>
+<TD class=main>Обычное дело для самораспаковывающихся архивов: подписывайте готовый
+exe и добавляйте в исключения при тестировании.</TD></TR>
+</TABLE>
+
+<H3><A name=limits></A>10. Ограничения</H3>
+
+<UL>
+<LI>запись в <TT>HKLM</TT>, <TT>%ProgramFiles%</TT> и <TT>%ProgramData%</TT> без
+прав администратора не обойти;</LI>
+<LI>службы, драйверы, COM-регистрация <TT>regsvr32</TT> и файловые ассоциации
+требуют отдельной уборки;</LI>
+<LI>лицензии, привязанные к железу, останутся привязанными;</LI>
+<LI>программы, которые запускают фоновый процесс и не завершаются, требуют
+<TT>WaitProcess</TT> и терпения;</LI>
+<LI>одновременная работа с одного <TT>DataDir</TT> на двух машинах не поддерживается -
+используйте копию папки.</LI>
+</UL>
+
+<H3>11. Шпаргалка</H3>
+
+<P><B>Минимум для переносимых настроек</B></P>
+<PRE class=pre40>
+DataDir="Data"
+RegistrySave="HKCU\Software\Vendor\App"
+RegistryRestore="HKCU\Software\Vendor\App"
+PortableProfile="1"
+</PRE>
+
+<P><B>Не знаю, что пишет программа</B></P>
+<PRE class=pre40>
+DataDir="Data"
+RegistryDelta="HKCU\Software\Vendor\App"
+</PRE>
+
+<P><B>Профиль и временная папка</B></P>
+<PRE class=pre40>
+DataDir="Data"
+PortableProfile="1"
+TempDir="1"
+PortableExclude="cache;*.log"
+</PRE>
+
+<P><B>Диагностика</B></P>
+<PRE class=pre40>
+LogFile="%TEMP%\app.log"
+KeepOnError="1"
+</PRE>
+
+<P>Дальше смотрите <A href="portable.html">Портативный профиль и работу с реестром</A>
+- там подробно про <TT>Registry*</TT>, <TT>DataDir</TT> и порядок шагов, и
+<A href="fileops.html">Файловые операции</A> - про <TT>Move</TT>, <TT>Copy</TT>
+и <TT>KillProcess</TT>.</P>
+
+</BODY>
+</HTML>
