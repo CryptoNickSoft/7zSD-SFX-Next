@@ -373,7 +373,13 @@ name.002	- third volume (renumbered)
     <TD class="main"><P><B><tt>RegistryRestorePersist</tt>=&quot;1&quot;</B></P></TD>
     <TD class="main"><P>The <tt>RegistryRestore</tt> snapshot is also written to
       <tt>Data\settings\restore.reg</tt> and survives an application crash: the next run applies
-      it before taking a new snapshot and deletes the file. A normal exit removes it as usual.</P></TD></TR>  <TR>
+      it before taking a new snapshot and deletes the file. A normal exit removes it as usual.</P></TD></TR>
+  <TR id="PortableReset">
+    <TD class="main"><P><B><tt>-PortableReset</tt></B></P></TD>
+    <TD class="main"><P>Resets the portable settings: deletes <tt>portable.reg</tt>,
+      <tt>restore.reg</tt> and the registry branch from <tt>PortableApp</tt> or
+      <tt>RegistryCleanup</tt>. Nothing is extracted and no program is started.</P>
+      <P>Example: <tt>setup.exe -PortableReset</tt></P></TD></TR>  <TR>
     <TD class="main" colSpan=2>
       <P>Command-line overrides.</P>
       <P>All of the parameters above can be passed on the module's command

@@ -1,0 +1,22 @@
+# Правила окончаний строк.
+#
+# Исходники 7-Zip и скрипты должны сохранять свои окончания строк:
+# .cmd с LF не выполняется, а массовая перенормализация создала бы шум
+# в истории. Поэтому по умолчанию git ничего не конвертирует.
+* -text
+
+# Скрипты Windows храним с CRLF в рабочей копии.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Двоичные файлы: без каких-либо преобразований.
+*.chm binary
+*.7z binary
+*.sfx binary
+*.exe binary
+*.dll binary
+*.lib binary
+*.ico binary
+*.png binary
+*.jpg binary
+*.gif binary

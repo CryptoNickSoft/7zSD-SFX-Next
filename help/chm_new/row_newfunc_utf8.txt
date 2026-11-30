@@ -190,7 +190,15 @@
       <P>Снимок <TT>RegistryRestore</TT> дополнительно пишется в
       <TT>Data\settings\restore.reg</TT> и переживает падение приложения: при следующем
       запуске он применяется до снятия нового снимка и удаляется. Обычный выход удаляет
-      файл штатно.</P></TD></TR><TR>
+      файл штатно.</P></TD></TR>
+  <TR id=PortableReset>
+    <TD class=main>
+      <P><B><TT>-PortableReset</TT></B></P></TD>
+    <TD class=main>
+      <P>Сброс портативных настроек: удаляет <TT>portable.reg</TT>,
+      <TT>restore.reg</TT> и ветку реестра из <TT>PortableApp</TT> или
+      <TT>RegistryCleanup</TT>. Распаковка и запуск программы не выполняются.</P>
+      <P>Пример: <TT>setup.exe -PortableReset</TT></P></TD></TR><TR>
     <TD class=main colSpan=2>
       <P>Параметры из командной строки (переопределение).</P>
       <P>Все перечисленные параметры могут быть переданы модулю из командной

@@ -180,7 +180,8 @@ app-portable.exe -RegistryRemove="HKCU\Software\Vendor\MyApp"
 listed keys are deleted. The list comes from <TT>RegistryCleanup</TT> or from the switch
 value. With <TT>-y</TT> no confirmation is shown.</P>
 
-<H3>Exit codes and log</H3>
+<P>In silent mode (<tt>GUIMode="2"</tt>) a failed program is written to the log as
+<tt>[error] ...</tt> and does not block the process with an invisible modal box.</P><H3>Exit codes and log</H3>
 
 <P>A registry write or delete failure returns code <TT>13</TT>. Details go to
 <TT>LogFile</TT>:</P>

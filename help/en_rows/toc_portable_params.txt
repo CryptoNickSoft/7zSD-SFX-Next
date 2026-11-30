@@ -53,3 +53,7 @@
 <param name="Local" value="parameters.html#RegistryRestorePersist">
 <param name="ImageNumber" value="11">
 </OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="PortableReset">
+<param name="Local" value="parameters.html#PortableReset">
+<param name="ImageNumber" value="11">
+</OBJECT>
