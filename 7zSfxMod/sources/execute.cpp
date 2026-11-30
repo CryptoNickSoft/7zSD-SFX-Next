@@ -341,7 +341,21 @@ BOOL ExecuteConfigProgram( CSfxStringU& ustrConfigString, LPCWSTR lpwszCurrentFo
 	else
 	{
 		// 'RunProgram' or 'AutoInstall'
-		ustrRunProgram = ustrDirPrefix; ustrRunProgram += lpwszValue;
+		// A bare file name that exists in the extraction folder is resolved
+		// there: without InstallPath the process directory is not the payload.
+		CSfxStringU strProgram = lpwszValue;
+		if( strProgram.IsEmpty() == false &&
+				strProgram.Find( L'\\' ) < 0 && strProgram.Find( L'/' ) < 0 &&
+				strProgram.Find( L':' ) < 0 && strProgram.Find( L'%' ) < 0 &&
+				strProgram.Find( L'"' ) < 0 && extractPath.IsEmpty() == false )
+		{
+			CSfxStringU strCandidate = extractPath;
+			strCandidate += L'\\';
+			strCandidate += strProgram;
+			if( ::GetFileAttributesW( (LPCWSTR)strCandidate ) != (DWORD)-1 )
+				strProgram = strCandidate;
+		}
+		ustrRunProgram = ustrDirPrefix; ustrRunProgram += strProgram;
 	}
 
 	CSfxStringU filePath;
