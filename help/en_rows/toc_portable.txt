@@ -1,5 +1,5 @@
 <LI><OBJECT type="text/sitemap">
-<param name="Name" value="Portable profile and registry">
+<param name="Name" value="Portable profile">
 <param name="Local" value="portable.html">
 <param name="ImageNumber" value="11">
 </OBJECT>

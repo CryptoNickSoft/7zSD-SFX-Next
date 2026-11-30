@@ -1,2 +1,2 @@
-<LI><OBJECT type="text/sitemap"><param name="Name" value="Портирование программ: пошагово">
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Портирование программ">
 <param name="Local" value="porting.html"></OBJECT>

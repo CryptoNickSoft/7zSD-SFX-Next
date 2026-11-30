@@ -226,7 +226,7 @@ Insert-Toc $hhc "Examples" $tocScenarios
 Insert-Toc $hhc "Examples" $tocAntivirus
 $tocPorting = @'
 <LI><OBJECT type="text/sitemap">
-<param name="Name" value="Porting Programs: Step by Step">
+<param name="Name" value="Porting Programs">
 <param name="Local" value="porting.html">
 <param name="ImageNumber" value="1">
 </OBJECT>
