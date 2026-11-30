@@ -30,6 +30,48 @@
   <TR>
     <TD class=hist>#</TD>
     <TD class=hist>Новый код ошибки <tt>13</tt> (<tt>ERRC_REGISTRY</tt>); пересобраны 10 модулей (5 методов x x86/x64)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметры '<tt>RegistryImport</tt>' и '<tt>RegistryExport</tt>' - обмен стандартными файлами <tt>.reg</tt> (UTF-16LE, UTF-8, ANSI)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметры '<tt>RegistryApply</tt>' и '<tt>RegistryRestoreScope</tt>' - режим применения сохранённых ключей и откат только значений</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметры '<tt>RequireAdmin</tt>', '<tt>RequireOS</tt>', '<tt>RequireOnline</tt>', '<tt>RequireDotNet</tt>', '<tt>RequireJava</tt>' - предусловия запуска</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>LinkDir</tt>' - подмена каталога точкой монтирования (junction)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>PathRestore</tt>' - снимок файлов и каталогов и откат после выхода; переживает падение</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>IniWrite</tt>' - запись значений в INI-файл</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>WaitProcess</tt>' - ожидание фоновых процессов по маскам</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>SystemRefresh</tt>' - уведомление оболочки об изменениях</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметры '<tt>Env</tt>', '<tt>EnvUnset</tt>', '<tt>TempDir</tt>' - переменные окружения и временная папка программы</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>RegistryDelta</tt>' - автоопределение изменений ключа с записью в <tt>portable.reg</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>LockTimeout</tt>' - ожидание занятого <tt>DataDir</tt>; при таймауте сохранение пропускается</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Авто-ожидание программы при <tt>RegistrySave</tt>, <tt>RegistryRestore</tt>, <tt>RegistryCleanup</tt>, <tt>PathRestore</tt>, <tt>RegistryDelta</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Справка: страница 'Портирование программ: пошаговое руководство' (RU/EN)</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Пересобраны 14 модулей (7 вариантов x x86/x64); новый код ошибки <tt>14</tt> (<tt>ERRC_REQUIREMENT</tt>)</TD></TR>
 <TR>
     <TH class=hist colSpan=2><BR>1.8.0 port + NEW FUNCTIONS (сборка 4001) 30.11.2026</TH></TR>
   

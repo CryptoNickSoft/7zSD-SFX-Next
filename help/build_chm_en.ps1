@@ -367,4 +367,5 @@ foreach ($d in $dstDupHhc) { Write-Warning ("после сборки, 7zSD_EN.hh
 if ($dstDupParams.Count -eq 0 -and $dstDupHhc.Count -eq 0) { "help-en: дублей в рабочей копии нет" }
 "hhc_exit=$code"
 $out | Select-Object -Last 15
-if (Test-Path $chm) { "chm: $((Get-Item $chm).Length) bytes" } else { "CHM NOT CREATED" }
+if (Test-Path $chm) { "chm: $((Get-Item $chm).Length) bytes"
+Copy-Item $chm (Join-Path $projRoot "dist_loader_en\7zSD_EN_plus.chm") -Force } else { "CHM NOT CREATED" }

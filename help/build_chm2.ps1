@@ -263,6 +263,7 @@ $log | ForEach-Object { $_.ToString() } | Select-Object -First 12
 
 if (-not (Test-Path $chm)) { throw "CHM not created" }
 "CHM size=$((Get-Item $chm).Length)"
+Copy-Item $chm (Join-Path $projRoot "dist_loader_ru\7zSD_RU_plus.chm") -Force
 
 $lst = & $seven l $chm
 $hasFts = ($lst | Select-String -SimpleMatch '$FIftiMain').Count -gt 0

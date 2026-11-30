@@ -19,3 +19,45 @@
     <TD class=hist>Help: page "Portable profile and the registry", parameter rows and tree entries; RU/EN updated</TD></TR>
     <TD class=hist>#</TD>
     <TD class=hist>New exit code <tt>13</tt> (<tt>ERRC_REGISTRY</tt>); 10 modules rebuilt (5 methods x x86/x64)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameters '<tt>RegistryImport</tt>' and '<tt>RegistryExport</tt>' - exchange standard <tt>.reg</tt> files (UTF-16LE, UTF-8, ANSI)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameters '<tt>RegistryApply</tt>' and '<tt>RegistryRestoreScope</tt>' - applying saved keys and values-only rollback</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameters '<tt>RequireAdmin</tt>', '<tt>RequireOS</tt>', '<tt>RequireOnline</tt>', '<tt>RequireDotNet</tt>', '<tt>RequireJava</tt>' - run requirements</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>LinkDir</tt>' - replaces a folder with a junction</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>PathRestore</tt>' - file and folder snapshot with rollback after exit; survives a crash</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>IniWrite</tt>' - writes values into an INI file</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>WaitProcess</tt>' - waits for background processes by mask</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>SystemRefresh</tt>' - notifies the shell about changes</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameters '<tt>Env</tt>', '<tt>EnvUnset</tt>', '<tt>TempDir</tt>' - program environment and temporary folder</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>RegistryDelta</tt>' - automatic key change detection saved to <tt>portable.reg</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>LockTimeout</tt>' - waits for a busy <tt>DataDir</tt>; saving is skipped on timeout</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>The module waits for the program with <tt>RegistrySave</tt>, <tt>RegistryRestore</tt>, <tt>RegistryCleanup</tt>, <tt>PathRestore</tt>, <tt>RegistryDelta</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Help: page 'Porting Programs: Step by Step' (RU/EN)</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>14 modules rebuilt (7 variants x x86/x64); new exit code <tt>14</tt> (<tt>ERRC_REQUIREMENT</tt>)</TD></TR>
