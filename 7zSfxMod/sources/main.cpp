@@ -1459,6 +1459,15 @@ SfxLogInit();
 	// PortableProfile= : APPDATA / LOCALAPPDATA inside the prepared DataDir
 	SfxPortableProfileApply();
 
+	// Require* : environment checks, may relaunch elevated
+	{
+		int nRequireResult = SfxApplyRequirements();
+		if( gSfxExitRequested != false )
+			return ERRC_NONE;
+		if( nRequireResult != ERRC_NONE )
+			return nRequireResult;
+	}
+
 	// -PortableReset : factory settings, no extraction and no RunProgram
 	if( fPortableReset != false )
 	{
@@ -1741,6 +1750,7 @@ Loc_BeginPrompt:
 		// a crashed run may have left its snapshot on disk
 		SfxRegRestorePending();
 		SfxRegSnapshotConfig();
+		SfxRegImportConfig();
 		SfxRegLoadConfig();
 		int nRegistryResult = SfxRegApplyConfig();
 		if( nRegistryResult != ERRC_NONE )
@@ -1749,6 +1759,9 @@ Loc_BeginPrompt:
 			return nRegistryResult;
 		}
 		SfxPortableDataOverlay( false );
+		SfxApplyLinkDir();
+		SfxApplyPathRestoreCapture();
+		SfxApplyIniWrite();
 	}
 
 	//
@@ -1826,7 +1839,11 @@ Loc_BeginPrompt:
 		if( nTestModeType == 0 )
 		{
 #endif // _SFX_USE_TEST
-		// create shortcuts
+				// WaitProcess= / PathRestore= : after the program exits
+		SfxApplyWaitProcess();
+		SfxApplyPathRestoreRevert();
+
+// create shortcuts
 #define SH_TEST
 		SetEnvironment();
 		ProcessPostExecuteSub( PostExecute_Shortcut, CFG_SHORTCUT, gSfxArchive.GetBatchInstall(), ShortcutDefault );
@@ -1843,7 +1860,10 @@ Loc_BeginPrompt:
 			ExecuteConfigProgram( strAfter, extractPath, false, ustrNoDirPrefix, L"" );
 		}
 
-		// portable registry: save user data, clean up and restore captured keys
+				if( GetTextConfigValue( CFG_SYSTEMREFRESH ) != NULL )
+			SfxApplySystemRefresh();
+
+// portable registry: save user data, clean up and restore captured keys
 		if( GetTextConfigValue( CFG_REGISTRYCLEANUP ) != NULL ||
 				GetTextConfigValue( CFG_REGISTRYRESTORE ) != NULL ||
 				GetTextConfigValue( CFG_REGISTRYSAVE ) != NULL ||
@@ -1851,6 +1871,7 @@ Loc_BeginPrompt:
 		{
 			SfxPortableDataOverlay( true );
 			SfxRegSaveConfig();
+			SfxRegExportConfig();
 			SfxRegCleanupConfig();
 			SfxRegRestoreConfig();
 		}

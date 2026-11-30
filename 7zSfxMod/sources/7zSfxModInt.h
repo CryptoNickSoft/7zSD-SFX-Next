@@ -165,6 +165,18 @@ int		SfxPortableDataOverlay( bool fSaveBack );
 bool	SfxPortablePrepareDataDir();	// validate/create DataDir, optional fallback
 bool	SfxPortableAppApply();			// PortableApp= : derive root, enable portable mode
 bool	SfxPortableProfileApply();		// PortableProfile= : APPDATA/LOCALAPPDATA in DataDir
+
+int		SfxApplyRequirements();			// RequireAdmin/OS/Online/DotNet/Java
+int		SfxApplyLinkDir();				// LinkDir= : junction redirection
+int		SfxApplyPathRestoreCapture();	// PathRestore= : snapshot before the run
+int		SfxApplyPathRestoreRevert();	// PathRestore= : rollback after the run
+int		SfxApplyIniWrite();				// IniWrite= : edit an ini file
+int		SfxApplyWaitProcess();			// WaitProcess= : wait for processes to exit
+void	SfxApplySystemRefresh();		// SystemRefresh= : notify the shell
+extern bool gSfxExitRequested;			// a requirement asked to stop the module
+
+int		SfxRegImportConfig();			// RegistryImport= : apply a .reg file
+int		SfxRegExportConfig();			// RegistryExport= : write a .reg file
 int		LoadAndParseConfig( IInStream * inStream, bool compressed, CSfxStringA * data = NULL );
 HRESULT ExtractArchive( const CSfxStringU &folderName );
 LPCWSTR ParseCommandLineParameters();

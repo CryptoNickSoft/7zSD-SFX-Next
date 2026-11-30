@@ -198,7 +198,108 @@
       <P>Сброс портативных настроек: удаляет <TT>portable.reg</TT>,
       <TT>restore.reg</TT> и ветку реестра из <TT>PortableApp</TT> или
       <TT>RegistryCleanup</TT>. Распаковка и запуск программы не выполняются.</P>
-      <P>Пример: <TT>setup.exe -PortableReset</TT></P></TD></TR><TR>
+      <P>Пример: <TT>setup.exe -PortableReset</TT></P></TD></TR>  <TR id=PathRestore>
+    <TD class=main>
+      <P><B><TT>PathRestore</TT>="path1;path2"</B></P></TD>
+    <TD class=main>
+      <P>Снимок файлов и каталогов до распаковки и откат после выхода.
+      Пути перечисляются через '<TT>;</TT>', переменные раскрываются,
+      относительные разрешаются от папки пакета. Отсутствовавший путь после
+      отката удаляется, существовавший восстанавливается из временной копии.
+      Откат выполняется после <TT>WaitProcess</TT>.</P></TD></TR>
+  <TR id=LinkDir>
+    <TD class=main>
+      <P><B><TT>LinkDir</TT>="link=target"</B></P></TD>
+    <TD class=main>
+      <P>Каталог '<TT>link</TT>' подменяется точкой монтирования (junction),
+      указывающей на '<TT>target</TT>'. Если по пути ссылки уже есть данные,
+      они переносятся в цель. Права администратора не требуются.
+      Допускается несколько строк параметра.</P></TD></TR>
+  <TR id=RequireAdmin>
+    <TD class=main>
+      <P><B><TT>RequireAdmin</TT>="1"</B></P></TD>
+    <TD class=main>
+      <P>Требует повышенных прав. Без них модуль перезапускает себя через
+      UAC ('<TT>runas</TT>') и завершается без кода ошибки; отказ пользователя
+      оставляет прежний экземпляр.</P></TD></TR>
+  <TR id=RequireOS>
+    <TD class=main>
+      <P><B><TT>RequireOS</TT>="6.1"</B></P></TD>
+    <TD class=main>
+      <P>Минимальная версия Windows в виде '<TT>major.minor</TT>'.
+      При несоответствии распаковка не начинается, код возврата 14.</P></TD></TR>
+  <TR id=RequireOnline>
+    <TD class=main>
+      <P><B><TT>RequireOnline</TT>="1"</B></P></TD>
+    <TD class=main>
+      <P>Требует активного подключения к сети. При отсутствии — код
+      возврата 14.</P></TD></TR>
+  <TR id=RequireDotNet>
+    <TD class=main>
+      <P><B><TT>RequireDotNet</TT>="4"</B></P></TD>
+    <TD class=main>
+      <P>Требует установленный .NET Framework 4 (проверяется ключ
+      '<TT>NDP\v4\Full</TT>'). Любое ненулевое значение включает проверку,
+      при отсутствии — код возврата 14.</P></TD></TR>
+  <TR id=RequireJava>
+    <TD class=main>
+      <P><B><TT>RequireJava</TT>="1"</B></P></TD>
+    <TD class=main>
+      <P>Требует установленную Java (ключи '<TT>JavaSoft\JRE</TT>' или
+      '<TT>JavaSoft\JDK</TT>'). Значение, начинающееся с 1 или 2, включает
+      проверку; при отсутствии — код возврата 14.</P></TD></TR>
+  <TR id=WaitProcess>
+    <TD class=main>
+      <P><B><TT>WaitProcess</TT>="name.exe;name2.exe"</B></P></TD>
+    <TD class=main>
+      <P>Ожидание завершения процессов по маскам имён перед ярлыками и
+      откатом <TT>PathRestore</TT>. Опрос до 60 секунд, затем продолжение
+      без ошибки. Маски перечисляются через '<TT>;</TT>'.</P></TD></TR>
+  <TR id=SystemRefresh>
+    <TD class=main>
+      <P><B><TT>SystemRefresh</TT>="1"</B></P></TD>
+    <TD class=main>
+      <P>Уведомляет оболочку об изменении файловых ассоциаций и значков
+      ('<TT>SHChangeNotify</TT>'). Полезно после правки реестра и ярлыков.</P></TD></TR>
+  <TR id=IniWrite>
+    <TD class=main>
+      <P><B><TT>IniWrite</TT>="file|section|key|value"</B></P></TD>
+    <TD class=main>
+      <P>Запись значения в INI-файл после распаковки. Относительный путь
+      разрешается от папки распаковки, переменные раскрываются. Допускается
+      несколько строк параметра.</P></TD></TR>
+  <TR id=RegistryImport>
+    <TD class=main>
+      <P><B><TT>RegistryImport</TT>="file.reg"</B></P></TD>
+    <TD class=main>
+      <P>Импорт стандартного файла '<TT>.reg</TT>' (UTF-16LE с BOM, UTF-8 с
+      BOM или ANSI). Поддерживаются секции '<TT>[KEY]</TT>', '<TT>[-KEY]</TT>',
+      '<TT>@</TT>', '<TT>"name"</TT>', '<TT>dword:</TT>', '<TT>hex:</TT>',
+      '<TT>hex(2):</TT>', '<TT>hex(7):</TT>', '<TT>hex(b):</TT>'. Путь
+      разрешается от папки пакета.</P></TD></TR>
+  <TR id=RegistryExport>
+    <TD class=main>
+      <P><B><TT>RegistryExport</TT>="file.reg"</B></P></TD>
+    <TD class=main>
+      <P>Выгружает ключи из <TT>RegistrySave</TT> в файл формата
+      '<TT>Windows Registry Editor Version 5.00</TT>' (UTF-16LE с BOM) после
+      завершения приложения. Корни записываются полными именами, файл
+      пригоден для '<TT>regedit /s</TT>'.</P></TD></TR>
+  <TR id=RegistryApply>
+    <TD class=main>
+      <P><B><TT>RegistryApply</TT>="missing"</B></P></TD>
+    <TD class=main>
+      <P>Режим применения сохранённых ключей <TT>RegistrySave</TT> при загрузке.
+      '<TT>missing</TT>' — только если ключа ещё нет; '<TT>always</TT>' —
+      всегда (по умолчанию).</P></TD></TR>
+  <TR id=RegistryRestoreScope>
+    <TD class=main>
+      <P><B><TT>RegistryRestoreScope</TT>="values"</B></P></TD>
+    <TD class=main>
+      <P>Область отката <TT>RegistryRestore</TT>. '<TT>values</TT>' возвращает
+      только значения снимка, оставляя чужие подключи, созданные программой.
+      По умолчанию корень удаляется целиком и восстанавливается из снимка.</P></TD></TR>
+<TR>
     <TD class=main colSpan=2>
       <P>Параметры из командной строки (переопределение).</P>
       <P>Все перечисленные параметры могут быть переданы модулю из командной

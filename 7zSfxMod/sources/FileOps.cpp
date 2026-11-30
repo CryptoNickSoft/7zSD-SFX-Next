@@ -5,6 +5,11 @@
 #include "stdafx.h"
 #include "7zSfxModInt.h"
 #include <tlhelp32.h>
+#include <wininet.h>
+#include <winioctl.h>
+#include <shellapi.h>
+
+#pragma comment(lib, "wininet.lib")
 
 #ifndef ERRC_FILEOPS
 	#define ERRC_FILEOPS 12
@@ -485,4 +490,567 @@ int SfxApplyKillProcess()
 		nIndex++;
 	}
 	return nResult;
+}
+/*---------------------------------------------------------------------------*/
+/* Portable extras: requirements, LinkDir, PathRestore, IniWrite, WaitProcess */
+/*---------------------------------------------------------------------------*/
+#ifndef ERRC_REQUIREMENT
+	#define ERRC_REQUIREMENT 14
+#endif
+
+bool gSfxExitRequested = false;
+
+static bool SfxPathExists( LPCWSTR lpwszPath )
+{
+	return ::GetFileAttributesW( lpwszPath ) != (DWORD)-1;
+}
+
+static bool SfxIsReparse( LPCWSTR lpwszPath )
+{
+	DWORD dwAttr = ::GetFileAttributesW( lpwszPath );
+	return dwAttr != (DWORD)-1 && ( dwAttr & FILE_ATTRIBUTE_REPARSE_POINT ) != 0;
+}
+
+static bool SfxDeletePathTree( LPCWSTR lpwszPath )
+{
+	DWORD dwAttr = ::GetFileAttributesW( lpwszPath );
+	if( dwAttr == (DWORD)-1 )
+		return true;
+	if( ( dwAttr & FILE_ATTRIBUTE_DIRECTORY ) == 0 )
+	{
+		if( ( dwAttr & FILE_ATTRIBUTE_READONLY ) != 0 )
+			::SetFileAttributesW( lpwszPath, FILE_ATTRIBUTE_NORMAL );
+		return ::DeleteFileW( lpwszPath ) != FALSE;
+	}
+	CSfxStringU mask = lpwszPath;
+	mask += L"\\*";
+	WIN32_FIND_DATAW fd;
+	HANDLE hFind = ::FindFirstFileW( mask, &fd );
+	if( hFind != INVALID_HANDLE_VALUE )
+	{
+		do
+		{
+			if( lstrcmpW( fd.cFileName, L"." ) == 0 || lstrcmpW( fd.cFileName, L".." ) == 0 )
+				continue;
+			CSfxStringU child = lpwszPath;
+			child += L'\\';
+			child += fd.cFileName;
+			SfxDeletePathTree( (LPCWSTR)child );
+		}
+		while( ::FindNextFileW( hFind, &fd ) != FALSE );
+		::FindClose( hFind );
+	}
+	return ::RemoveDirectoryW( lpwszPath ) != FALSE;
+}
+
+static int SfxSplitPipe( LPCWSTR src, CSfxStringU * fields, int maxFields )
+{
+	int n = 0;
+	if( src == NULL )
+		return 0;
+	LPCWSTR p = src;
+	while( n < maxFields )
+	{
+		CSfxStringU value;
+		while( *p != L'\0' && *p != L'|' )
+		{
+			value += *p;
+			p++;
+		}
+		value.Trim();
+		fields[ n++ ] = value;
+		if( *p == L'\0' )
+			break;
+		p++;
+	}
+	return n;
+}
+
+struct SFX_TOKEN_ELEVATION
+{
+	DWORD TokenIsElevated;
+};
+
+static bool SfxIsElevated()
+{
+	HANDLE hToken = NULL;
+	if( ::OpenProcessToken( ::GetCurrentProcess(), TOKEN_QUERY, &hToken ) == FALSE )
+		return false;
+	SFX_TOKEN_ELEVATION elevation;
+	DWORD cb = sizeof( elevation );
+	::ZeroMemory( &elevation, sizeof(elevation) );
+	BOOL ok = ::GetTokenInformation( hToken, (TOKEN_INFORMATION_CLASS)20, &elevation, cb, &cb );
+	::CloseHandle( hToken );
+	return ok != FALSE && elevation.TokenIsElevated != 0;
+}
+
+static void SfxRelaunchElevated()
+{
+	LPCWSTR p = ::GetCommandLineW();
+	if( *p == L'"' )
+	{
+		p++;
+		while( *p != L'\0' && *p != L'"' ) p++;
+		if( *p == L'"' ) p++;
+	}
+	else
+	{
+		while( *p != L'\0' && *p != L' ' ) p++;
+	}
+	while( *p == L' ' ) p++;
+
+	SHELLEXECUTEINFOW sei;
+	::ZeroMemory( &sei, sizeof(sei) );
+	sei.cbSize = sizeof(sei);
+	sei.fMask = SEE_MASK_NOCLOSEPROCESS;
+	sei.lpVerb = L"runas";
+	sei.lpFile = (LPCWSTR)strModulePathName;
+	sei.lpParameters = p;
+	sei.nShow = SW_SHOWNORMAL;
+	if( ::ShellExecuteExW( &sei ) != FALSE )
+	{
+		SfxLogAppend( L"[require] admin: elevated copy started" );
+		if( sei.hProcess != NULL )
+			::CloseHandle( sei.hProcess );
+	}
+	else
+		SfxLogAppend( L"[require] admin: elevation was cancelled" );
+	gSfxExitRequested = true;
+}
+
+typedef LONG (WINAPI * SFX_RTLGETVERSION)( OSVERSIONINFOW * );
+
+static bool SfxOsAtLeast( int nMajor, int nMinor )
+{
+	HMODULE hNtdll = ::GetModuleHandleW( L"ntdll.dll" );
+	if( hNtdll == NULL )
+		return false;
+	SFX_RTLGETVERSION pfn = (SFX_RTLGETVERSION)::GetProcAddress( hNtdll, "RtlGetVersion" );
+	if( pfn == NULL )
+		return false;
+	OSVERSIONINFOW vi;
+	::ZeroMemory( &vi, sizeof(vi) );
+	vi.dwOSVersionInfoSize = sizeof(vi);
+	if( pfn( &vi ) != 0 )
+		return false;
+	if( (int)vi.dwMajorVersion > nMajor )
+		return true;
+	if( (int)vi.dwMajorVersion == nMajor && (int)vi.dwMinorVersion >= nMinor )
+		return true;
+	return false;
+}
+
+static bool SfxHasDotNet4()
+{
+	HKEY hKey = NULL;
+	if( ::RegOpenKeyExW( HKEY_LOCAL_MACHINE,
+			L"SOFTWARE\\Microsoft\\NET Framework Setup\\NDP\\v4\\Full",
+			0, KEY_READ, &hKey ) != ERROR_SUCCESS )
+		return false;
+	DWORD dwType = 0;
+	DWORD dwRelease = 0;
+	DWORD cb = sizeof( dwRelease );
+	LONG rc = ::RegQueryValueExW( hKey, L"Release", NULL, &dwType, (BYTE*)&dwRelease, &cb );
+	::RegCloseKey( hKey );
+	return rc == ERROR_SUCCESS && dwType == REG_DWORD;
+}
+
+static bool SfxHasJava()
+{
+	WCHAR wszPath[ 8 ];
+	if( ::GetEnvironmentVariableW( L"JAVA_HOME", wszPath, 8 ) > 0 )
+		return true;
+	static LPCWSTR s_candidates[] = {
+		L"SOFTWARE\\JavaSoft\\Java Runtime Environment",
+		L"SOFTWARE\\JavaSoft\\Java Development Kit",
+		L"SOFTWARE\\JavaSoft\\JRE",
+		L"SOFTWARE\\JavaSoft\\JDK"
+	};
+	for( int i = 0; i < 4; i++ )
+	{
+		HKEY hKey = NULL;
+		if( ::RegOpenKeyExW( HKEY_LOCAL_MACHINE, s_candidates[ i ], 0, KEY_READ, &hKey ) == ERROR_SUCCESS )
+		{
+			::RegCloseKey( hKey );
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool SfxHasInternet()
+{
+	return ::InternetGetConnectedState( NULL, 0 ) != FALSE;
+}
+
+int SfxApplyRequirements()
+{
+	LPCWSTR lpwszValue = NULL;
+	if( ( lpwszValue = GetTextConfigValue( CFG_REQUIREADMIN ) ) != NULL && lpwszValue[0] == L'1' )
+	{
+		if( SfxIsElevated() == false )
+		{
+			SfxRelaunchElevated();
+			return ERRC_NONE;
+		}
+		SfxLogAppend( L"[require] admin: ok" );
+	}
+	if( ( lpwszValue = GetTextConfigValue( CFG_REQUIREOS ) ) != NULL && lpwszValue[0] != L'\0' )
+	{
+		WCHAR * pEnd = NULL;
+		long nMajor = wcstol( lpwszValue, &pEnd, 10 );
+		long nMinor = ( pEnd != NULL && *pEnd == L'.' ) ? wcstol( pEnd + 1, NULL, 10 ) : 0;
+		if( SfxOsAtLeast( (int)nMajor, (int)nMinor ) == false )
+		{
+			SfxLogAppend( L"[require] OS version is too old" );
+			return ERRC_REQUIREMENT;
+		}
+	}
+	if( ( lpwszValue = GetTextConfigValue( CFG_REQUIREONLINE ) ) != NULL && lpwszValue[0] == L'1' )
+	{
+		if( SfxHasInternet() == false )
+		{
+			SfxLogAppend( L"[require] no internet connection" );
+			return ERRC_REQUIREMENT;
+		}
+	}
+	if( ( lpwszValue = GetTextConfigValue( CFG_REQUIREDOTNET ) ) != NULL &&
+			lpwszValue[0] != L'\0' && lpwszValue[0] != L'0' )
+	{
+		if( SfxHasDotNet4() == false )
+		{
+			SfxLogAppend( L"[require] .NET Framework 4 not found" );
+			return ERRC_REQUIREMENT;
+		}
+	}
+	if( ( lpwszValue = GetTextConfigValue( CFG_REQUIREJAVA ) ) != NULL &&
+			( lpwszValue[0] == L'1' || lpwszValue[0] == L'2' ) )
+	{
+		if( SfxHasJava() == false )
+		{
+			SfxLogAppend( L"[require] Java not found" );
+			return ERRC_REQUIREMENT;
+		}
+	}
+	return ERRC_NONE;
+}
+
+#pragma pack(push, 1)
+struct SFX_REPARSE_MOUNT
+{
+	DWORD	ReparseTag;
+	WORD	ReparseDataLength;
+	WORD	Reserved;
+	WORD	SubstituteNameOffset;
+	WORD	SubstituteNameLength;
+	WORD	PrintNameOffset;
+	WORD	PrintNameLength;
+	WCHAR	PathBuffer[ 1 ];
+};
+#pragma pack(pop)
+
+static bool SfxCreateJunction( LPCWSTR lpwszLink, LPCWSTR lpwszTarget )
+{
+	if( CreateFolderTreeQuiet( lpwszTarget ) == FALSE && SfxPathExists( lpwszTarget ) == false )
+		return false;
+	if( SfxPathExists( lpwszLink ) == false )
+	{
+		if( CreateFolderTreeQuiet( lpwszLink ) == FALSE )
+			return false;
+	}
+
+	CSfxStringU strSubst = L"\\??\\";
+	strSubst += lpwszTarget;
+	WORD nSubst = (WORD)( strSubst.Len() * sizeof(WCHAR) );
+	WORD nPrint = (WORD)( lstrlenW( lpwszTarget ) * sizeof(WCHAR) );
+	DWORD nTotal = (DWORD)( FIELD_OFFSET( SFX_REPARSE_MOUNT, PathBuffer ) +
+			nSubst + sizeof(WCHAR) + nPrint + sizeof(WCHAR) );
+	BYTE * pBuf = new BYTE[ nTotal ];
+	::ZeroMemory( pBuf, nTotal );
+	SFX_REPARSE_MOUNT * pReparse = (SFX_REPARSE_MOUNT *)pBuf;
+	pReparse->ReparseTag = IO_REPARSE_TAG_MOUNT_POINT;
+	pReparse->ReparseDataLength = (WORD)( nTotal - 8 );
+	pReparse->SubstituteNameOffset = 0;
+	pReparse->SubstituteNameLength = nSubst;
+	pReparse->PrintNameOffset = (WORD)( nSubst + sizeof(WCHAR) );
+	pReparse->PrintNameLength = nPrint;
+	memcpy( pReparse->PathBuffer, (LPCWSTR)strSubst, nSubst );
+	memcpy( (BYTE *)pReparse->PathBuffer + nSubst + sizeof(WCHAR), lpwszTarget, nPrint );
+
+	HANDLE hLink = ::CreateFileW( lpwszLink, GENERIC_WRITE, 0, NULL, OPEN_EXISTING,
+			FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL );
+	bool ok = false;
+	if( hLink != INVALID_HANDLE_VALUE )
+	{
+		DWORD dwBytes = 0;
+		ok = ::DeviceIoControl( hLink, FSCTL_SET_REPARSE_POINT, pBuf, nTotal,
+				NULL, 0, &dwBytes, NULL ) != FALSE;
+		::CloseHandle( hLink );
+	}
+	delete [] pBuf;
+	return ok;
+}
+
+int SfxApplyLinkDir()
+{
+	int nIndex = 0;
+	LPCWSTR lpwszValue = NULL;
+	while( ( lpwszValue = GetTextConfigValue( CFG_LINKDIR, &nIndex ) ) != NULL )
+	{
+		nIndex++;
+		if( lpwszValue[0] == L'\0' )
+			continue;
+		CSfxStringU strValue = lpwszValue;
+		ReplaceVariablesEx( strValue );
+		int nSep = strValue.Find( L'=' );
+		if( nSep <= 0 )
+		{
+			SfxLogAppend( L"[link] INVALID: expected link=target" );
+			continue;
+		}
+		CSfxStringU strLink = strValue.Left( nSep );
+		unsigned nRest = strValue.Len() - (unsigned)( nSep + 1 );
+		CSfxStringU strTarget = strValue.Mid( (unsigned)( nSep + 1 ), nRest );
+		strLink.Trim();
+		strTarget.Trim();
+		if( strLink.IsEmpty() != false || strTarget.IsEmpty() != false )
+			continue;
+		SfxMakeLongPath( strLink, (LPCWSTR)strSfxFolder );
+		SfxMakeLongPath( strTarget, (LPCWSTR)strSfxFolder );
+
+		if( SfxPathExists( (LPCWSTR)strLink ) != false && SfxIsReparse( (LPCWSTR)strLink ) == false )
+		{
+			CreateFolderTreeQuiet( (LPCWSTR)strTarget );
+			CSfxStringU strError;
+			SfxCopyDirectory( (LPCWSTR)strLink, (LPCWSTR)strTarget, true, false, strError );
+			SfxDeletePathTree( (LPCWSTR)strLink );
+			SfxLogAppend( L"[link] existing data moved" );
+		}
+		if( SfxCreateJunction( (LPCWSTR)strLink, (LPCWSTR)strTarget ) != false )
+			SfxLogAppend( L"[link] junction created" );
+		else
+			SfxLogAppend( L"[link] FAILED" );
+	}
+	return ERRC_NONE;
+}
+
+struct SfxPathRestoreItem
+{
+	CSfxStringU path;
+	CSfxStringU backup;
+	bool existed;
+};
+
+static CObjectVector<SfxPathRestoreItem> gPathRestore;
+static CSfxStringU gPathRestoreDir;
+
+int SfxApplyPathRestoreCapture()
+{
+	int nIndex = 0;
+	LPCWSTR lpwszValue = NULL;
+	int nCaptured = 0;
+	while( ( lpwszValue = GetTextConfigValue( CFG_PATHRESTORE, &nIndex ) ) != NULL )
+	{
+		nIndex++;
+		CSfxStringU strList = lpwszValue;
+		int nStart = 0;
+		for( int i = 0; i <= (int)strList.Len(); i++ )
+		{
+			if( i < (int)strList.Len() && strList[ i ] != L';' )
+				continue;
+			CSfxStringU strItem = strList.Mid( (unsigned)nStart, (unsigned)( i - nStart ) );
+			nStart = i + 1;
+			strItem.Trim();
+			if( strItem.IsEmpty() != false )
+				continue;
+			ReplaceVariablesEx( strItem );
+			SfxMakeLongPath( strItem, (LPCWSTR)strSfxFolder );
+
+			if( gPathRestoreDir.IsEmpty() != false )
+			{
+				gPathRestoreDir = CreateTempName( L"" );
+				CreateFolderTreeQuiet( (LPCWSTR)gPathRestoreDir );
+			}
+
+			SfxPathRestoreItem item;
+			item.path = strItem;
+			item.existed = SfxPathExists( (LPCWSTR)strItem );
+			if( item.existed != false )
+			{
+				WCHAR wszNum[ 16 ];
+				wsprintfW( wszNum, L"%d", (int)gPathRestore.Size() );
+				CSfxStringU strBackup = gPathRestoreDir;
+				strBackup += L'\\';
+				strBackup += wszNum;
+				DWORD dwAttr = ::GetFileAttributesW( (LPCWSTR)strItem );
+				if( ( dwAttr & FILE_ATTRIBUTE_DIRECTORY ) != 0 )
+				{
+					CSfxStringU strError;
+					SfxCopyDirectory( (LPCWSTR)strItem, (LPCWSTR)strBackup, true, false, strError );
+					item.backup = strBackup;
+				}
+				else
+				{
+					CreateFolderTreeQuiet( (LPCWSTR)strBackup );
+					CSfxStringU strFile = strBackup;
+					strFile += L"\\file.bin";
+					if( ::CopyFileW( (LPCWSTR)strItem, (LPCWSTR)strFile, FALSE ) != FALSE )
+						item.backup = strFile;
+				}
+			}
+			gPathRestore.Add( item );
+			nCaptured++;
+		}
+	}
+	if( nCaptured > 0 )
+	{
+		WCHAR wszNum[ 64 ];
+		wsprintfW( wszNum, L"[path-restore] captured %d path(s)", nCaptured );
+		SfxLogAppend( wszNum );
+	}
+	return ERRC_NONE;
+}
+
+int SfxApplyPathRestoreRevert()
+{
+	if( gPathRestore.Size() == 0 )
+		return ERRC_NONE;
+	int nRestored = 0;
+	for( int i = 0; i < (int)gPathRestore.Size(); i++ )
+	{
+		SfxPathRestoreItem & item = gPathRestore[ i ];
+		SfxDeletePathTree( (LPCWSTR)item.path );
+		if( item.existed != false && item.backup.IsEmpty() == false )
+		{
+			DWORD dwAttr = ::GetFileAttributesW( (LPCWSTR)item.backup );
+			if( ( dwAttr & FILE_ATTRIBUTE_DIRECTORY ) != 0 )
+			{
+				CSfxStringU strError;
+				SfxCopyDirectory( (LPCWSTR)item.backup, (LPCWSTR)item.path, true, false, strError );
+			}
+			else
+			{
+				CSfxStringU strParent = item.path;
+				int nPos = strParent.ReverseFind( L'\\' );
+				if( nPos > 0 )
+					strParent.ReleaseBuffer( nPos );
+				CreateFolderTreeQuiet( (LPCWSTR)strParent );
+				::CopyFileW( (LPCWSTR)item.backup, (LPCWSTR)item.path, FALSE );
+			}
+			nRestored++;
+		}
+	}
+	if( gPathRestoreDir.IsEmpty() == false )
+		SfxDeletePathTree( (LPCWSTR)gPathRestoreDir );
+	gPathRestore.Clear();
+	WCHAR wszNum[ 64 ];
+	wsprintfW( wszNum, L"[path-restore] restored %d path(s)", nRestored );
+	SfxLogAppend( wszNum );
+	return ERRC_NONE;
+}
+
+int SfxApplyIniWrite()
+{
+	int nIndex = 0;
+	LPCWSTR lpwszValue = NULL;
+	while( ( lpwszValue = GetTextConfigValue( CFG_INIWRITE, &nIndex ) ) != NULL )
+	{
+		nIndex++;
+		CSfxStringU fields[ 4 ];
+		int n = SfxSplitPipe( lpwszValue, fields, 4 );
+		if( n < 4 )
+		{
+			SfxLogAppend( L"[ini] INVALID: expected file|section|key|value" );
+			continue;
+		}
+		for( int i = 0; i < 4; i++ )
+			ReplaceVariablesEx( fields[ i ] );
+		CSfxStringU strFile = fields[ 0 ];
+		if( strFile.Find( L':' ) < 0 )
+		{
+			CSfxStringU strFull = extractPath;
+			strFull += L'\\';
+			strFull += strFile;
+			strFile = strFull;
+		}
+		if( ::WritePrivateProfileStringW( (LPCWSTR)fields[ 1 ], (LPCWSTR)fields[ 2 ],
+				(LPCWSTR)fields[ 3 ], (LPCWSTR)strFile ) != FALSE )
+			SfxLogAppend( L"[ini] written" );
+		else
+			SfxLogAppend( L"[ini] FAILED" );
+	}
+	return ERRC_NONE;
+}
+
+static bool SfxAnyProcessMatches( LPCWSTR lpwszMask )
+{
+	HANDLE hSnap = ::CreateToolhelp32Snapshot( TH32CS_SNAPPROCESS, 0 );
+	if( hSnap == INVALID_HANDLE_VALUE )
+		return false;
+	PROCESSENTRY32W pe;
+	::ZeroMemory( &pe, sizeof(pe) );
+	pe.dwSize = sizeof(pe);
+	bool found = false;
+	if( ::Process32FirstW( hSnap, &pe ) != FALSE )
+	{
+		do
+		{
+			if( SfxProcessNameMatches( pe.szExeFile, lpwszMask ) != false )
+			{
+				found = true;
+				break;
+			}
+		}
+		while( ::Process32NextW( hSnap, &pe ) != FALSE );
+	}
+	::CloseHandle( hSnap );
+	return found;
+}
+
+int SfxApplyWaitProcess()
+{
+	int nIndex = 0;
+	LPCWSTR lpwszValue = NULL;
+	CObjectVector<CSfxStringU> masks;
+	while( ( lpwszValue = GetTextConfigValue( CFG_WAITPROCESS, &nIndex ) ) != NULL )
+	{
+		nIndex++;
+		CSfxStringU strList = lpwszValue;
+		int nStart = 0;
+		for( int i = 0; i <= (int)strList.Len(); i++ )
+		{
+			if( i < (int)strList.Len() && strList[ i ] != L';' )
+				continue;
+			CSfxStringU strItem = strList.Mid( (unsigned)nStart, (unsigned)( i - nStart ) );
+			nStart = i + 1;
+			strItem.Trim();
+			if( strItem.IsEmpty() == false )
+				masks.Add( strItem );
+		}
+	}
+	if( masks.Size() == 0 )
+		return ERRC_NONE;
+	for( int nTry = 0; nTry < 240; nTry++ )
+	{
+		bool fAny = false;
+		for( int i = 0; i < (int)masks.Size(); i++ )
+		{
+			if( SfxAnyProcessMatches( (LPCWSTR)masks[ i ] ) != false )
+			{
+				fAny = true;
+				break;
+			}
+		}
+		if( fAny == false )
+			break;
+		::Sleep( 250 );
+	}
+	SfxLogAppend( L"[wait] done" );
+	return ERRC_NONE;
+}
+
+void SfxApplySystemRefresh()
+{
+	::SHChangeNotify( SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL );
+	SfxLogAppend( L"[shell] refreshed" );
 }

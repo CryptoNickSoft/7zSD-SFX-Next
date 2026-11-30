@@ -526,5 +526,70 @@ name.002	- third volume (renumbered)
 		<P>There Will Be a Dialog With The Text Contained In '<tt>HelpText</tt>' And Click &quot;OK&quot;. After Closing This Dialog, Work Unit Will Be Interrupted (Ie Nothing Will Be Unpacked And Installed).</P>
 		<P>Here You Can Specify The Details of The Installation SFX Archive Keys Install Or Whatever You Want.</P></TD></TR>
 
+  <TR id="PathRestore">
+    <TD class="main"><P><B><tt>PathRestore</tt>=&quot;path1;path2&quot;</B></P></TD>
+    <TD class="main"><P>Takes a snapshot of files and folders before extraction and rolls it back
+      after exit. Paths are separated by <tt>;</tt>, variables are expanded and relative paths
+      resolve against the package folder. A path that did not exist is deleted on rollback, an
+      existing one is restored from a temporary copy. The rollback runs after <tt>WaitProcess</tt>.</P></TD></TR>
+  <TR id="LinkDir">
+    <TD class="main"><P><B><tt>LinkDir</tt>=&quot;link=target&quot;</B></P></TD>
+    <TD class="main"><P>The <tt>link</tt> folder is replaced by a junction pointing at
+      <tt>target</tt>. Data already present at the link path is moved into the target. No
+      administrator rights are required. The parameter may be repeated.</P></TD></TR>
+  <TR id="RequireAdmin">
+    <TD class="main"><P><B><tt>RequireAdmin</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Requires elevation. Without it the module relaunches itself through UAC
+      (<tt>runas</tt>) and exits without an error code; declining leaves the original instance.</P></TD></TR>
+  <TR id="RequireOS">
+    <TD class="main"><P><B><tt>RequireOS</tt>=&quot;6.1&quot;</B></P></TD>
+    <TD class="main"><P>Minimum Windows version as <tt>major.minor</tt>. On mismatch nothing is
+      extracted and the exit code is 14.</P></TD></TR>
+  <TR id="RequireOnline">
+    <TD class="main"><P><B><tt>RequireOnline</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Requires an active network connection; exit code 14 otherwise.</P></TD></TR>
+  <TR id="RequireDotNet">
+    <TD class="main"><P><B><tt>RequireDotNet</tt>=&quot;4&quot;</B></P></TD>
+    <TD class="main"><P>Requires .NET Framework 4 (checks <tt>NDP\v4\Full</tt>). Any non-zero value
+      enables the check; exit code 14 when missing.</P></TD></TR>
+  <TR id="RequireJava">
+    <TD class="main"><P><B><tt>RequireJava</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Requires Java (<tt>JavaSoft\JRE</tt> or <tt>JavaSoft\JDK</tt>). A value
+      starting with 1 or 2 enables the check; exit code 14 when missing.</P></TD></TR>
+  <TR id="WaitProcess">
+    <TD class="main"><P><B><tt>WaitProcess</tt>=&quot;name.exe;name2.exe&quot;</B></P></TD>
+    <TD class="main"><P>Waits for processes matching the given names before shortcuts and the
+      <tt>PathRestore</tt> rollback. Polls for up to 60 seconds, then continues without error.
+      Masks are separated by <tt>;</tt>.</P></TD></TR>
+  <TR id="SystemRefresh">
+    <TD class="main"><P><B><tt>SystemRefresh</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Notifies the shell about changed file associations and icons
+      (<tt>SHChangeNotify</tt>). Useful after registry and shortcut changes.</P></TD></TR>
+  <TR id="IniWrite">
+    <TD class="main"><P><B><tt>IniWrite</tt>=&quot;file|section|key|value&quot;</B></P></TD>
+    <TD class="main"><P>Writes a value into an INI file after extraction. A relative path
+      resolves against the extraction folder; variables are expanded. The parameter may be
+      repeated.</P></TD></TR>
+  <TR id="RegistryImport">
+    <TD class="main"><P><B><tt>RegistryImport</tt>=&quot;file.reg&quot;</B></P></TD>
+    <TD class="main"><P>Imports a standard <tt>.reg</tt> file (UTF-16LE with BOM, UTF-8 with BOM
+      or ANSI). Sections <tt>[KEY]</tt>, <tt>[-KEY]</tt>, <tt>@</tt>, <tt>&quot;name&quot;</tt>,
+      <tt>dword:</tt>, <tt>hex:</tt>, <tt>hex(2):</tt>, <tt>hex(7):</tt> and <tt>hex(b):</tt>
+      are supported. The path resolves against the package folder.</P></TD></TR>
+  <TR id="RegistryExport">
+    <TD class="main"><P><B><tt>RegistryExport</tt>=&quot;file.reg&quot;</B></P></TD>
+    <TD class="main"><P>Exports the <tt>RegistrySave</tt> keys after the application exits to a
+      <tt>Windows Registry Editor Version 5.00</tt> file (UTF-16LE with BOM). Roots are written
+      with full names, so the file works with <tt>regedit /s</tt>.</P></TD></TR>
+  <TR id="RegistryApply">
+    <TD class="main"><P><B><tt>RegistryApply</tt>=&quot;missing&quot;</B></P></TD>
+    <TD class="main"><P>How saved <tt>RegistrySave</tt> keys are applied at load.
+      <tt>missing</tt> applies them only when the key does not exist yet; <tt>always</tt>
+      (default) applies them every run.</P></TD></TR>
+  <TR id="RegistryRestoreScope">
+    <TD class="main"><P><B><tt>RegistryRestoreScope</tt>=&quot;values&quot;</B></P></TD>
+    <TD class="main"><P>Scope of the <tt>RegistryRestore</tt> rollback. <tt>values</tt> restores
+      only the snapshot values and keeps foreign subkeys created by the application. By default
+      the whole root is deleted and restored from the snapshot.</P></TD></TR>
 </TBODY></TABLE><p>&nbsp;</p>
 </BODY></HTML>

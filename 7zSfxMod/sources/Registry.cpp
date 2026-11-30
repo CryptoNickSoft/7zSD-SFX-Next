@@ -742,6 +742,16 @@ static LPCWSTR SfxRegRootTag( HKEY root )
 	return L"HKCC";
 }
 
+// Canonical root names for the .reg format (regedit does not accept the short tags)
+static LPCWSTR SfxRegRootName( HKEY root )
+{
+	if( root == HKEY_LOCAL_MACHINE ) return L"HKEY_LOCAL_MACHINE";
+	if( root == HKEY_CURRENT_USER ) return L"HKEY_CURRENT_USER";
+	if( root == HKEY_CLASSES_ROOT ) return L"HKEY_CLASSES_ROOT";
+	if( root == HKEY_USERS ) return L"HKEY_USERS";
+	return L"HKEY_CURRENT_CONFIG";
+}
+
 // <DataDir>\settings without creating anything
 static CSfxStringU SfxRegSettingsDir()
 {
@@ -1119,12 +1129,67 @@ int SfxRegRestorePending()
 	return ERRC_NONE;
 }
 
+static bool SfxRegRestoreScopeValues()
+{
+	LPCWSTR lpwszValue = GetTextConfigValue( CFG_REGISTRYRESTORESCOPE );
+	return lpwszValue != NULL && lstrcmpiW( lpwszValue, L"values" ) == 0;
+}
+
+// Restore only the values captured in the snapshot; keep foreign subkeys.
+static void SfxRegRestoreValuesOnly( const SfxRegSnapshot & snap )
+{
+	for( int k = 0; k < (int)snap.keys.Size(); k++ )
+	{
+		const SfxRegKeyRec & rec = snap.keys[ k ];
+		HKEY hKey = NULL;
+		if( ::RegCreateKeyExW( snap.root, (LPCWSTR)rec.path, 0, NULL, 0,
+				KEY_READ | KEY_WRITE, NULL, &hKey, NULL ) != ERROR_SUCCESS )
+			continue;
+
+		CObjectVector<CSfxStringU> names;
+		DWORD dwIndex = 0;
+		for( ;; )
+		{
+			WCHAR name[ 4096 ];
+			DWORD cch = 4096;
+			if( ::RegEnumValueW( hKey, dwIndex, name, &cch, NULL, NULL, NULL, NULL ) != ERROR_SUCCESS )
+				break;
+			CSfxStringU item = name;
+			names.Add( item );
+			dwIndex++;
+		}
+		for( int i = 0; i < (int)names.Size(); i++ )
+		{
+			bool known = false;
+			for( int v = 0; v < (int)rec.values.Size(); v++ )
+			{
+				if( lstrcmpW( (LPCWSTR)rec.values[ v ].name, (LPCWSTR)names[ i ] ) == 0 )
+				{
+					known = true;
+					break;
+				}
+			}
+			if( known == false )
+				::RegDeleteValueW( hKey, names[ i ].IsEmpty() != false ? NULL : (LPCWSTR)names[ i ] );
+		}
+		CSfxStringU error;
+		for( int v = 0; v < (int)rec.values.Size(); v++ )
+			SfxRegWriteValueRec( hKey, rec.values[ v ], error );
+		::RegCloseKey( hKey );
+	}
+}
 int SfxRegRestoreConfig()
 {
 	for( int i = 0; i < (int)gSnapshots.Size(); i++ )
 	{
 		SfxRegSnapshot & snap = gSnapshots[i];
-		SfxRegDeleteTree( snap.root, (LPCWSTR)snap.path );
+				if( SfxRegRestoreScopeValues() != false )
+		{
+			SfxRegRestoreValuesOnly( snap );
+			SfxLogAppend( L"[registry-restore] restored values" );
+			continue;
+		}
+SfxRegDeleteTree( snap.root, (LPCWSTR)snap.path );
 		for( int k = 0; k < (int)snap.keys.Size(); k++ )
 		{
 			SfxRegKeyRec & rec = snap.keys[k];
@@ -1379,6 +1444,39 @@ int SfxRegSaveConfig()
 /*---------------------------------------------------------------------------*/
 // Load saved keys before the run
 /*---------------------------------------------------------------------------*/
+static bool SfxRegApplyMissingMode( const CSfxStringU & text )
+{
+	LPCWSTR lpwszMode = GetTextConfigValue( CFG_REGISTRYAPPLY );
+	if( lpwszMode == NULL || lstrcmpiW( lpwszMode, L"missing" ) != 0 )
+		return false;
+	int nStart = 0;
+	for( int i = 0; i <= (int)text.Len(); i++ )
+	{
+		if( i < (int)text.Len() && text[ i ] != L'\n' )
+			continue;
+		CSfxStringU line = text.Mid( (unsigned)nStart, (unsigned)( i - nStart ) );
+		nStart = i + 1;
+		SfxRegTrimText( line );
+		if( line.IsEmpty() != false || line[ 0 ] == L'#' )
+			continue;
+		if( line.Len() < 2 || line[ 0 ] != L'K' || line[ 1 ] != L'|' )
+			continue;
+		CSfxStringU fields[ 4 ];
+		int n = SfxRegSplitBy( (LPCWSTR)line, L'|', fields, 4 );
+		if( n < 3 )
+			return false;
+		CSfxStringU dummy;
+		HKEY root = SfxRegRootFromName( (LPCWSTR)fields[ 1 ], dummy );
+		if( root == NULL )
+			return false;
+		HKEY hKey = NULL;
+		bool exists = ::RegOpenKeyExW( root, (LPCWSTR)fields[ 2 ], 0, KEY_READ, &hKey ) == ERROR_SUCCESS;
+		if( hKey != NULL )
+			::RegCloseKey( hKey );
+		return exists;
+	}
+	return false;
+}
 int SfxRegLoadConfig()
 {
 	// only with an explicit DataDir= / RegistrySave= : never touch the end-user profile
@@ -1393,6 +1491,11 @@ int SfxRegLoadConfig()
 		return ERRC_NONE;
 
 	CSfxStringU text = SfxMultiByteToUnicodeString( data, CP_UTF8 );
+		if( SfxRegApplyMissingMode( text ) != false )
+	{
+		SfxLogAppend( L"[registry-load] skipped: the key already exists" );
+		return ERRC_NONE;
+	}
 	SfxRegApplyRegText( text, false );
 	SfxLogAppend( L"[registry-load] applied" );
 	return ERRC_NONE;
@@ -1730,4 +1833,452 @@ bool SfxPortablePrepareDataDir()
 	strInfo += strDataDir;
 	SfxLogAppend( strInfo );
 	return true;
+}
+/*---------------------------------------------------------------------------*/
+// RegistryImport="file.reg" : apply a standard .reg file
+/*---------------------------------------------------------------------------*/
+static bool SfxRegImportStartsWith( LPCWSTR p, LPCWSTR prefix )
+{
+	while( *prefix != L'\0' )
+	{
+		WCHAR a = *p++;
+		WCHAR b = *prefix++;
+		if( a >= L'A' && a <= L'Z' ) a = (WCHAR)( a + 32 );
+		if( b >= L'A' && b <= L'Z' ) b = (WCHAR)( b + 32 );
+		if( a != b )
+			return false;
+	}
+	return true;
+}
+
+static BYTE SfxRegImportHexDigit( WCHAR c )
+{
+	if( c >= L'0' && c <= L'9' ) return (BYTE)( c - L'0' );
+	if( c >= L'a' && c <= L'f' ) return (BYTE)( c - L'a' + 10 );
+	if( c >= L'A' && c <= L'F' ) return (BYTE)( c - L'A' + 10 );
+	return 0xFF;
+}
+
+static bool SfxRegImportHexBytes( LPCWSTR p, BYTE ** ppData, DWORD * pSize )
+{
+	DWORD nDigits = 0;
+	for( LPCWSTR s = p; *s != L'\0'; s++ )
+		if( SfxRegImportHexDigit( *s ) != 0xFF )
+			nDigits++;
+	if( ( nDigits % 2 ) != 0 )
+		return false;
+	DWORD nBytes = nDigits / 2;
+	BYTE * data = new BYTE[ nBytes + 1 ];
+	::ZeroMemory( data, nBytes + 1 );
+	DWORD nIndex = 0;
+	BYTE hi = 0;
+	bool fHi = false;
+	for( LPCWSTR s = p; *s != L'\0'; s++ )
+	{
+		BYTE v = SfxRegImportHexDigit( *s );
+		if( v == 0xFF )
+			continue;
+		if( fHi == false )
+		{
+			hi = v;
+			fHi = true;
+		}
+		else
+		{
+			data[ nIndex++ ] = (BYTE)( ( hi << 4 ) | v );
+			fHi = false;
+		}
+	}
+	*ppData = data;
+	*pSize = nIndex;
+	return true;
+}
+
+static bool SfxRegImportText( LPCWSTR lpwszFile, CSfxStringU & text )
+{
+	HANDLE hFile = ::CreateFileW( lpwszFile, GENERIC_READ, FILE_SHARE_READ, NULL,
+			OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL );
+	if( hFile == INVALID_HANDLE_VALUE )
+		return false;
+	DWORD dwSize = ::GetFileSize( hFile, NULL );
+	if( dwSize == INVALID_FILE_SIZE )
+	{
+		::CloseHandle( hFile );
+		return false;
+	}
+	BYTE * pData = new BYTE[ dwSize + 4 ];
+	::ZeroMemory( pData, dwSize + 4 );
+	DWORD dwRead = 0;
+	bool ok = ::ReadFile( hFile, pData, dwSize, &dwRead, NULL ) != FALSE;
+	::CloseHandle( hFile );
+	if( ok == false )
+	{
+		delete [] pData;
+		return false;
+	}
+	bool result = true;
+	if( dwRead >= 2 && pData[ 0 ] == 0xFF && pData[ 1 ] == 0xFE )
+	{
+		DWORD nChars = ( dwRead - 2 ) / 2;
+		wchar_t * w = new wchar_t[ nChars + 1 ];
+		memcpy( w, pData + 2, nChars * 2 );
+		w[ nChars ] = 0;
+		text = w;
+		delete [] w;
+	}
+	else
+	{
+		UINT uCodePage = CP_ACP;
+		DWORD dwSkip = 0;
+		if( dwRead >= 3 && pData[ 0 ] == 0xEF && pData[ 1 ] == 0xBB && pData[ 2 ] == 0xBF )
+		{
+			uCodePage = CP_UTF8;
+			dwSkip = 3;
+		}
+		int nChars = ::MultiByteToWideChar( uCodePage, 0, (LPCSTR)pData + dwSkip,
+				(int)( dwRead - dwSkip ), NULL, 0 );
+		if( nChars <= 0 )
+			result = false;
+		else
+		{
+			wchar_t * w = new wchar_t[ nChars + 1 ];
+			::MultiByteToWideChar( uCodePage, 0, (LPCSTR)pData + dwSkip,
+					(int)( dwRead - dwSkip ), w, nChars );
+			w[ nChars ] = 0;
+			text = w;
+			delete [] w;
+		}
+	}
+	delete [] pData;
+	return result;
+}
+
+static int SfxRegImportApply( const CSfxStringU & text )
+{
+	int nCount = 0;
+	HKEY root = NULL;
+	HKEY hKey = NULL;
+	CSfxStringU strPending;
+	int nPos = 0;
+	while( nPos < (int)text.Len() )
+	{
+		int nEnd = nPos;
+		while( nEnd < (int)text.Len() && text[ nEnd ] != L'\n' )
+			nEnd++;
+		CSfxStringU line = text.Mid( (unsigned)nPos, (unsigned)( nEnd - nPos ) );
+		nPos = nEnd + 1;
+		if( line.Len() > 0 && line[ line.Len() - 1 ] == L'\r' )
+			line.ReleaseBuffer( line.Len() - 1 );
+		if( line.Len() > 0 && line[ line.Len() - 1 ] == L'\\' )
+		{
+			line.ReleaseBuffer( line.Len() - 1 );
+			strPending += line;
+			continue;
+		}
+		if( strPending.IsEmpty() == false )
+		{
+			strPending += line;
+			line = strPending;
+			strPending.Empty();
+		}
+		line.Trim();
+		if( line.IsEmpty() != false || line[ 0 ] == L';' )
+			continue;
+		if( line[ 0 ] == L'[' )
+		{
+			if( hKey != NULL )
+			{
+				::RegCloseKey( hKey );
+				hKey = NULL;
+			}
+			int nClose = line.Find( L']' );
+			if( nClose <= 1 )
+				continue;
+			CSfxStringU key = line.Mid( 1, (unsigned)( nClose - 1 ) );
+			bool fDelete = false;
+			if( key[ 0 ] == L'-' )
+			{
+				fDelete = true;
+				key = key.Mid( 1, (unsigned)( key.Len() - 1 ) );
+			}
+			int nSep = key.Find( L'\\' );
+			if( nSep <= 0 )
+				continue;
+			CSfxStringU rootName = key.Left( nSep );
+			CSfxStringU path = key.Mid( (unsigned)( nSep + 1 ),
+					(unsigned)( key.Len() - nSep - 1 ) );
+			CSfxStringU dummy;
+			root = SfxRegRootFromName( (LPCWSTR)rootName, dummy );
+			if( root == NULL )
+				continue;
+			if( fDelete != false )
+			{
+				SfxRegDeleteTree( root, (LPCWSTR)path );
+				continue;
+			}
+			::RegCreateKeyExW( root, (LPCWSTR)path, 0, NULL, 0, KEY_WRITE,
+					NULL, &hKey, NULL );
+			continue;
+		}
+		if( hKey == NULL )
+			continue;
+
+		LPCWSTR p = line;
+		CSfxStringU strName;
+		if( *p == L'@' )
+			p++;
+		else if( *p == L'"' )
+		{
+			p++;
+			while( *p != L'\0' && *p != L'"' )
+			{
+				if( *p == L'\\' && p[ 1 ] != L'\0' )
+					p++;
+				strName += *p++;
+			}
+			if( *p == L'"' )
+				p++;
+		}
+		else
+			continue;
+		while( *p == L' ' || *p == L'\t' )
+			p++;
+		if( *p != L'=' )
+			continue;
+		p++;
+
+		DWORD dwType = REG_SZ;
+		BYTE * pValue = NULL;
+		DWORD dwSize = 0;
+		if( *p == L'"' )
+		{
+			CSfxStringU strValue;
+			p++;
+			while( *p != L'\0' && *p != L'"' )
+			{
+				if( *p == L'\\' && p[ 1 ] != L'\0' )
+					p++;
+				strValue += *p++;
+			}
+			dwSize = (DWORD)( ( strValue.Len() + 1 ) * sizeof(WCHAR) );
+			pValue = new BYTE[ dwSize ];
+			::ZeroMemory( pValue, dwSize );
+			memcpy( pValue, (LPCWSTR)strValue, strValue.Len() * sizeof(WCHAR) );
+			dwType = REG_SZ;
+		}
+		else if( SfxRegImportStartsWith( p, L"dword:" ) )
+		{
+			DWORD v = wcstoul( p + 6, NULL, 16 );
+			dwType = REG_DWORD;
+			dwSize = 4;
+			pValue = new BYTE[ 4 ];
+			pValue[ 0 ] = (BYTE)( v & 0xFF );
+			pValue[ 1 ] = (BYTE)( ( v >> 8 ) & 0xFF );
+			pValue[ 2 ] = (BYTE)( ( v >> 16 ) & 0xFF );
+			pValue[ 3 ] = (BYTE)( ( v >> 24 ) & 0xFF );
+		}
+		else if( SfxRegImportStartsWith( p, L"hex(b):" ) )
+		{
+			dwType = REG_QWORD;
+			if( SfxRegImportHexBytes( p + 7, &pValue, &dwSize ) == false )
+				continue;
+		}
+		else if( SfxRegImportStartsWith( p, L"hex(2):" ) )
+		{
+			dwType = REG_EXPAND_SZ;
+			if( SfxRegImportHexBytes( p + 7, &pValue, &dwSize ) == false )
+				continue;
+		}
+		else if( SfxRegImportStartsWith( p, L"hex(7):" ) )
+		{
+			dwType = REG_MULTI_SZ;
+			if( SfxRegImportHexBytes( p + 7, &pValue, &dwSize ) == false )
+				continue;
+		}
+		else if( SfxRegImportStartsWith( p, L"hex:" ) )
+		{
+			dwType = REG_BINARY;
+			if( SfxRegImportHexBytes( p + 4, &pValue, &dwSize ) == false )
+				continue;
+		}
+		else
+			continue;
+
+		if( ::RegSetValueExW( hKey, strName.IsEmpty() != false ? NULL : (LPCWSTR)strName,
+				0, dwType, pValue, dwSize ) == ERROR_SUCCESS )
+			nCount++;
+		if( pValue != NULL )
+			delete [] pValue;
+	}
+	if( hKey != NULL )
+		::RegCloseKey( hKey );
+	return nCount;
+}
+
+int SfxRegImportConfig()
+{
+	int nIndex = 0;
+	LPCWSTR lpwszValue = NULL;
+	while( ( lpwszValue = GetTextConfigValue( CFG_REGISTRYIMPORT, &nIndex ) ) != NULL )
+	{
+		nIndex++;
+		if( lpwszValue[ 0 ] == L'\0' )
+			continue;
+		CSfxStringU strFile = lpwszValue;
+		ReplaceVariablesEx( strFile );
+		SfxMakeLongPath( strFile, (LPCWSTR)strSfxFolder );
+		CSfxStringU text;
+		if( SfxRegImportText( (LPCWSTR)strFile, text ) == false )
+		{
+			SfxLogAppend( L"[registry-import] cannot read the file" );
+			continue;
+		}
+		int nApplied = SfxRegImportApply( text );
+		WCHAR wszNum[ 64 ];
+		wsprintfW( wszNum, L"[registry-import] %d value(s)", nApplied );
+		SfxLogAppend( wszNum );
+	}
+	return ERRC_NONE;
+}
+
+/*---------------------------------------------------------------------------*/
+// RegistryExport="file.reg" : write the saved keys in the standard format
+/*---------------------------------------------------------------------------*/
+static void SfxRegExportAppendQuoted( CSfxStringU & out, LPCWSTR lpwsz )
+{
+	out += L'"';
+	for( LPCWSTR p = lpwsz; *p != L'\0'; p++ )
+	{
+		if( *p == L'\\' || *p == L'"' )
+			out += L'\\';
+		out += *p;
+	}
+	out += L'"';
+}
+
+static void SfxRegExportAppendValue( CSfxStringU & out, const SfxRegValueRec & val )
+{
+	if( val.name.IsEmpty() != false )
+		out += L"@";
+	else
+		SfxRegExportAppendQuoted( out, (LPCWSTR)val.name );
+	out += L"=";
+
+	CSfxStringU error;
+	BYTE * data = NULL;
+	DWORD size = 0;
+	if( val.hex.IsEmpty() == false )
+		SfxRegBytesFromHex( (LPCWSTR)val.hex, error, &data, &size );
+
+	if( val.type == REG_SZ )
+	{
+		CSfxStringU strValue;
+		if( data != NULL && size >= sizeof(WCHAR) )
+		{
+			DWORD nChars = size / sizeof(WCHAR);
+			for( DWORD i = 0; i < nChars; i++ )
+			{
+				WCHAR c = ( (WCHAR *)data )[ i ];
+				if( c == L'\0' )
+					break;
+				strValue += c;
+			}
+		}
+		SfxRegExportAppendQuoted( out, (LPCWSTR)strValue );
+	}
+	else if( val.type == REG_DWORD && data != NULL && size >= 4 )
+	{
+		DWORD v = 0;
+		memcpy( &v, data, 4 );
+		WCHAR wszNum[ 32 ];
+		wsprintfW( wszNum, L"dword:%08x", v );
+		out += wszNum;
+	}
+	else
+	{
+		LPCWSTR prefix = L"hex:";
+		if( val.type == REG_QWORD )
+			prefix = L"hex(b):";
+		else if( val.type == REG_EXPAND_SZ )
+			prefix = L"hex(2):";
+		else if( val.type == REG_MULTI_SZ )
+			prefix = L"hex(7):";
+		out += prefix;
+		for( DWORD i = 0; i < size; i++ )
+		{
+			WCHAR wszNum[ 8 ];
+			wsprintfW( wszNum, i == 0 ? L"%02x" : L",%02x", (unsigned)data[ i ] );
+			out += wszNum;
+		}
+	}
+	if( data != NULL )
+		delete [] data;
+}
+
+static void SfxRegExportTree( LPCWSTR lpwszKey, CSfxStringU & out, bool & fAny )
+{
+	HKEY root = NULL;
+	CSfxStringU path;
+	CSfxStringU error;
+	if( SfxRegParseRootPath( lpwszKey, root, path, error ) == false )
+		return;
+	CObjectVector<SfxRegKeyRec> keys;
+	SfxRegCaptureTree( root, 0, (LPCWSTR)path, keys, 0 );
+	for( int k = 0; k < (int)keys.Size(); k++ )
+	{
+		SfxRegKeyRec & rec = keys[ k ];
+		out += L"[";
+		out += SfxRegRootName( root );
+		out += L"\\";
+		out += rec.path;
+		out += L"]\r\n";
+		for( int v = 0; v < (int)rec.values.Size(); v++ )
+		{
+			SfxRegExportAppendValue( out, rec.values[ v ] );
+			out += L"\r\n";
+		}
+		out += L"\r\n";
+		fAny = true;
+	}
+}
+
+int SfxRegExportConfig()
+{
+	LPCWSTR lpwszFile = GetTextConfigValue( CFG_REGISTRYEXPORT );
+	if( lpwszFile == NULL || lpwszFile[ 0 ] == L'\0' )
+		return ERRC_NONE;
+	CSfxStringU strFile = lpwszFile;
+	ReplaceVariablesEx( strFile );
+	SfxMakeLongPath( strFile, (LPCWSTR)strSfxFolder );
+
+	CSfxStringU out = L"Windows Registry Editor Version 5.00\r\n\r\n";
+	bool fAny = false;
+	int nIndex = 0;
+	LPCWSTR lpwszValue = NULL;
+	while( ( lpwszValue = GetTextConfigValue( CFG_REGISTRYSAVE, &nIndex ) ) != NULL )
+	{
+		nIndex++;
+		if( lpwszValue[ 0 ] != L'\0' )
+			SfxRegExportTree( lpwszValue, out, fAny );
+	}
+	if( strPortableAppRoot.IsEmpty() == false &&
+			SfxRegListContains( CFG_REGISTRYSAVE, (LPCWSTR)strPortableAppRoot ) == false )
+		SfxRegExportTree( (LPCWSTR)strPortableAppRoot, out, fAny );
+	if( fAny == false )
+		return ERRC_NONE;
+
+	HANDLE hFile = ::CreateFileW( (LPCWSTR)strFile, GENERIC_WRITE, 0, NULL,
+			CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL );
+	if( hFile == INVALID_HANDLE_VALUE )
+	{
+		SfxLogAppend( L"[registry-export] FAILED" );
+		return ERRC_REGISTRY;
+	}
+	WORD wBom = 0xFEFF;
+	DWORD dwWritten = 0;
+	::WriteFile( hFile, &wBom, sizeof(wBom), &dwWritten, NULL );
+	::WriteFile( hFile, (LPCWSTR)out, (DWORD)( out.Len() * sizeof(WCHAR) ), &dwWritten, NULL );
+	::CloseHandle( hFile );
+	SfxLogAppend( L"[registry-export] saved" );
+	return ERRC_NONE;
 }

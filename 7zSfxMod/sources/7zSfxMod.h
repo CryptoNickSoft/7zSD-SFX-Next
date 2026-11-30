@@ -111,6 +111,22 @@
 #define	CFG_PORTABLEPROFILE			_CFG_PARAM_TYPE"PortableProfile"
 #define	CFG_PORTABLEEXCLUDE			_CFG_PARAM_TYPE"PortableExclude"
 
+/* Portable extras (1.9.0 develop) */
+#define	CFG_PATHRESTORE				_CFG_PARAM_TYPE"PathRestore"
+#define	CFG_LINKDIR					_CFG_PARAM_TYPE"LinkDir"
+#define	CFG_REQUIREADMIN			_CFG_PARAM_TYPE"RequireAdmin"
+#define	CFG_REQUIREOS				_CFG_PARAM_TYPE"RequireOS"
+#define	CFG_REQUIREONLINE			_CFG_PARAM_TYPE"RequireOnline"
+#define	CFG_REQUIREDOTNET			_CFG_PARAM_TYPE"RequireDotNet"
+#define	CFG_REQUIREJAVA				_CFG_PARAM_TYPE"RequireJava"
+#define	CFG_WAITPROCESS				_CFG_PARAM_TYPE"WaitProcess"
+#define	CFG_INIWRITE				_CFG_PARAM_TYPE"IniWrite"
+#define	CFG_SYSTEMREFRESH			_CFG_PARAM_TYPE"SystemRefresh"
+#define	CFG_REGISTRYIMPORT			_CFG_PARAM_TYPE"RegistryImport"
+#define	CFG_REGISTRYEXPORT			_CFG_PARAM_TYPE"RegistryExport"
+#define	CFG_REGISTRYAPPLY			_CFG_PARAM_TYPE"RegistryApply"
+#define	CFG_REGISTRYRESTORESCOPE	_CFG_PARAM_TYPE"RegistryRestoreScope"
+
 
 #define GUIMODE_STANDARD				0
 #define GUIMODE_NOCANCEL				1
