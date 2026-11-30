@@ -50,6 +50,22 @@ function Insert-Before([string]$path, [string]$anchor, [string]$fragment)
     [IO.File]::WriteAllText($path, $t, $enc)
 }
 
+function Insert-After-Local([string]$path, [string]$local, [string]$fragment)
+{
+    $t = [IO.File]::ReadAllText($path, $enc)
+    $pat = '<param name="Local" value="' + [regex]::Escape($local) + '">'
+    $i = $t.IndexOf($pat)
+    if ($i -lt 0) { throw "toc local not found: $local" }
+    $j = $t.IndexOf("</OBJECT>", $i)
+    if ($j -lt 0) { throw "toc object end not found: $local" }
+    $m = [regex]::Match($fragment, '<param name="Name" value="[^"]+">')
+    if ($m.Success -and $t.IndexOf($m.Value) -ge 0) { return }
+    $j += "</OBJECT>".Length
+    if ($t.Substring($j, 2) -eq "`r`n") { $j += 2 }
+    $t = $t.Insert($j, $fragment + "`r`n")
+    [IO.File]::WriteAllText($path, $t, $enc)
+}
+
 function Insert-Toc([string]$path, [string]$name, [string]$fragment)
 {
     $t = [IO.File]::ReadAllText($path, $enc)
@@ -119,10 +135,8 @@ $tocFileOps = (@(
 ) -join "`r`n")
 $history190 = (Get-Content (Join-Path $root "en_rows\history190.txt") -Raw)
 $tocPortable = (Get-Content (Join-Path $root "en_rows\toc_portable.txt") -Raw)
-Insert-Toc $hhc "Examples" $tocPortable
 $tocPortableParams = (Get-Content (Join-Path $root "en_rows\toc_portable_params.txt") -Raw)
 Insert-Toc $hhc "Delete" $tocPortableParams
-Insert-Toc $hhc "Examples" $tocFileOps
 $tocArchive = @'
 <LI><OBJECT type="text/sitemap">
 <param name="Name" value="Archive">
@@ -228,10 +242,11 @@ $tocPorting = @'
 <LI><OBJECT type="text/sitemap">
 <param name="Name" value="Porting Programs">
 <param name="Local" value="porting.html">
-<param name="ImageNumber" value="1">
 </OBJECT>
 '@
-Insert-Toc $hhc "Examples" $tocPorting
+
+$tocDocs = $tocFileOps + "`r`n" + $tocPortable + "`r`n" + $tocPorting
+Insert-Toc $hhc "Examples" $tocDocs
 
 $introAdd = @'
 <HR align=left width="100%">
