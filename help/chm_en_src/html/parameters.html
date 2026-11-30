@@ -591,5 +591,30 @@ name.002	- third volume (renumbered)
     <TD class="main"><P>Scope of the <tt>RegistryRestore</tt> rollback. <tt>values</tt> restores
       only the snapshot values and keeps foreign subkeys created by the application. By default
       the whole root is deleted and restored from the snapshot.</P></TD></TR>
+  <TR id="Env">
+    <TD class="main"><P><B><tt>Env</tt>=&quot;NAME=value&quot;</B></P></TD>
+    <TD class="main"><P>Environment variable for the launched program. A relative value
+      resolves against the extraction folder and <tt>%...%</tt> variables are expanded.
+      The parameter may be repeated.</P></TD></TR>
+  <TR id="EnvUnset">
+    <TD class="main"><P><B><tt>EnvUnset</tt>=&quot;NAME;NAME2&quot;</B></P></TD>
+    <TD class="main"><P>Removes the listed environment variables from the program
+      environment: Java, Qt and Electron applications otherwise write into the real
+      user profile.</P></TD></TR>
+  <TR id="TempDir">
+    <TD class="main"><P><B><tt>TempDir</tt>=&quot;path&quot;</B></P></TD>
+    <TD class="main"><P>Redirects <tt>TMP</tt> and <tt>TEMP</tt> to the given folder
+      (created on demand). The value <tt>1</tt> means <tt>DataDir\Temp</tt>. Keeps the
+      system temporary folder clean.</P></TD></TR>
+  <TR id="RegistryDelta">
+    <TD class="main"><P><B><tt>RegistryDelta</tt>=&quot;HKCU\Software\...&quot;</B></P></TD>
+    <TD class="main"><P>Automatic change detection: the key is captured before the run,
+      after exit changed and new values are appended to <tt>portable.reg</tt> and the key
+      is returned to its previous state. The parameter may list several keys.</P></TD></TR>
+  <TR id="LockTimeout">
+    <TD class="main"><P><B><tt>LockTimeout</tt>=&quot;10000&quot;</B></P></TD>
+    <TD class="main"><P>How long to wait (milliseconds) for <tt>DataDir</tt> held by another
+      instance. When it expires, saving and restore are skipped (read-only) and the log
+      shows <tt>another instance is running</tt>.</P></TD></TR>
 </TBODY></TABLE><p>&nbsp;</p>
 </BODY></HTML>

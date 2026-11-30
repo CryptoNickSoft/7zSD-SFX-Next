@@ -32,6 +32,11 @@
 + Параметр 'RegistryApply' - режим применения сохранённых ключей: missing или always
 + Параметр 'RegistryRestoreScope' - откат только значений снимка RegistryRestore, чужие подключи сохраняются
 + Справка: строки новых параметров в разделе 'Новые функции' (RU/EN)
++ Параметры 'Env', 'EnvUnset', 'TempDir' - переменные окружения и временная папка для программы
++ Параметр 'RegistryDelta' - автоопределение изменений ключа и запись их в portable.reg
++ Параметр 'LockTimeout' - ожидание занятого DataDir; при таймауте сохранение пропускается
++ Авто-ожидание программы при RegistrySave/RegistryRestore/RegistryCleanup/PathRestore/RegistryDelta
++ PathRestore: снимок переживает падение и применяется при следующем запуске
 
 1.8.0 port (сборка 4000) 27.11.2026
 + Сборка с /guard:cf (Control Flow Guard) и /Brepro (воспроизводимые бинарники)

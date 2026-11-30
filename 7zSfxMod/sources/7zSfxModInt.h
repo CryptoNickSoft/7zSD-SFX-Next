@@ -173,6 +173,14 @@ int		SfxApplyPathRestoreRevert();	// PathRestore= : rollback after the run
 int		SfxApplyIniWrite();				// IniWrite= : edit an ini file
 int		SfxApplyWaitProcess();			// WaitProcess= : wait for processes to exit
 void	SfxApplySystemRefresh();		// SystemRefresh= : notify the shell
+int		SfxApplyEnvironment();			// Env=/EnvUnset=/TempDir=
+int		SfxLockPortableData();			// DataDir lock and read-only fallback
+void	SfxReleasePortableLock();		// release the DataDir lock
+int		SfxApplyPathRestoreRecover();	// PathRestore= : finish a crashed run
+int		SfxRegDeltaCapture();			// RegistryDelta= : snapshot before the run
+int		SfxRegDeltaApply();			// RegistryDelta= : diff, save and roll back
+extern bool gPortableReadOnly;
+extern bool gSfxForceWait;		// registry/path features force RunProgram to wait		// another instance owns DataDir
 extern bool gSfxExitRequested;			// a requirement asked to stop the module
 
 int		SfxRegImportConfig();			// RegistryImport= : apply a .reg file

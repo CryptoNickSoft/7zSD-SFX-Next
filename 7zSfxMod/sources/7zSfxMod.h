@@ -126,6 +126,11 @@
 #define	CFG_REGISTRYEXPORT			_CFG_PARAM_TYPE"RegistryExport"
 #define	CFG_REGISTRYAPPLY			_CFG_PARAM_TYPE"RegistryApply"
 #define	CFG_REGISTRYRESTORESCOPE	_CFG_PARAM_TYPE"RegistryRestoreScope"
+#define	CFG_ENV					_CFG_PARAM_TYPE"Env"
+#define	CFG_ENVUNSET				_CFG_PARAM_TYPE"EnvUnset"
+#define	CFG_TEMPDIR					_CFG_PARAM_TYPE"TempDir"
+#define	CFG_REGISTRYDELTA			_CFG_PARAM_TYPE"RegistryDelta"
+#define	CFG_LOCKTIMEOUT				_CFG_PARAM_TYPE"LockTimeout"
 
 
 #define GUIMODE_STANDARD				0

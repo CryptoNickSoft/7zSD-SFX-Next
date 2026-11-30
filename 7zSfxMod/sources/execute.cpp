@@ -386,6 +386,7 @@ BOOL ExecuteConfigProgram( CSfxStringU& ustrConfigString, LPCWSTR lpwszCurrentFo
 #endif // _SFX_USE_PREFIX_WAITALL
 					CSfxStringU strExecuteString = L"\""+filePath + L"\" " + fileParams;
 					DWORD dwExitCode = 0;
+		if( gSfxForceWait != false ) dwExecFlags &= ~SFXEXEC_NOWAIT;
 					if( SfxExecute( strExecuteString, dwExecFlags, lpwszCurrentFolder, &dwExitCode ) != FALSE )
 					{
 						// CheckExitCode= : nonzero exit code means the setup failed

@@ -844,6 +844,9 @@ struct SfxPathRestoreItem
 static CObjectVector<SfxPathRestoreItem> gPathRestore;
 static CSfxStringU gPathRestoreDir;
 
+static CSfxStringU SfxPathRestoreBase();
+static void SfxPathRestoreWriteManifest();
+
 int SfxApplyPathRestoreCapture()
 {
 	int nIndex = 0;
@@ -868,7 +871,8 @@ int SfxApplyPathRestoreCapture()
 
 			if( gPathRestoreDir.IsEmpty() != false )
 			{
-				gPathRestoreDir = CreateTempName( L"" );
+				SfxApplyPathRestoreRecover();
+				gPathRestoreDir = SfxPathRestoreBase();
 				CreateFolderTreeQuiet( (LPCWSTR)gPathRestoreDir );
 			}
 
@@ -908,6 +912,7 @@ int SfxApplyPathRestoreCapture()
 		wsprintfW( wszNum, L"[path-restore] captured %d path(s)", nCaptured );
 		SfxLogAppend( wszNum );
 	}
+	SfxPathRestoreWriteManifest();
 	return ERRC_NONE;
 }
 
@@ -1053,4 +1058,345 @@ void SfxApplySystemRefresh()
 {
 	::SHChangeNotify( SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL );
 	SfxLogAppend( L"[shell] refreshed" );
+}
+
+/*---------------------------------------------------------------------------*/
+// Portable state: environment, persistent path snapshot, single-instance lock
+/*---------------------------------------------------------------------------*/
+bool gPortableReadOnly = false;
+static HANDLE gPortableLockFile = INVALID_HANDLE_VALUE;
+
+static CSfxStringU SfxFileOpsDataDir()
+{
+	CSfxStringU dir = strDataDir;
+	if( dir.IsEmpty() != false )
+	{
+		LPCWSTR lpwszDataDir = GetTextConfigValue( CFG_DATADIR );
+		if( lpwszDataDir != NULL && lpwszDataDir[ 0 ] != L'\0' )
+		{
+			dir = lpwszDataDir;
+			ReplaceVariablesEx( dir );
+		}
+	}
+	if( dir.IsEmpty() != false )
+		return dir;
+	if( dir[ 0 ] != L'\\' && dir[ 1 ] != L':' )
+		SfxMakeLongPath( dir, (LPCWSTR)strSfxFolder );
+	else
+		SfxMakeLongPath( dir );
+	return dir;
+}
+static CSfxStringU SfxDataRoot()
+{
+	CSfxStringU dir = strDataDir;
+	if( dir.IsEmpty() != false )
+	{
+		dir = extractPath;
+		if( dir.IsEmpty() == false )
+		{
+			if( dir[ dir.Len() - 1 ] == L'\\' )
+				dir.ReleaseBuffer( dir.Len() - 1 );
+			dir += L"\\Data";
+		}
+	}
+	return dir;
+}
+
+static CSfxStringU SfxStateDir()
+{
+	CSfxStringU dir = SfxDataRoot();
+	if( dir.IsEmpty() != false )
+		return dir;
+	dir += L"\\settings";
+	CreateFolderTreeQuiet( (LPCWSTR)dir );
+	return dir;
+}
+
+static CSfxStringU SfxLeafName( LPCWSTR lpwszPath )
+{
+	CSfxStringU path = lpwszPath;
+	int nPos = path.ReverseFind( L'\\' );
+	CSfxStringU leaf;
+	for( int i = ( nPos < 0 ) ? 0 : nPos + 1; i < (int)path.Len(); i++ )
+		leaf += path[ i ];
+	return leaf;
+}
+
+static bool SfxReadTextA( LPCWSTR lpwszPath, CSfxStringA& data )
+{
+	HANDLE h = ::CreateFileW( lpwszPath, GENERIC_READ, FILE_SHARE_READ, NULL,
+			OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL );
+	if( h == INVALID_HANDLE_VALUE )
+		return false;
+	DWORD size = ::GetFileSize( h, NULL );
+	if( size == 0xFFFFFFFF )
+	{
+		::CloseHandle( h );
+		return false;
+	}
+	char * buf = new char[ size + 1 ];
+	DWORD got = 0;
+	BOOL ok = ::ReadFile( h, buf, size, &got, NULL );
+	::CloseHandle( h );
+	buf[ got ] = 0;
+	if( ok == FALSE )
+	{
+		delete [] buf;
+		return false;
+	}
+	data = buf;
+	delete [] buf;
+	return true;
+}
+
+static bool SfxWriteTextA( LPCWSTR lpwszPath, const CSfxStringA& data )
+{
+	HANDLE h = ::CreateFileW( lpwszPath, GENERIC_WRITE, 0, NULL,
+			CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL );
+	if( h == INVALID_HANDLE_VALUE )
+		return false;
+	DWORD written = 0;
+	BOOL ok = ::WriteFile( h, (LPCSTR)data, (DWORD)data.Len(), &written, NULL );
+	::CloseHandle( h );
+	return ok != FALSE && written == data.Len();
+}
+
+static CSfxStringU SfxPathRestoreBase()
+{
+	CSfxStringU dir = SfxStateDir();
+	if( dir.IsEmpty() != false )
+		return dir;
+	dir += L"\\pathrestore";
+	return dir;
+}
+
+static void SfxPathRestoreWriteManifest()
+{
+	if( gPathRestoreDir.IsEmpty() != false )
+		return;
+	CreateFolderTreeQuiet( (LPCWSTR)gPathRestoreDir );
+	CSfxStringU file = gPathRestoreDir;
+	file += L"\\manifest.txt";
+	CSfxStringA out;
+	for( int i = 0; i < (int)gPathRestore.Size(); i++ )
+	{
+		CSfxStringU line = ( gPathRestore[ i ].existed != false ) ? L"E|" : L"N|";
+		line += gPathRestore[ i ].path;
+		line += L'|';
+		line += gPathRestore[ i ].backup;
+		line += L"\r\n";
+		out += SfxUnicodeStringToMultiByte( line, CP_UTF8 );
+	}
+	SfxWriteTextA( (LPCWSTR)file, out );
+}
+
+static void SfxPathRestoreParseManifest()
+{
+	CSfxStringU file = SfxPathRestoreBase();
+	if( file.IsEmpty() != false )
+		return;
+	file += L"\\manifest.txt";
+	CSfxStringA data;
+	if( SfxReadTextA( (LPCWSTR)file, data ) == false )
+		return;
+	CSfxStringU text = SfxMultiByteToUnicodeString( data, CP_UTF8 );
+	int nStart = 0;
+	for( int i = 0; i <= (int)text.Len(); i++ )
+	{
+		if( i < (int)text.Len() && text[ i ] != L'\n' && text[ i ] != L'\r' )
+			continue;
+		if( i > nStart )
+		{
+			CSfxStringU line = text.Mid( (unsigned)nStart, (unsigned)( i - nStart ) );
+			line.Trim();
+			CSfxStringU fields[ 3 ];
+			int n = SfxSplitPipe( (LPCWSTR)line, fields, 3 );
+			if( n >= 2 && fields[ 1 ].IsEmpty() == false )
+			{
+				SfxPathRestoreItem item;
+				item.path = fields[ 1 ];
+				item.existed = ( fields[ 0 ] == L"E" );
+				if( n >= 3 )
+					item.backup = fields[ 2 ];
+				gPathRestore.Add( item );
+			}
+		}
+		nStart = i + 1;
+	}
+}
+
+int SfxApplyPathRestoreRecover()
+{
+	CSfxStringU base = SfxPathRestoreBase();
+	if( base.IsEmpty() != false )
+		return ERRC_NONE;
+	CSfxStringU file = base;
+	file += L"\\manifest.txt";
+	if( ::GetFileAttributesW( (LPCWSTR)file ) == (DWORD)-1 )
+		return ERRC_NONE;
+	gPathRestoreDir = base;
+	gPathRestore.Clear();
+	SfxPathRestoreParseManifest();
+	if( gPathRestore.Size() == 0 )
+	{
+		SfxDeletePathTree( (LPCWSTR)base );
+		return ERRC_NONE;
+	}
+	WCHAR wszNum[ 64 ];
+	wsprintfW( wszNum, L"[path-restore] recovering %d path(s) from the previous run",
+			(int)gPathRestore.Size() );
+	SfxLogAppend( wszNum );
+	SfxApplyPathRestoreRevert();
+	return ERRC_NONE;
+}
+
+static bool SfxDirWritable( LPCWSTR lpwszDir )
+{
+	CSfxStringU probe = lpwszDir;
+	probe += L"\\.wtest";
+	HANDLE h = ::CreateFileW( (LPCWSTR)probe, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
+			FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, NULL );
+	if( h == INVALID_HANDLE_VALUE )
+		return false;
+	::CloseHandle( h );
+	return true;
+}
+
+int SfxLockPortableData()
+{
+	if( strDataDir.IsEmpty() != false )
+		return ERRC_NONE;
+	CreateFolderTreeQuiet( (LPCWSTR)strDataDir );
+	if( SfxDirWritable( (LPCWSTR)strDataDir ) == false )
+	{
+		WCHAR * pszLocal = NULL;
+		size_t nLen = 0;
+		if( _wdupenv_s( &pszLocal, &nLen, L"LOCALAPPDATA" ) == 0 && pszLocal != NULL )
+		{
+			CSfxStringU fallback = pszLocal;
+			free( pszLocal );
+			if( fallback.IsEmpty() == false )
+			{
+				fallback += L"\\7zSD\\";
+				fallback += SfxLeafName( (LPCWSTR)strSfxFolder );
+				fallback += L"\\Data";
+				CreateFolderTreeQuiet( (LPCWSTR)fallback );
+				strDataDir = fallback;
+				CSfxStringU line = L"[portable] DataDir is not writable, using ";
+				line += strDataDir;
+				SfxLogAppend( line );
+			}
+		}
+	}
+	if( gPortableLockFile != INVALID_HANDLE_VALUE )
+		return ERRC_NONE;
+	CSfxStringU dir = SfxStateDir();
+	if( dir.IsEmpty() != false )
+		return ERRC_NONE;
+	CSfxStringU file = dir;
+	file += L"\\.lock";
+	int nTimeout = 10000;
+	LPCWSTR lpwszTimeout = GetTextConfigValue( CFG_LOCKTIMEOUT );
+	if( lpwszTimeout != NULL && lpwszTimeout[ 0 ] != L'\0' )
+	{
+		int v = _wtoi( lpwszTimeout );
+		if( v >= 0 && v <= 600000 )
+			nTimeout = v;
+	}
+	for( int nElapsed = 0; ; nElapsed += 250 )
+	{
+		gPortableLockFile = ::CreateFileW( (LPCWSTR)file, GENERIC_READ | GENERIC_WRITE, 0, NULL,
+				OPEN_ALWAYS, FILE_ATTRIBUTE_HIDDEN, NULL );
+		if( gPortableLockFile != INVALID_HANDLE_VALUE )
+		{
+			SfxLogAppend( L"[portable] locked" );
+			return ERRC_NONE;
+		}
+		if( nElapsed >= nTimeout )
+			break;
+		::Sleep( 250 );
+	}
+	gPortableReadOnly = true;
+	SfxLogAppend( L"[portable] another instance is running: save and restore are skipped" );
+	return ERRC_NONE;
+}
+
+void SfxReleasePortableLock()
+{
+	if( gPortableLockFile != INVALID_HANDLE_VALUE )
+	{
+		::CloseHandle( gPortableLockFile );
+		gPortableLockFile = INVALID_HANDLE_VALUE;
+	}
+}
+
+static void SfxEnvLog( LPCWSTR lpwszName, bool fOk )
+{
+	CSfxStringU line = ( fOk != false ) ? L"[env] set " : L"[env] FAILED ";
+	line += lpwszName;
+	SfxLogAppend( line );
+}
+
+int SfxApplyEnvironment()
+{
+	LPCWSTR lpwszValue = GetTextConfigValue( CFG_TEMPDIR );
+	if( lpwszValue != NULL && lpwszValue[ 0 ] != L'\0' )
+	{
+		CSfxStringU dir = lpwszValue;
+		ReplaceVariablesEx( dir );
+		if( dir == L"1" )
+		{
+			dir = SfxDataRoot();
+			if( dir.IsEmpty() == false )
+				dir += L"\\Temp";
+		}
+		if( dir.IsEmpty() == false )
+		{
+			CreateFolderTreeQuiet( (LPCWSTR)dir );
+			BOOL a = ::SetEnvironmentVariableW( L"TMP", (LPCWSTR)dir );
+			BOOL b = ::SetEnvironmentVariableW( L"TEMP", (LPCWSTR)dir );
+			SfxEnvLog( L"TMP/TEMP", a != FALSE && b != FALSE );
+		}
+	}
+	int nIndex = 0;
+	while( ( lpwszValue = GetTextConfigValue( CFG_ENV, &nIndex ) ) != NULL )
+	{
+		nIndex++;
+		CSfxStringU strValue = lpwszValue;
+		ReplaceVariablesEx( strValue );
+		int nSep = strValue.Find( L'=' );
+		if( nSep <= 0 )
+		{
+			SfxLogAppend( L"[env] INVALID: expected NAME=value" );
+			continue;
+		}
+		CSfxStringU strName = strValue.Left( nSep );
+		CSfxStringU strVal = strValue.Mid( (unsigned)( nSep + 1 ),
+				(unsigned)( strValue.Len() - nSep - 1 ) );
+		strName.Trim();
+		if( strName.IsEmpty() != false )
+			continue;
+		SfxEnvLog( (LPCWSTR)strName,
+				::SetEnvironmentVariableW( (LPCWSTR)strName, (LPCWSTR)strVal ) != FALSE );
+	}
+	nIndex = 0;
+	while( ( lpwszValue = GetTextConfigValue( CFG_ENVUNSET, &nIndex ) ) != NULL )
+	{
+		nIndex++;
+		CSfxStringU strList = lpwszValue;
+		int nStart = 0;
+		for( int i = 0; i <= (int)strList.Len(); i++ )
+		{
+			if( i < (int)strList.Len() && strList[ i ] != L';' )
+				continue;
+			CSfxStringU strName = strList.Mid( (unsigned)nStart, (unsigned)( i - nStart ) );
+			nStart = i + 1;
+			strName.Trim();
+			if( strName.IsEmpty() != false )
+				continue;
+			SfxEnvLog( (LPCWSTR)strName,
+					::SetEnvironmentVariableW( (LPCWSTR)strName, NULL ) != FALSE );
+		}
+	}
+	return ERRC_NONE;
 }

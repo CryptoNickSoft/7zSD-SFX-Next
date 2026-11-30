@@ -753,6 +753,26 @@ static LPCWSTR SfxRegRootName( HKEY root )
 }
 
 // <DataDir>\settings without creating anything
+static CSfxStringU SfxRegDataDir()
+{
+	CSfxStringU dir = strDataDir;
+	if( dir.IsEmpty() != false )
+	{
+		LPCWSTR lpwszDataDir = GetTextConfigValue( CFG_DATADIR );
+		if( lpwszDataDir != NULL && lpwszDataDir[ 0 ] != L'\0' )
+		{
+			dir = lpwszDataDir;
+			ReplaceVariablesEx( dir );
+		}
+	}
+	if( dir.IsEmpty() != false )
+		return dir;
+	if( dir[ 0 ] != L'\\' && dir[ 1 ] != L':' )
+		SfxMakeLongPath( dir, (LPCWSTR)strSfxFolder );
+	else
+		SfxMakeLongPath( dir );
+	return dir;
+}
 static CSfxStringU SfxRegSettingsDir()
 {
 	CSfxStringU dir = strDataDir;
@@ -1767,6 +1787,8 @@ bool SfxPortablePrepareDataDir()
 			return true;
 	}
 	else if( ( GetTextConfigValue( CFG_REGISTRYSAVE ) != NULL ||
+				GetTextConfigValue( CFG_REGISTRYDELTA ) != NULL ||
+				GetTextConfigValue( CFG_PATHRESTORE ) != NULL ||
 				strPortableAppRoot.IsEmpty() == false ||
 				nPortableMode != 0 ) &&
 			CreateFolderTreeQuiet( (LPCWSTR)strDataDir ) != FALSE )
@@ -2280,5 +2302,153 @@ int SfxRegExportConfig()
 	::WriteFile( hFile, (LPCWSTR)out, (DWORD)( out.Len() * sizeof(WCHAR) ), &dwWritten, NULL );
 	::CloseHandle( hFile );
 	SfxLogAppend( L"[registry-export] saved" );
+	return ERRC_NONE;
+}
+
+/*---------------------------------------------------------------------------*/
+// RegistryDelta= : keep only what the program wrote
+/*---------------------------------------------------------------------------*/
+static CObjectVector<SfxRegSnapshot> gDeltaBefore;
+
+static bool SfxRegFindValueHex( const SfxRegSnapshot & snap, LPCWSTR lpwszKey,
+		LPCWSTR lpwszName, CSfxStringU & hex, DWORD & type )
+{
+	for( int k = 0; k < (int)snap.keys.Size(); k++ )
+	{
+		if( lstrcmpiW( (LPCWSTR)snap.keys[ k ].path, lpwszKey ) != 0 )
+			continue;
+		for( int v = 0; v < (int)snap.keys[ k ].values.Size(); v++ )
+		{
+			if( lstrcmpiW( (LPCWSTR)snap.keys[ k ].values[ v ].name, lpwszName ) != 0 )
+				continue;
+			hex = snap.keys[ k ].values[ v ].hex;
+			type = snap.keys[ k ].values[ v ].type;
+			return true;
+		}
+	}
+	return false;
+}
+
+static void SfxRegRestoreSnapshot( const SfxRegSnapshot & snap )
+{
+	SfxRegDeleteTree( snap.root, (LPCWSTR)snap.path );
+	for( int k = 0; k < (int)snap.keys.Size(); k++ )
+	{
+		HKEY hKey = NULL;
+		if( ::RegCreateKeyExW( snap.root, (LPCWSTR)snap.keys[ k ].path, 0, NULL,
+				REG_OPTION_NON_VOLATILE, KEY_WRITE, NULL, &hKey, NULL ) != ERROR_SUCCESS )
+			continue;
+		for( int v = 0; v < (int)snap.keys[ k ].values.Size(); v++ )
+		{
+			CSfxStringU error;
+			SfxRegWriteValueRec( hKey, snap.keys[ k ].values[ v ], error );
+		}
+		::RegCloseKey( hKey );
+	}
+}
+
+int SfxRegDeltaCapture()
+{
+	gDeltaBefore.Clear();
+	int nIndex = 0;
+	LPCWSTR lpwszValue = NULL;
+	while( ( lpwszValue = GetTextConfigValue( CFG_REGISTRYDELTA, &nIndex ) ) != NULL )
+	{
+		nIndex++;
+		if( lpwszValue[ 0 ] == L'\0' )
+			continue;
+		HKEY root = NULL;
+		CSfxStringU path;
+		CSfxStringU error;
+		if( SfxRegParseRootPath( lpwszValue, root, path, error ) == false )
+		{
+			SfxLogAppend( L"[registry-delta] INVALID root" );
+			continue;
+		}
+		SfxRegSnapshot snap;
+		snap.root = root;
+		snap.view = 0;
+		snap.path = path;
+		SfxRegCaptureTree( root, 0, (LPCWSTR)path, snap.keys, 0 );
+		gDeltaBefore.Add( snap );
+		WCHAR wszNum[ 64 ];
+		wsprintfW( wszNum, L"[registry-delta] captured %d keys", (int)snap.keys.Size() );
+		SfxLogAppend( wszNum );
+	}
+	return ERRC_NONE;
+}
+
+int SfxRegDeltaApply()
+{
+	if( gDeltaBefore.Size() == 0 )
+		return ERRC_NONE;
+	if( gPortableReadOnly != false )
+	{
+		SfxLogAppend( L"[registry-delta] skipped: read-only mode" );
+		return ERRC_NONE;
+	}
+	CSfxStringA out;
+	int nSaved = 0;
+	for( int s = 0; s < (int)gDeltaBefore.Size(); s++ )
+	{
+		SfxRegSnapshot & snap = gDeltaBefore[ s ];
+		CObjectVector<SfxRegKeyRec> after;
+		SfxRegCaptureTree( snap.root, 0, (LPCWSTR)snap.path, after, 0 );
+		LPCWSTR lpwszRoot = ( snap.root == HKEY_LOCAL_MACHINE ) ? L"HKLM" :
+				( snap.root == HKEY_CURRENT_USER ) ? L"HKCU" : L"HKCR";
+		CSfxStringU strLastKey;
+		for( int k = 0; k < (int)after.Size(); k++ )
+		{
+			SfxRegKeyRec & rec = after[ k ];
+			for( int v = 0; v < (int)rec.values.Size(); v++ )
+			{
+				SfxRegValueRec & val = rec.values[ v ];
+				CSfxStringU oldHex;
+				DWORD oldType = 0;
+				bool fKnown = SfxRegFindValueHex( snap, (LPCWSTR)rec.path,
+						(LPCWSTR)val.name, oldHex, oldType );
+				if( fKnown != false && oldHex == val.hex )
+					continue;
+				if( lstrcmpiW( (LPCWSTR)strLastKey, (LPCWSTR)rec.path ) != 0 )
+				{
+					CSfxStringU kline = L"K|";
+					kline += lpwszRoot;
+					kline += L'|';
+					kline += rec.path;
+					kline += L"\r\n";
+					out += SfxUnicodeStringToMultiByte( kline, CP_UTF8 );
+					strLastKey = rec.path;
+				}
+				WCHAR wszType[ 16 ];
+				wsprintfW( wszType, L"%u", val.type );
+				CSfxStringU line = L"V|";
+				line += val.name;
+				line += L'|';
+				line += wszType;
+				line += L'|';
+				line += val.hex;
+				line += L"\r\n";
+				out += SfxUnicodeStringToMultiByte( line, CP_UTF8 );
+				nSaved++;
+			}
+		}
+		SfxRegRestoreSnapshot( snap );
+	}
+	if( nSaved > 0 )
+	{
+		CreateFolderTreeQuiet( (LPCWSTR)SfxRegSettingsDir() );
+		CSfxStringU file = SfxRegSavePath();
+		CSfxStringA existing;
+		SfxRegReadFile( (LPCWSTR)file, existing );
+		existing += out;
+		SfxRegWriteFile( (LPCWSTR)file, existing );
+		CSfxStringU line = L"[registry-delta] file: ";
+		line += file;
+		SfxLogAppend( line );
+	}
+	WCHAR wszNum[ 64 ];
+	wsprintfW( wszNum, L"[registry-delta] saved %d value(s)", nSaved );
+	SfxLogAppend( wszNum );
+	gDeltaBefore.Clear();
 	return ERRC_NONE;
 }

@@ -45,6 +45,8 @@ const UInt64 kMaxCheckStartPosition = 1 << 21;  /* 2 MiB: larger icons/config sh
 char kSignatureConfigStart[] = ",!@Install@!UTF-8!";
 char kSignatureConfigEnd[] = ",!@InstallEnd@!";
 
+bool gSfxForceWait = false;
+
 
 LPCWSTR	lpwszErrorTitle;
 #ifdef _SFX_USE_WARNINGS
@@ -1749,7 +1751,9 @@ Loc_BeginPrompt:
 	{
 		// a crashed run may have left its snapshot on disk
 		SfxRegRestorePending();
+		SfxLockPortableData();
 		SfxRegSnapshotConfig();
+		SfxRegDeltaCapture();
 		SfxRegImportConfig();
 		SfxRegLoadConfig();
 		int nRegistryResult = SfxRegApplyConfig();
@@ -1780,7 +1784,14 @@ Loc_BeginPrompt:
 		}
 	}
 
-	// WaitWindow= : small message while external programs run
+		// Env=/EnvUnset=/TempDir= ; registry and path features need a finished program
+	SfxApplyEnvironment();
+	gSfxForceWait = ( GetTextConfigValue( CFG_REGISTRYSAVE ) != NULL ||
+			GetTextConfigValue( CFG_REGISTRYRESTORE ) != NULL ||
+			GetTextConfigValue( CFG_REGISTRYCLEANUP ) != NULL ||
+			GetTextConfigValue( CFG_PATHRESTORE ) != NULL ||
+			GetTextConfigValue( CFG_REGISTRYDELTA ) != NULL );
+// WaitWindow= : small message while external programs run
 	bool fWaitWindow = false;
 	if( (lpwszValue = GetTextConfigValue( CFG_WAITWINDOW )) != NULL && lpwszValue[0] != L'\0' &&
 			(gSfxArchive.GetNoRun() == false || fUseInstallPath == false) )
@@ -1869,11 +1880,16 @@ Loc_BeginPrompt:
 				GetTextConfigValue( CFG_REGISTRYSAVE ) != NULL ||
 				nPortableMode != 0 )
 		{
-			SfxPortableDataOverlay( true );
-			SfxRegSaveConfig();
-			SfxRegExportConfig();
-			SfxRegCleanupConfig();
-			SfxRegRestoreConfig();
+			if( gPortableReadOnly == false )
+			{
+				SfxPortableDataOverlay( true );
+				SfxRegSaveConfig();
+				SfxRegExportConfig();
+				SfxRegDeltaApply();
+				SfxRegCleanupConfig();
+				SfxRegRestoreConfig();
+			}
+			SfxReleasePortableLock();
 		}
 
 		SfxCleanup();
