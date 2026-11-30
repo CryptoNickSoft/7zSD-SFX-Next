@@ -1,0 +1,491 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=Windows-1251">
+<TITLE>Porting Programs: a Step-by-Step Guide</TITLE>
+</HEAD>
+<BODY class=main>
+
+<H2>Porting programs: a step-by-step guide</H2>
+
+<P>This is a practical guide. It explains how to turn an ordinary Windows application into
+a portable one with the SFX module: what to put into the configuration, in which order
+everything happens and what to do when settings "are not saved" or, the other way round,
+"leak" onto the machine.</P>
+
+<P>Every example can be copied as is: each one is a complete configuration.</P>
+
+<H3>1. What a "portable program" means</H3>
+
+<P>On first run an ordinary application leaves three kinds of traces:</P>
+
+<UL>
+<LI>files in its own folder (often <TT>Program Files</TT>, where writing is not allowed);</LI>
+<LI>files in the user profile (<TT>%APPDATA%</TT>, <TT>%LOCALAPPDATA%</TT>,
+<TT>%USERPROFILE%</TT>);</LI>
+<LI>registry entries (almost always <TT>HKCU\Software\...</TT>).</LI>
+</UL>
+
+<P>A portable program keeps all of this next to itself - on a USB stick, in a network
+folder or simply in one directory - and leaves no traces on the machine after exit.</P>
+
+<P>The SFX module solves the task in two moves: <B>before the run</B> it puts the program's
+settings in place, and <B>after exit</B> it takes the changes back and removes the temporary
+entries. This is the same model as <I>PortableApps.com Launcher</I>, but without a separate
+launcher: the self-extracting archive does everything itself.</P>
+
+<P><B>What the module does not do.</B> It does not virtualize the system (like ThinApp,
+Cameyo or Turbo Studio) and does not intercept file or registry access. It works with
+snapshots: take the state before, compare or restore it after. Programs that need
+administrator rights, services, drivers or writing to <TT>HKLM</TT> will not become
+portable - see <A href="#limits">Limitations</A>.</P>
+
+<H3>2. What happens, step by step</H3>
+
+<PRE class=pre40>
+1. extract the archive into a temporary folder
+2. requirements      RequireAdmin / RequireOS / RequireOnline / RequireDotNet / RequireJava
+3. snapshots         RegistryRestore (state before us) and RegistryDelta (state of the key)
+4. apply settings    RegistrySave -> Registry -> DataDir -> LinkDir -> PathRestore -> IniWrite
+5. environment       Env / EnvUnset / TempDir
+6. run               RunProgram (the module waits when portable parameters are set)
+7. waiting           WaitProcess (background processes of the program)
+8. saving            DataDir back -> RegistrySave -> RegistryDelta -> RegistryExport
+9. cleanup           RegistryCleanup -> RegistryRestore, PathRestore rollback
+10. finish           RunAfter -> SystemRefresh -> remove the temporary folder
+</PRE>
+
+<P>Two practical rules follow from this order:</P>
+
+<UL>
+<LI>everything the program wrote <B>into its own files and into the listed registry keys</B>
+is kept; everything written to unknown places stays on the machine;</LI>
+<LI>if the program does not exit (stays in the tray, starts a background process), the
+module will not wait for it and will collect data too early. That is what
+<TT>WaitProcess</TT> is for.</LI>
+</UL>
+
+<H3>3. Three levels of portability</H3>
+
+<TABLE class=main cellspacing=1 cellpadding=4 border=0>
+<TR><TH class=main>Level</TH><TH class=main>When it fits</TH><TH class=main>What to use</TH></TR>
+<TR><TD class=main>Simple</TD>
+<TD class=main>The program keeps no settings or keeps them in its own folder</TD>
+<TD class=main><TT>InstallPath</TT>, <TT>RunProgram</TT></TD></TR>
+<TR><TD class=main>Medium</TD>
+<TD class=main>Settings in the <TT>HKCU</TT> registry and in <TT>%APPDATA%</TT></TD>
+<TD class=main><TT>DataDir</TT>, <TT>RegistrySave</TT>, <TT>RegistryCleanup</TT>, <TT>RegistryRestore</TT></TD></TR>
+<TR><TD class=main>Full</TD>
+<TD class=main>The program spreads over the profile, writes to foreign folders, needs dependencies</TD>
+<TD class=main><TT>PortableApp</TT>, <TT>PortableProfile</TT>, <TT>RegistryDelta</TT>, <TT>LinkDir</TT>, <TT>PathRestore</TT>, <TT>Env</TT></TD></TR>
+</TABLE>
+
+<P>Start with the simple level: the first two lines of a configuration are often enough.</P>
+
+<H3>4. Quick start: the minimal configuration</H3>
+
+<P>The program <TT>App.exe</TT> sits in the archive next to the configuration and keeps no
+settings. It has to be unpacked into a chosen folder and started.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="My program"
+GUIMode="2"
+InstallPath="%ProgramFiles%\\My Program"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P>How to read it:</P>
+
+<UL>
+<LI><TT>InstallPath</TT> - where to unpack. <TT>%ProgramFiles%</TT> comes from the system;
+a path like <TT>"%SystemDrive%\Tools\MyApp"</TT> or a folder next to the archive via
+<TT>%SFXFolder%</TT> works too;</LI>
+<LI><TT>RunProgram</TT> - what to start after unpacking. A bare name is looked up in the
+extraction folder;</LI>
+<LI><TT>GUIMode="2"</TT> - silent mode, no dialogs.</LI>
+</UL>
+
+<P>Such an archive is convenient already, but it is <B>not portable</B>: the program will
+write its settings into the user profile. The next sections fix that.</P>
+
+<H3>5. The four places programs write to</H3>
+
+<P>Before configuring anything, find out "where does this program actually write". A
+practical way: run it on a clean machine (or in a sandbox) and watch it with <I>Regshot</I>
+and <I>Process Monitor</I>. The picture usually falls into one of four cases.</P>
+
+<TABLE class=main cellspacing=1 cellpadding=4 border=0>
+<TR><TH class=main>Where it writes</TH><TH class=main>How to handle it</TH></TR>
+<TR><TD class=main>Its own folder (next to the exe)</TD>
+<TD class=main>nothing to do, or <TT>InstallPath</TT> to the USB stick</TD></TR>
+<TR><TD class=main><TT>%APPDATA%</TT>, <TT>%LOCALAPPDATA%</TT></TD>
+<TD class=main><TT>DataDir</TT> + <TT>PortableProfile</TT></TD></TR>
+<TR><TD class=main>The <TT>HKCU</TT> registry</TD>
+<TD class=main><TT>RegistrySave</TT> / <TT>RegistryDelta</TT> / <TT>RegistryRestore</TT></TD></TR>
+<TR><TD class=main>Foreign folders: <TT>%USERPROFILE%\.config</TT>, <TT>%ProgramData%</TT></TD>
+<TD class=main><TT>LinkDir</TT> or <TT>PathRestore</TT></TD></TR>
+</TABLE>
+
+<H3>6. Building blocks: the portability parameters</H3>
+
+<TABLE class=main cellspacing=1 cellpadding=4 border=0>
+<TR><TH class=main>Parameter</TH><TH class=main>What it does</TH></TR>
+<TR><TD class=main><TT>DataDir</TT></TD>
+<TD class=main>Settings folder next to the package. A relative path is resolved against the archive folder.</TD></TR>
+<TR><TD class=main><TT>RegistrySave</TT></TD>
+<TD class=main>Saves the listed keys into <TT>DataDir\settings\portable.reg</TT> and loads them on the next run.</TD></TR>
+<TR><TD class=main><TT>RegistryRestore</TT></TD>
+<TD class=main>Snapshots the keys before the run and restores them after exit.</TD></TR>
+<TR><TD class=main><TT>RegistryCleanup</TT></TD>
+<TD class=main>Deletes the listed keys after exit.</TD></TR>
+<TR><TD class=main><TT>RegistryDelta</TT></TD>
+<TD class=main>Compares the key before and after by itself and keeps only the changes - no manual value listing.</TD></TR>
+<TR><TD class=main><TT>RegistryApply</TT></TD>
+<TD class=main><TT>missing</TT> - apply saved data only when the key does not exist yet; <TT>always</TT> - always.</TD></TR>
+<TR><TD class=main><TT>RegistryRestoreScope</TT></TD>
+<TD class=main><TT>values</TT> - roll back values only, keeping foreign subkeys.</TD></TR>
+<TR><TD class=main><TT>PortableApp</TT></TD>
+<TD class=main>One line enables portable mode and sets the registry root, e.g. <TT>Vendor\App</TT>.</TD></TR>
+<TR><TD class=main><TT>PortableProfile</TT></TD>
+<TD class=main>Redirects <TT>APPDATA</TT> and <TT>LOCALAPPDATA</TT> to <TT>Data\Profile</TT>.</TD></TR>
+<TR><TD class=main><TT>PortableExclude</TT></TD>
+<TD class=main>What not to copy back: caches and logs, e.g. <TT>"cache;*.log"</TT>.</TD></TR>
+<TR><TD class=main><TT>LinkDir</TT></TD>
+<TD class=main>Replaces a folder with a junction: data lives in <TT>Data</TT>, the program sees a normal folder.</TD></TR>
+<TR><TD class=main><TT>PathRestore</TT></TD>
+<TD class=main>Snapshot of files and folders before the run and rollback after exit; survives a crash.</TD></TR>
+<TR><TD class=main><TT>Env</TT>, <TT>EnvUnset</TT></TD>
+<TD class=main>Environment variables for the program: set, change, remove.</TD></TR>
+<TR><TD class=main><TT>TempDir</TT></TD>
+<TD class=main>Own temporary folder: <TT>"1"</TT> means <TT>Data\Temp</TT>, or an explicit path.</TD></TR>
+<TR><TD class=main><TT>WaitProcess</TT></TD>
+<TD class=main>Wait for background processes by mask before saving and rollback.</TD></TR>
+<TR><TD class=main><TT>IniWrite</TT></TD>
+<TD class=main>Write a value into an ini file: <TT>file|section|key|value</TT>.</TD></TR>
+<TR><TD class=main><TT>LockTimeout</TT></TD>
+<TD class=main>How long to wait for <TT>DataDir</TT> when the package is already running.</TD></TR>
+</TABLE>
+
+<H3>7. Recipes</H3>
+
+<H3>7.1. No settings: just unpack and run</H3>
+
+<P>For utilities that save nothing. Nothing to configure.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="Utility"
+GUIMode="2"
+RunProgram="tool.exe"
+;!@InstallEnd@!
+</PRE>
+
+<H3>7.2. Settings next to the program</H3>
+
+<P>The program keeps everything in its own folder. Unpack it to the stick and run from
+there - settings stay nearby.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="Editor"
+GUIMode="2"
+InstallPath="%SFXFolder%\\Editor"
+RunProgram="editor.exe"
+;!@InstallEnd@!
+</PRE>
+
+<H3>7.3. The classic case: registry and <TT>%APPDATA%</TT></H3>
+
+<P>The most common situation. The program writes to <TT>HKCU\Software\Vendor\App</TT> and
+to <TT>%APPDATA%\App</TT>. It needs its key saved into the package, the system returned to
+its previous state, and its profile supplied from the package.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="My program"
+GUIMode="2"
+DataDir="Data"
+RegistrySave="HKCU\Software\Vendor\App"
+RegistryCleanup="HKCU\Software\Vendor\App"
+RegistryRestore="HKCU\Software\Vendor\App"
+PortableProfile="1"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P>What happens on the first run:</P>
+
+<UL>
+<LI>the module snapshots the "before" state of the key (<TT>RegistryRestore</TT>);</LI>
+<LI>moves <TT>%APPDATA%\App</TT> into <TT>Data\Profile</TT> (creating it when needed);</LI>
+<LI>starts the program and waits for it;</LI>
+<LI>saves the key into <TT>Data\settings\portable.reg</TT>;</LI>
+<LI>deletes the key from the system and restores the previous state.</LI>
+</UL>
+
+<H3>7.4. The full portable profile</H3>
+
+<P>When a program writes to the profile actively, enabling the whole portable mode is
+easier: temporary folder, profile, cleanup and self-deletion of the exe.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="Portable program"
+GUIMode="2"
+PortableApp="Vendor\App"
+DataDir="Data"
+PortableProfile="1"
+TempDir="1"
+PortableExclude="cache;*.log;*.tmp"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P><TT>PortableApp</TT> sets the registry root and enables portable mode;
+<TT>PortableExclude</TT> keeps caches and logs from being copied back, otherwise the
+<TT>Data</TT> folder grows with every run.</P>
+
+<H3>7.5. Automatic change detection: <TT>RegistryDelta</TT></H3>
+
+<P>When it is unclear which values a program writes, there is no need to list them.
+Point at the root - the module finds the changes itself and saves them.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="My program"
+GUIMode="2"
+DataDir="Data"
+RegistryDelta="HKCU\Software\Vendor\App"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P>After exit the changed and new values land in <TT>portable.reg</TT> and the key returns
+to its previous state. On the next run they are loaded automatically.</P>
+
+<H3>7.6. The program writes into the home folder: <TT>LinkDir</TT></H3>
+
+<P>Some programs insist on <TT>%USERPROFILE%\.config\app</TT>. Instead of rolling files
+back, replace the folder with a link: the data lives in <TT>Data\config</TT> while the
+program believes it writes to the profile.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="My program"
+GUIMode="2"
+DataDir="Data"
+LinkDir="%USERPROFILE%\\.config\\app=%SFXFolder%\\Data\\config"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P>The link is created without administrator rights. If data already exists at the link
+path, the module moves it into the target folder.</P>
+
+<H3>7.7. Qt, Electron, Java: environment and temporary folder</H3>
+
+<P>Such programs look at environment variables and at the system <TT>TEMP</TT>. Replace
+both.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="My program"
+GUIMode="2"
+DataDir="Data"
+TempDir="1"
+Env="QT_PLUGIN_PATH=%SFXFolder%\\plugins"
+Env="JAVA_HOME=%SFXFolder%\\jre"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P><TT>EnvUnset</TT> helps when an inherited variable gets in the way, for example
+<TT>JAVA_TOOL_OPTIONS</TT> or a foreign <TT>PYTHONPATH</TT>. Do not remove
+<TT>TMP</TT>/<TT>TEMP</TT> right after setting <TT>TempDir</TT> - you would delete the path
+you just provided.</P>
+
+<H3>7.8. The program damages files outside its folder: <TT>PathRestore</TT></H3>
+
+<P>Sometimes an application edits a shared configuration or a shortcut in a foreign
+folder. A snapshot before the run and a rollback after exit solve it.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="My program"
+GUIMode="2"
+DataDir="Data"
+PathRestore="%APPDATA%\\Vendor\\shared.ini;%ProgramData%\\Vendor\\state.dat"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P>A path that did not exist is deleted after the rollback, an existing one is restored.
+The snapshot is kept in <TT>Data\settings\pathrestore</TT> and survives a crash: on the next
+run the files return to their previous state.</P>
+
+<H3>7.9. Background processes and the second instance</H3>
+
+<P>The program leaves an updater process in memory. The module must wait for it before
+saving data, and a second instance must not start.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="My program"
+GUIMode="2"
+DataDir="Data"
+RegistrySave="HKCU\Software\Vendor\App"
+WaitProcess="AppUpdate.exe;AppTray.exe"
+LockTimeout="15000"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<H3>7.10. System requirements</H3>
+
+<P>The checks run before extraction. If something is missing, installation does not start
+and the exit code is <TT>14</TT>.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="My program"
+GUIMode="2"
+RequireOS="10.0"
+RequireDotNet="4"
+RequireJava="1"
+RequireOnline="1"
+RequireAdmin="1"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P><TT>RequireOS="10.0"</TT> means "Windows 10 or newer". <TT>RequireAdmin</TT> restarts
+the module elevated through UAC.</P>
+
+<H3>7.11. First run: write an ini value and a key</H3>
+
+<P>Sometimes a program needs a ready configuration or a registry entry before its first
+start.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="My program"
+GUIMode="2"
+DataDir="Data"
+IniWrite="config.ini|General|Language|en"
+Registry="HKCU\Software\Vendor\App,FirstRun,REG_DWORD,0,create"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P><TT>Registry</TT> format: <TT>key,name,type,data[,flags]</TT>. The reverse operation is
+<TT>delete</TT> for a value and <TT>deletekey</TT> for a key.</P>
+
+<H3>7.12. Updating with settings preserved</H3>
+
+<P>Settings live in <TT>Data</TT>, the program in a separate folder. A new version is
+unpacked over the old one and the settings stay.</P>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="My program (update)"
+GUIMode="2"
+InstallPath="%SFXFolder%\\App"
+DataDir="%SFXFolder%\\Data"
+RegistrySave="HKCU\Software\Vendor\App"
+RunProgram="App.exe"
+;!@InstallEnd@!
+</PRE>
+
+<P>Do not delete <TT>Data</TT> during an update and do not put it inside the program folder
+that gets overwritten.</P>
+
+<H3>8. How to verify the result</H3>
+
+<OL>
+<LI><B>Log.</B> Add <TT>LogFile="%TEMP%\app.log"</TT> - every step is visible:
+<TT>[extract] OK</TT>, <TT>[registry-save] saved</TT>,
+<TT>[registry-delta] saved N value(s)</TT>, <TT>[path-restore] restored</TT>.</LI>
+<LI><B>Registry.</B> After exit open <TT>regedit</TT>: the key must be gone, while
+<TT>Data\settings\portable.reg</TT> must contain the values.</LI>
+<LI><B>Files.</B> Compare <TT>%APPDATA%</TT> before and after: no new folders.</LI>
+<LI><B>Clean machine.</B> The best test is a second computer or a virtual machine without
+traces of the program.</LI>
+</OL>
+
+<H3>9. Common problems</H3>
+
+<TABLE class=main cellspacing=1 cellpadding=4 border=0>
+<TR><TH class=main>Symptom</TH><TH class=main>Cause and solution</TH></TR>
+<TR><TD class=main>Settings are not saved</TD>
+<TD class=main>The key is missing from <TT>RegistrySave</TT>/<TT>RegistryDelta</TT>, or the
+program did not exit. Check the log and add <TT>WaitProcess</TT>.</TD></TR>
+<TR><TD class=main>Settings leak onto the machine</TD>
+<TD class=main>A key or folder is not covered. Add <TT>RegistryRestore</TT> or
+<TT>PortableApp</TT>; for files use <TT>LinkDir</TT>/<TT>PathRestore</TT>.</TD></TR>
+<TR><TD class=main>A second instance corrupts data</TD>
+<TD class=main>Increase <TT>LockTimeout</TT>; with a busy <TT>DataDir</TT> the module runs
+read-only.</TD></TR>
+<TR><TD class=main>A settings file "disappeared" after exit</TD>
+<TD class=main>It was covered by <TT>PathRestore</TT> or <TT>RegistryRestore</TT>. Remove
+the path from the snapshot.</TD></TR>
+<TR><TD class=main>The program writes to <TT>ProgramData</TT></TD>
+<TD class=main>Administrator rights are required; there is no reliable way without
+virtualization.</TD></TR>
+<TR><TD class=main>The antivirus complains about the SFX</TD>
+<TD class=main>Normal for self-extracting archives: sign the resulting exe and add it to
+exclusions while testing.</TD></TR>
+</TABLE>
+
+<H3><A name=limits></A>10. Limitations</H3>
+
+<UL>
+<LI>writing to <TT>HKLM</TT>, <TT>%ProgramFiles%</TT> and <TT>%ProgramData%</TT> without
+administrator rights cannot be avoided;</LI>
+<LI>services, drivers, COM registration (<TT>regsvr32</TT>) and file associations need
+separate cleanup;</LI>
+<LI>licenses tied to the hardware stay tied;</LI>
+<LI>programs that start a background process and never exit need <TT>WaitProcess</TT> and
+patience;</LI>
+<LI>two machines working from one <TT>DataDir</TT> at the same time is not supported - use
+a copy of the folder.</LI>
+</UL>
+
+<H3>11. Cheat sheet</H3>
+
+<P><B>Minimum for portable settings</B></P>
+<PRE class=pre40>
+DataDir="Data"
+RegistrySave="HKCU\Software\Vendor\App"
+RegistryRestore="HKCU\Software\Vendor\App"
+PortableProfile="1"
+</PRE>
+
+<P><B>No idea what the program writes</B></P>
+<PRE class=pre40>
+DataDir="Data"
+RegistryDelta="HKCU\Software\Vendor\App"
+</PRE>
+
+<P><B>Profile and temporary folder</B></P>
+<PRE class=pre40>
+DataDir="Data"
+PortableProfile="1"
+TempDir="1"
+PortableExclude="cache;*.log"
+</PRE>
+
+<P><B>Diagnostics</B></P>
+<PRE class=pre40>
+LogFile="%TEMP%\app.log"
+KeepOnError="1"
+</PRE>
+
+<P>For details see <A href="portable.html">Portable Profile and the Registry</A>
+(deep dive into <TT>Registry*</TT>, <TT>DataDir</TT> and the step order) and
+<A href="fileops.html">File Operations</A> (<TT>Move</TT>, <TT>Copy</TT>,
+<TT>KillProcess</TT>).</P>
+
+</BODY>
+</HTML>

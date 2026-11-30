@@ -11,4 +11,5 @@ history_s.html	Change History: Stable Versions
 extractonly.html	Scenarios inside one container
 fileops.html	File Operations
 portable.html	Portable Profile and Registry
+porting.html	Porting Programs: Step by Step
 download.html	Download Links
