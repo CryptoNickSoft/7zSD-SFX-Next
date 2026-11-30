@@ -1,0 +1,943 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML><HEAD><meta http-equiv="Content-Language" content="en">
+<title>Beta Versions</title>
+<META http-equiv=Content-Type content="text/html; charset=Windows-1251">
+<LINK href="misc/styles.css" type="text/css" rel=stylesheet>
+</HEAD>
+<BODY>
+
+<H2>History of The Modified SFX Module</H2>
+<TABLE><TBODY class="hist">
+	<TR><TH class="hist">#</TH>
+	<TD class="hist">- Changed</TD></TR>
+	<TR><TH class="hist">*</TH>
+	<TD class="hist">- Fixed</TD></TR>
+	<TR><TH class="hist">+</TH>
+	<TD class="hist">- Added</TD></TR>
+	<TR><TH class="hist">–</TH>
+	<TD class="hist">- Deleted</TD></TR>
+  <TR>
+      <TR>
+    <TH class=hist colSpan=2><BR>1.8.0 port + NEW FUNCTIONS (Build 4000) 20.11.2026</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>LogFile</tt>' - work log (UTF-8, append)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>RetryAttempts</tt>' - extraction retries on failure (exit code 8)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>Language</tt>' - forced UI language (e.g. 1049 / 0x419)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>PayloadCRC</tt>' - 7z block checksum (CRC32); mismatch - exit code 8</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Command-line overrides: <tt>-Key="value"</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>CleanMode</tt>' (mask: 1=self-delete, 2=temp cleanup, 4=zero overwrite, 8=no log)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>7-Zip core updated to 26.06, static CRT</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Loader mode: the archive is supplied as a separate file; the external archive is detected by the 7z signature, not by the file name</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>Archive</tt>' - external archive for loader mode</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>Password</tt>' - archive password without a dialog</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>SfxAuthor</tt>' - author code (used as password)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Long paths: absolute paths over 248 chars are converted to the \\?\ form</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Manifest: Windows 7-11, dpiAware, longPathAware</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Multivolume support: '<tt>VolumeNameStyle</tt>' </TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>PayloadSHA256</tt>' - SHA-256 of the 7z block (stronger alternative to CRC32); mismatch - exit code 8</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>TempPrefix</tt>' - prefix of the temporary extraction folder</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>CheckExitCode</tt>' - nonzero exit code of RunProgram/AutoInstall is treated as failure (code 9)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>RunAfter</tt>' - command run after RunProgram while the extract folder still exists</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>WaitWindow</tt>' - borderless window with text while external programs run</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>SingleInstance</tt>' - the second copy does not unpack (silent exit or activate the first window)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Variable '<tt>%SfxVarPID%</tt>' (and '<tt>%%PID%%</tt>') - process id in InstallPath, RunProgram, Delete</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Unique extraction folder '<tt>%TEMP%\&lt;pid&gt;.&lt;seq&gt;</tt>' - two copies never collide</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Busy files are not force-deleted during cleanup ('<tt>SfxIsFileBusyForDelete</tt>')</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Fallback folder '<tt>%LOCALAPPDATA%\7zSFX_Temp</tt>' when %TEMP% is unavailable</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Cleanup retries bounded to about 1 second (5 x 200 ms) instead of 256 attempts</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Log: run header with date and pid, single '<tt>[crc]</tt>' line per run, warning when '<tt>Password</tt>' is set for an unencrypted archive</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>'<tt>PayloadCRC</tt>' is checked through the archive stream (multivolume-safe)</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Archive-start search limit raised to 2 MiB</TD></TR>
+  <TH class=hist colSpan=2><BR>1.7 develop (Build 3900) 01.04.16</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Some changes while compiling resources 
+      (regist:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Did not work AutoInstallX (broke in 3888) 
+      (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Didn't load the configuration file from large files 
+      (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Support for additional configuration files 
+      *.sfx.config.*</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Flag 64 '<TT>MiscFlags</TT>' - disables the use of 
+      additional configuration files</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Flag 128 '<TT>MiscFlags</TT>' - disables SfxAPI</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.7 develop (Build 3888) 20.03.16</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>The manifest did not work correctly in Windows XP without the installed 
+      updates (yurecnew:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Exception with empty config file 
+      (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Settings '<TT>ExtractMaskExclude</TT>', 
+      '<TT>ExtractMaskInclude</TT>' in the configuration file</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Flag 32 '<TT>MiscFlags</TT>' - changing the order of processing 
+      settings '<TT>ExtractMaskExclude</TT>', 
+  '<TT>ExtractMaskInclude</TT>'</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Additional folder *.sfx.api.* at the root of the archive</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Additional configuration file 
+      *.sfx.config at the root of the 
+    archive</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.7 develop (Build 3873) 05.03.16</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Work key '<TT>-nr</TT>' extended to settings 
+      '<TT>ExecuteOnLoad</TT>', '<TT>PreExtract</TT>', 
+  '<TT>PreExtractX</TT>'</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.7 develop (Build 3864) 25.02.16</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Some child processes are displayed in the 
+      background (ArtXGroup:forum.oszone.net)</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.7 develop (Build 3861) 22.02.16</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Variable '<TT>SfxVarApiPath</TT>' absent in 
+      some cases (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Incorrect operation of the key '<TT>-sfxlang</TT>'</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Flag 16 '<TT>MiscFlags</TT>' - disabling the error message 
+      "canceled by the user"</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.7 develop (Build 3847) 12.02.16</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Settings '<TT>ExecuteOnLoad</TT>', '<TT>PreExtract</TT>', 
+      '<TT>PreExtractX</TT>' in the configuration file</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Environment variable when the module 
+    '<TT>SfxVarApiPath</TT>'</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.6 RC3 (Build 3850) 12.02.16</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist> Sometimes not deleted the temporary folder</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.6 RC2 (Build 3847) 08.02.16</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Removed the prefix 7z the names of all environment variables of the module, for 
+      example, was '<TT>7zSfxVarModulePlatform</TT>', became 
+      '<TT>SfxVarModulePlatform</TT>'</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Variable '<TT>SfxVarSystemPlatform</TT>' always contain 
+      '<TT>x86</TT>' (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>About the error message"The file is not a 7z archive." 
+      (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>The destruction of memory when installing environment variables module 
+      (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>On password-protected SFX, the password input window was displayed twice 
+      (Valerkan:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Incorrect operation of the key '<TT>-p</TT>' 
+      (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>The output was not blocked '<TT>FinishMessage</TT>' when you press 
+      "Yes/OK" + Shift in window '<TT>BeginPrompt</TT>' 
+(gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>The default window for entering the password was after 
+      '<TT>BeginPrompt</TT>'&nbsp;and '<TT>ExtractPath</TT>'&nbsp;or '<TT>BeginPrompt</TT>' 
+      + '<B>ExtractPath</B>', but not before them. Flag 8 '<TT>MiscFlags</TT>' had no 
+      effect (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Multivolume support is enabled by default</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Support for delta filter is enabled by default in modules 
+      LZMA, LZMA2, LZMA_Dialogs и All</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Environment variables during module operation 
+      '<TT>7zSfxVarModulePlatform</TT>', '<TT>7zSfxVarSystemPlatform</TT>', 
+      '<TT>7zSfxVarSystemLanguage</TT>', '<TT>7zSfxVarCmdLine0</TT>', 
+      '<TT>7zSfxVarCmdLine1</TT>', '<TT>7zSfxVarCmdLine2</TT>'</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Encryption support</TD>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.6 beta (Build 3819) 11.01.16</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>   Used Source Code 7-Zip&nbsp;Version 15.14 31 
+      December 2015</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.6 beta (Build 3807) 30.12.15</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>   Used Source Code 7-Zip&nbsp;Version 15.12 19 
+      Nov 2015</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.6 develop (Build 3574) 11.05.15</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>With warnings, the icon in the taskbar has a yellow 
+    background</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Multivolume support is enabled by default</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Support for delta filter is enabled by default in modules 
+      LZMA, LZMA2, LZMA_Dialogs и All</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.6 develop (Build 3564) 01.05.15</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>   Used Source Code 7-Zip&nbsp;Version 9.38 beta 3 
+      Jan 2015</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Some of the changes associated with the new source 
+  7-Zip</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Fixed handling of exception 0x0EEDFADE from 
+      startup Delphi DLL</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.6 develop (Build 2797) 25.03.13</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Environment variables did not work (%SYSTEMDRIVE%, 
+      %PROGRAMFILES% и т.д.) in the input window(gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>The flag did not work 8 '<TT>OverwriteMode</TT>' on completely 
+      blocked files (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.6 develop (Build 2712) 30.12.12</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>About the error message "The file is not a 7z archive." 
+      (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.6 develop (Build 2524) 25.06.12</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>The destruction of memory when installing environment variables module 
+      (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.6 develop (Build 2518) 19.06.12</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Removed prefix <B>7z</B> the names of all environment variables of the module, 
+      for example, was '<TT>7zSfxVarModulePlatform</TT>', became 
+      '<TT>SfxVarModulePlatform</TT>'</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.6 develop (Build 2496) 28.05.12</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>On password-protected SFX, the password input window was displayed twice 
+      (Valerkan:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Incorrect operation of the key '<TT>-p</TT>' 
+      (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Environment variables during module operation 
+      '<TT>7zSfxVarModulePlatform</TT>', '<TT>7zSfxVarSystemPlatform</TT>', 
+      '<TT>7zSfxVarSystemLanguage</TT>'</TD></TR>
+  <TR>
+    <TD class=hist>–</TD>
+    <TD class=hist>The environment variable during module operation 
+      '<TT>7zSfxVarPlatform</TT>'</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.6 develop (Build 2488) 20.05.12</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>The output was not blocked '<TT>FinishMessage</TT>' when you press 
+      "Yes/OK" + Shift in window '<TT>BeginPrompt</TT>' 
+(gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>The default window for entering the password was after 
+      '<TT>BeginPrompt</TT>' и '<TT>ExtractPath</TT>' или '<TT>BeginPrompt</TT>' 
+      + '<B>ExtractPath</B>', but not before them. Flag 8 '<TT>MiscFlags</TT>' had no 
+      effect (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Environment variables during module operation 
+      '<TT>7zSfxVarPlatform</TT>', '<TT>7zSfxVarCmdLine0</TT>', 
+      '<TT>7zSfxVarCmdLine1</TT>', '<TT>7zSfxVarCmdLine2</TT>'</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.6 develop (Build 2478) 10.05.12</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Encryption support</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 RC1 (Build 2485) 17.05.12</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Not blocked output '<TT>FinishMessage</TT> ' clicking 
+      "Yes/OK" + Shift in window '<TT>BeginPrompt</TT>' 
+(gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 beta (Build 2478) 10.05.12</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Folder the unpack was not current in the presence of the prefix 
+      '<TT>waitall</TT>' (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 beta (Build 2367) 21.01.12</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist> Button "Select folder"&nbsp;on x64 platforms resulted in an 
+      error (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Creation button "New folder" in the dialogue "Select folder"</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 beta (Build 2308) 22.11.11</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>The manifest and the Russian string</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 beta (Build 2100) 28.04.11</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>   Used Source Code 7-Zip&nbsp;Version 9.22 beta 
+      18 April 2011</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Error loading library msvcrt.dll&nbsp;in 64-x bit versions of the module 
+      in the system ХР/2003 х64 (YumeYao:msfn.org, 
+      Plastikat:forum.oszone.net)</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 beta (Build 2088) 16.04.11</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>   Used Source Code 7-Zip&nbsp;Version 9.21 beta 
+      11 April 2011</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Dialog '<TT>-sfxversion</TT>'</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 alpha (Build 2079) 07.04.11</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Variable '<TT>%%P</TT>' did not understand command 
+      parameters '<TT>Shortcut</TT>', '<TT>ShortcutX</TT>' 
+  (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 alpha (Build 1989) 07.01.11</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Not working key '<TT>-fm0</TT>' 
+    (usver32:forum.oszone.net)</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 alpha (Build 1978) 27.12.10</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Changed the logic in the key '<TT>-!</TT>', removed the forced 
+      leading space (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Did not work '<TT>FinishMessage</TT>' no keys or 
+      prefixes '<TT>fmX</TT>' (jameszero:forum.oszone.net)</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 alpha (Build 1951) 30.11.10</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Error display when an invalid sequence of 
+    volumes</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>The lack of a method 'Copy'</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Display support volumes (key 
+  '<TT>-sfxversion</TT>')</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 alpha (Build 1948) 27.11.10</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Support volumes</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Option '<TT>VolumeNameStyle</TT>' in the configuration 
+    file</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 alpha (Build 1941) 20.11.10</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>  Used Source Code 7-Zip Version 9.20 18 
+      Nov 2010</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 alpha (Build 1937) 16.11.10</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Support for encryption of archives</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Options '<TT>PasswordTitle</TT>' и 
+      '<TT>PasswordText</TT>' in configuration file</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Key&nbsp;'<TT>-pX</TT>'</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Flag 8 '<TT>MiscFlags</TT>' - password request after dialogs 
+      '<TT>BeginPrompt</TT>'&nbsp;and '<TT>ExtractPath</TT>'&nbsp;or '<TT>BeginPrompt</TT>' 
+      + '<B>ExtractPath</B>' </TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1..5 alpha (Build 1934) 13.11.10</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>  Used Source Code 7-Zip Version 9.19 beta 
+      11 ноября 2010</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 alpha (Build 1928) 07.11.10</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Variable module '<TT>%%P</TT>' - operating system 
+      platform</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 alpha (Build 1924) 03.11.10</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>   Used Source Code 7-Zip&nbsp;Version 9.18 beta 2 
+      Nov 2010</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 alpha (Build 1922) 01.11.10</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Changes related to packet Assembly</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist> Optimization to speed decompression</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 alpha (Build 1915) 25.10.10</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Branch transferred to the status 'alpha'</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 develop (Build 1912) 22.10.10</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Incorrect operation of the key '<TT>-fm0</TT>' 
+      (irod61:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Disclosure of the shared variables of module and user-defined 
+      variables not working properly 
+  (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Flag 16384 '<TT>GUIFlags</TT>' to display '&amp;' in the texts of 
+      the dialogues (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 develop (Build 1903) 13.10.10</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist> Handling error errors</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 develop (Build 1902) 12.10.10</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist> Handling error errors</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 develop (Build 1899) 09.10.10</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>The logic of processing language sections has been changed</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 develop (Build 1898) 08.10.10</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Invalid size of dialogs with strings that use 
+      environment variables (Das Betrunkene Pferd:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parametr '<TT>BeginPromptTimeout</TT>' in the configuration 
+      file (DPavlik82:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Key&nbsp;'<TT>-bptX</TT>'</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 develop (Build 1896) 06.10.10</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>   Used Source Code 7-Zip&nbsp;Version 9.17 beta 
+      4 October 2010</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 develop (Build 1799) 01.07.10</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist> SupportWindows7 PCA in manifest</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 develop (Build 1798) 30.06.10</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>When starting external programs "folder unzip the" 
+      not installed as "default folder"</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 develop (Build 1795) 27.06.10</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Incorrect operation of the key '<TT>-mf</TT>')</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Incorrect error message overwrite files if the user does 
+      not have rights</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Flag 4 '<TT>MiscFlags</TT>' to run with elevated 
+      privileges</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.5 develop (Build 1794) 26.06.10</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Prefix '<TT>waitall</TT>' to wait for the completion of all 
+      child processes</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Copyright (key '<TT>-sfxversion</TT>')</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.4 beta (Build 1896) 06.10.10</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>  Used Source Code 7-Zip версии 9.17 beta 
+      4 October 2010</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.4 beta (Build 1799) 01.07.10</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Support Windows7 PCA in manifesto</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.4 beta (Build 1795) 27.06.10</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Incorrect operation of the key '<TT>-mf</TT>'</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Incorrect error message overwrite files if the user does 
+      not have rights</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.4 beta (Build 1794) 26.06.10</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Copyright (key '<TT>-sfxversion</TT>')</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.4 beta (Build 1791) 23.06.10</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>   Used Source Code 7-Zip&nbsp;Version 9.15 beta 20 
+      Jun 2010</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.4 alpha (Build 1774) 06.06.10</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>   Used Source Code 7-Zip&nbsp;Version 9.14 beta 4 
+      Jun 2010</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Verification is needed for the decompression process: free 
+      up disk space and physical memory size</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Settings '<TT>WarningTitle</TT>', '<TT>MiscFlags</TT>' in the 
+      configuration file</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Key&nbsp;'<TT>-mfX</TT>'</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.4 alpha (Build 1704) 28.03.10</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>   Used Source Code 7-Zip версии 9.12 beta&nbsp;24 
+      Mar 2010</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.4 alpha (Build 1698) 22.03.10</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>   Used Source Code 7-Zip версии 9.11 beta&nbsp;15 
+      Mar 2010</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Eliminated binding to msvcr80.dll, ts presence in the system 
+      more module not required (DrGrechkin:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Changed the logic to pass parameters 
+      from the command line the first command programs. The parameter is 
+      passed to the first team that can really be 
+      made taking into account the bitness of the system and 
+      applied prefixes '<TT>x64</TT>', '<TT>x86</TT>'. 
+      (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.4 alpha (Build 1659) 12.02.10</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Prefixes '<TT>x64</TT>', '<TT>x86</TT>' in the configuration 
+      file</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.4 alpha (Build 1643) 27.01.10</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>   Used Source Code 7-Zip Version 9.10 
+      beta&nbsp;22 December 2009</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>The project is fully translated into VS2005</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Saving window positions during one run SFX. If the displayed window is moved by 
+      the user, all subsequent Windows appear in the 
+      place where it was moved to the previous window.</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>The "Done" button in the "private" dialogue 
+      '<TT>FinishMessage</TT>' 
+      (7ZSD_LZMA_Dialogs.sfx) does not change size and 
+      position during the countdown time</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>   Formatting the Windows version SFX module, 
+      etc. (key '<TT>-sfxversion</TT>')</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Support multi-language configuration files</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Key&nbsp;'<TT>-sfxlang</TT>' and the language identifier in the signature 
+      file configuration</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>The indicator of the decompression process (ProgressBar) on the SFX 
+      icon in the taskbar to Windows 7</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Flag 8192 '<TT>GUIFlags</TT>' disables the progress bar unzipping 
+      the icon SFX the archive in the taskbar to Windows 7</TD></TR>
+  <TR>
+    <TH class=hist colSpan=2><BR>1.4 alpha (Build 1599) 13.12.09</TH></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>  Used Source Code&nbsp; 7-Zip Version&nbsp; 9.09 beta 
+      12 December 2009</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Incorrect extraction of splicecom archive and configuration 
+      file (Stanner, gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Replaced icon (incorrect display in Windows 7) 
+      (gora:forum.oszone.net)</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Incorrect language detection depending on the 
+      system regional settings (YuriPet:forum.oszone.net)</TD></TR>
+  <TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.4 Alpha (Build 1501) 
+      07.09.09</P>    </TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist"> Used Source Code 7-Zip 9.07 Beta Version August 29,2009</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Incorrect work the key '<tt>-sfxconfig</tt>' with large configuration files</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Changed (Updated) Dialoges In Module 7ZSD_LZMA_Dialogs</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">The Module Supports Compression Method LZMA2</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">64-? Bit Versions Of All Modules</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">All Modules Are Bilingual (Russian/English) With Automatic Language Selection Depending On The System Locale</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Prefix '<tt>forcenowait</tt>' In The Configuration File</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.3 Beta (Build 1307) 
+      25.02.09</P>    </TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip Version 4.65 February 3 2009</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Error When You Click "Cancel" During Decompression (Wilmots:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Incorrect Work Of Simple Parameters '<tt>Delete</tt>' And '<tt>Shortcut</tt>' In The Literal Auto Installation (jameszero gora: forum.oszone.net)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.3 beta (Build 1284) 
+      02.02.09</P>    </TH></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Scaling Images In "Phishing" Dialogs With Large Fonts</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Incorrect Work The Key '<tt>-gmX</tt>' (gora:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Incorrect Calculation Of The Width Of The Dialog On The Length Of The Header</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.3 Beta (Build 1274) 
+      23.01.09</P>    </TH></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Variables From The Command line Is Not Substituted In The Labels (v12345:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Parameter '<tt>DeleteX</tt>' In The Configuration File</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">The Prefixes '<tt>shcX</tt>', '<tt>delX</tt>' In The Configuration File</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.3 Beta (Build 1272) 
+      21.01.09</P>    </TH></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Parameter '<tt>ShortcutX</tt>' In The Configuration File (SAOPP:forum.oszone.net)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.3 beta (Build 1263) 
+      12.01.09</P>    </TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip Version 4.64 2 January 2009</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Not Added Dialogs In Modules (gora:forum.oszone.net)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.3 Beta (Build 1240) 
+      20.12.08</P>    </TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip Version 4.62 2 December 2008</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">No message Was Sent To The "low Disk Space" (gora:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Incorrect Work The Key '<tt>-omX</tt>'</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Incorrect Mapping Path Extraction (gora:forum.oszone.net)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.3 Beta (Build 1215) 
+      25.11.08</P>    </TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip 4.61 Beta Version 23 November 2008</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.3 Beta (Build 1212) 
+      22.11.08</P>    </TH></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Changing Some Parameters Of The Configuration File From The Command line To Work Properly</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.3 Beta (Build 1206) 
+      16.11.08</P>    </TH></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Did Not Work Setting '<tt>ExtractDialogText</tt>' (qeraser:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Using Images And RTF In "Phishing" Dialogs</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.3 Beta (Build 1141) 
+      12.09.08</P>    </TH></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Ability To Change The Configuration File From The Command line</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.3 Beta (Build 1135) 
+      06.09.08</P>    </TH></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">The Possibility Of Replacing The Dialog Module</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.3 Beta (Build 1133) 
+      04.09.08</P>    </TH></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Analysis Of Variables In The Texts Of The Dialoges</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.3 Beta (Build 1118) 
+      20.08.08</P>    </TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip 4.60 Beta Version 19 August 2008</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.3 Beta (Build 1115) 
+      17.08.08</P>    </TH></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">UPX Does Not Compress The Latest Version (Wilmots:forum.oszone.net)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.3 Beta (Build 1113) 
+      15.08.08</P>    </TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip 4.59 Beta Version 13 August 2008</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.3 Beta (Build 1095) 
+      28.07.08</P>    </TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip 4.58 Beta Version May 5 2008</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Information About The Initial Version Of Text 7-Zip In '<tt>-sfxversion</tt>'</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Flag 8 '<tt>OverwriteMode</tt>' To Skip The File Is Locked System</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Variable Module %%M - SFX Archive Name Without Path</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2.1 Release (Build 985) 
+      09.04.08</P>    </TH></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Some Internal Error (104...106) Are Derived From The Description And The File/Folder Causing The Error (gora: forum.oszone.net)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2.1 Release (Build 959) 
+      14.03.08</P>    </TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Icon Changed</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Increased Number Of '<tt>AutoInstallX</tt>'-s To. Allowed [0...9], [A...Z], [a...z] (gora:forum.oszone.net)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2.1 Release (Build 910) 
+      25.01.08</P>    </TH></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Fixed Possible Display Cursor Background Mode After Unpacking And Running Some Applications If The Module Had Not Deduced Any Of Its Dialog (gora:forum.oszone.net)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2 Release (Build 861) 
+      07.12.07</P>    </TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip Version 4.57 6 December 2007</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2 RC2 (Build 822) 
+      29.10.07</P>    </TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip 4.56 Beta Version 24 October 2007</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2 RC2 (Build 787) 24.09.07</P></TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Flag Of 4096 Alters Not Only The Names Of Buttons, Icons And Images In The Dialoge '<tt>BeginPrompt</tt>' And To Combine Dialoge '<tt>BeginPrompt</tt>' + '<b>ExtractPath</b>' </TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2 RC2 (Build 770) 07.09.07</P></TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip 4.55 Beta Version 5 September 2007</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Information About The Supported Methods And Flters In The '<tt>-sfxversion</tt>'</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2 RC2 (Build 739) 
+      07.08.07</P>    </TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip 4.52 Beta 
+      Version Of 3 August 2007
+      <P></P></TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2 RC2 (Build 727) 
+      26.07.07</P>    </TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip 4.51 Beta 
+      Version 25 July 2007
+      <P></P></TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2 RC2 (Build 726) 
+      25.07.07</P>    </TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip 4.50 Beta 
+      Version 24 July 2007
+      <P></P></TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2 RC1 (Build 715) 14.07.07</P></TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip 4.49 Beta 
+      Version 11 July 2007
+      <P></P></TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2 RC1 (Build 704) 03.07.07</P></TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Reduced The Size Of The Module By Optimizing The Text Data</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2 RC1 (Build 702) 01.07.07</P></TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Small Changes In The Automatic Language Detection System And The User</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2 Beta (Build 699) 28.06.07</P></TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip 4.48 Beta Version 26 June 2007</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Method 'copy' For The Uncompressed Files (gora:forum.oszone.net)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2 Beta (Build 687) 16.06.07</P></TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip 4.47 Beta Version 27 May 2007</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2 Beta (Build 643) 03.05.07</P></TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip 4.45 Beta Version 17 April 2007</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">A Memory Leak Is Particularly Noticeable When a Large Number Of Files In The Archive</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2 Beta (Build 571) 20.02.07</P></TH></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Lack Of '<tt>GUIFlags</tt>' In The Configuration Fle Caused The Display Of Dialogs (gora:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">'<tt>SelfDelete</tt>' Did Not Work On SFX Archives Of The Attribute "Read Only" (SAOPP: forum.oszone.net)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2 Beta (Build 552) 01.02.07</P></TH></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Did Not Work (Not Perceived Module) a User-Specified Path Extraction (SAOPP:forum.oszone.net)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2 Beta (Build 551) 31.01.07</P></TH></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Not Processed (Not Dealt) Environment Variables In The Parameter '<tt>Directory</tt>'</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.2 Beta (Build 549) 29.01.07</P></TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip 4.44 Beta Version 20 January 2007 </TD></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">In The Dialog '<tt>CancelPrompt</tt>' Default Button "No"</TD></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Completely Rewritten Display Dialogs </TD></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Press [Esc] Works In All The Dialogs srabatyvaya as "No" Or "Cancel"</TD></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Sounds Only In The Dialogs '<tt>CancelPrompt</tt>', '<tt>Error</tt>' And '<tt>FinishMessage</tt>'</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Incorrect Work '<tt>FinishMessage</tt>' When Specifying The Key '<tt>-y</tt>'</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Incorrect Work '<tt>CancelPrompt</tt>' When Specifying The Key '<tt>-y</tt>'</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Compatible With Windows Vista</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Russian/English Localization Of All Messages (Messaging Language Is Selected Automatically Based On The User Interface Language)</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Batch Mode Automatic Installation Programs (The Key <tt>'-aiX</tt>') (gora:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">'<tt>SetEnvironment</tt>' In The Configuration File??? (gora:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Key '<tt>-sfxconfig</tt>' (gora:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Timer '<tt>FinishMessage</tt>'</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Displays The Module's Icon In The Dialog '<tt>BeginPrompt</tt>' And To Combine Dialoge '<tt>BeginPrompt</tt>' + '<b>ExtractPath</b>' (Through '<tt>GUIFlags</tt>')</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Replacing Buttons "Yes"-"No" To "??"-"Cancel" In The Dialog '<tt>BeginPrompt</tt>' And To Combine Dialoge '<tt>BeginPrompt</tt>' + '<b>ExtractPath</b>' (Through '<tt>GUIFlags</tt>')</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.1 Beta (Build 516) 27.12.06</P></TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Parameter '<tt>Directory</tt>' Is Valid Only For The First '<tt>RunProgram</tt>'</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Key '<tt>-sfxversion</tt>'</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.1 Beta (Build 513) 24.12.06</P></TH></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Ignoring The Command-line '<tt>-?</tt>' ('<tt>-h</tt>') In The Absence Of '<tt>HelpText</tt>' (gora:forum.oszone.net)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.1 Beta (Build 499) 10.12.06</P></TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Prefix '<tt>nowait</tt>' Is Ignored When Extracting To a Temporary Folder</TD></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Key '<tt>-y</tt>' Suppresses All Windows Except Windows Error And The Process Of Unpacking The Box (If Used)</TD></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">'<tt>ExecuteFile</tt>' And '<tt>ExecuteParameters</tt>' Can Not Be Multiple</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Not Working Command line Switch '<tt>-nr</tt>'</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.1 Beta (Build 463) 04.11.06</P></TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Office '<tt>FinishMessage</tt>' From The Command line Prefix In The Configuration File</TD></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Prefixes In The Parameters Of Programs Can Follow In Any Sequence</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">When Unpacking aTemporary Folder And Unspecified '<tt>RunProgram</tt>', '<tt>ExecuteFile</tt>' And '<tt>AutoInstall</tt>'-oh, No Attempt To Comply "setup.exe" (gora:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Incorrect Display Of '<tt>ExtractPathText</tt>' When The Number Of Rows Is Greater Than 2 And Off Display Icon (gora:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">'<tt>GUIFlags</tt>' Individual Flags</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.1 Beta (Build 457) 29.10.06</P></TH></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">In '<tt>InstallPath</tt>' Not To Expose The Variable %%S (gora:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">'<tt>FinishMessage</tt>' In The Configuration File (neitral72:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Support New Settings Of The Original Module: '<tt>ExecuteFile</tt>', '<tt>ExecuteParameters</tt>', '<tt>Progress</tt>', '<tt>Directory'</tt></TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Multiple Use '<tt>RunProgram</tt>', '<tt>ExecuteFile</tt>' And All '<tt>AutoInstall</tt>'-s</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.1 Beta (Build 301) 10.06.06</P></TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip Version 4.42 Of May,14,2006</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Incorrect Buttons To Select The Folder With The Included Styles (Patterns) Windows XP</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Incorrect Display Of '<tt>ExtractDialogText</tt>' When The Number Of Rows Is Greater Than 2 And The Phone To Display Icon (gora:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">When You See The Dialog Extract WasFed To The Path "Standard Sound" ("Default beep") Windows. (gora:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Incorrect Transfer Of The Key Executable Program Specified In The Command line Module (vampik:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Incorrect Transmission Path Extraction With Spaces Via Variable %%T (melato:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Displays Icons In The Dialog Box Specify The Path Of Extraction (In '<tt>GUIFlags</tt>')</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">The Ban On Executions '<tt>RunProgram</tt>' And '<tt>AutoInstall</tt>'-s From The Command line (The Key '<tt>-nr</tt>')</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">The Variable %%S - Full Path To The Folder Where The File Is Installed (vampik:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Appointment Shortcut Icons In The Parameter '<tt>Shortcut</tt>' (YuriPet:forum.oszone.net)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.1 Beta (Build 258) 13.04.06</P></TH></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">When You See The Dialog Unpacking Without The Use Of Icons In It WasRemoved "Standard Sound" ("Default beep") Windows. (gora:forum.oszone.net)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.1 Beta (Build 257) 12.04.06</P></TH></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Slow Decompression (gora:forum.oszone.net)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.1 Beta (Build 255) 10.04.06</P></TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip 4.37 Beta Version 18 March 2006</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Profiles Overwriting Files ('<tt>OverwriteMode</tt>' In The Configuration File And '<tt>-omX</tt>' At The Command line)</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Ability To Confirm The User Cancel The Installation/extraction</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Ability To Specify/Change The Way Of Unpacking The User</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Output Help Text (As Specified In The Configuration File '<tt>HelpText</tt>', Is Invoked From The Command line '<tt>-h</tt>' Or '<tt>-?</tt>')</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Cancel Output Icons In The Window Titles (Via '<tt>GUIFlags</tt>') (gora:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Additional Environment Variables In The Work Of The Module (%UserDesktop%, %MyDocuments% etc. )</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Additional Prefix '<tt>nowait</tt>' For '<tt>RunProgram</tt>' And '<tt>AutoInstall</tt>'-s</TD></TR>
+	<TR><TD class="hist">–</TD><TD class="hist">Support ANSI Operating Systems Win95, Win98, WinMe</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.0.0.51123 (Build 117) 23.11.05</P></TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Used Source Code 7-Zip 4.30 Beta Version 18 November 2005</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Key '<tt>-!</tt>' Command line.</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.0.0.51028 (Build 91) 28.10.05</P></TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">The Current Folder When You Run Commands '<tt>Delete</tt>' Is The Folder Where The File Resides SFX Archive.</TD></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">In '<tt>RunProgram</tt>' And All '<tt>AutoInstall</tt>' There Was No Analysis Of Environment Variables (Vadikan:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">In The Parameters Of a '<tt>Shortcut</tt>' And Delete '<tt>Delete</tt>' Instead Of '%%T' Is Substituted Folder Decompression (Previously Only Worked For '<tt>RunProgram</tt>' And '<tt>AutoInstall</tt>'-s)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.0.0.51017 (Build 80) 17.10.05</P></TH></TR>
+	<TR><TD class="hist">#</TD><TD class="hist">Displays/Location/Alignment Of Elements Of Dialog Extract For Various Modes (With An Icon Without It With aAdditional Text, etc.)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.0.0.51015 (Build 78) 15.10.05</P></TH></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Mode With a Hidden Button "Cancel" And Blocked "Close" (GUIMode="1") Still Could Interrupt The Unpacking From The Keyboard Using The [Esc] Or [Alt+F4] (Debby:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Bold For The Indicator Per Cent (In '<tt>GUIFlags</tt>') (Debby:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Support Styles (Schemes) Windows XP (Via '<tt>GUIFlags</tt>')</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Icon In Extraction Dialog (Via The '<tt>GUIFlags</tt>')</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.0.0.51012 (Build 75) 12.10.05</P></TH></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Clicking "Yes" From The Keys [Shift] In The Query Window Installation ('<tt>BeginPrompt</tt>') Does Not Automatically Install. From The Command line Work. (zvezduk:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Specify The Working Folder In Shortcuts (zvezduk:forum.oszone.net)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.0.0.51011 (Build 74) 11.10.05</P></TH></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Error Missing '<tt>RunProgram</tt>' And '<tt>AutoInstall</tt>' And Designated '<tt>InstallPath</tt>' Lead To Abnormal Termination Of The Module With The Window " The Instruction At 0?0040XXXX Referenced Memory At "0x00000000. The Memory Could Not Be "read"". (HWG:forum.oszone.net)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.0.0.51010 (Build 73) 10.10.05</P></TH></TR>
+	<TR><TD class="hist">*</TD><TD class="hist">Error When Extracting The Archive To The Root Disk (HWG:forum.oszone.net)</TD></TR>
+	<TR><TD class="hist">+</TD><TD class="hist">Samoudalenie ('<tt>SelfDelete</tt>' In The Configuration File And '<tt>-sdX</tt>' At The Command line) (HWG:forum.oszone.net)</TD></TR>
+	<TR><TH class="hist" colSpan=2><P><br>1.0.0.51007 07.10.05</P></TH></TR>
+	<TR><TD class="hist">&nbsp;</TD><TD class="hist">First Release</TD></TR>
+</TBODY></TABLE><p>&nbsp;</p>
+</BODY></HTML>

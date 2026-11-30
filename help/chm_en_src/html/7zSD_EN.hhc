@@ -1,0 +1,436 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<HTML>
+<HEAD>
+<meta name="GENERATOR" content="Microsoft&reg; HTML Help Workshop 4.1">
+<!-- Sitemap 1.0 -->
+</HEAD>
+<BODY>
+   <OBJECT type="text/site properties"> 
+     <param name="FrameName" value="right">
+     <param name="Font" value=",8,0">
+     <param name="ImageType" value="Book">
+     <param name="Window Styles" value="0x27">
+     <param name="ExWindow Styles" value="0x0">
+   </OBJECT>
+<UL>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="Modified Module">
+<param name="Local" value="intro.html">
+<param name="ImageNumber" value="18">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="First Steps">
+<param name="Local" value="firststeps.html">
+<param name="ImageNumber" value="10">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="Configuration File Parameters">
+<param name="Local" value="configinfo.html">
+<param name="ImageNumber" value="17">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="Settings Configuration File">
+<param name="Local" value="parameters.html">
+<param name="ImageNumber" value="1">
+</OBJECT>
+<UL><LI><OBJECT type="text/sitemap">
+<param name="Name" value="AutoInstall">
+<param name="Local" value="parameters.html#AutoInstall">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="AutoInstallX">
+<param name="Local" value="parameters.html#AutoInstallX">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="BeginPrompt">
+<param name="Local" value="parameters.html#BeginPrompt">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="BeginPromptTimeout">
+<param name="Local" value="parameters.html#BeginPromptTimeout">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="CancelPrompt">
+<param name="Local" value="parameters.html#CancelPrompt">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="CheckExitCode">
+<param name="Local" value="parameters.html#CheckExitCode">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="CleanMode">
+<param name="Local" value="parameters.html#CleanMode">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="Delete">
+<param name="Local" value="parameters.html#Delete">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="DeleteX">
+<param name="Local" value="parameters.html#DeleteX">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="Directory">
+<param name="Local" value="parameters.html#Directory">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="ErrorTitle">
+<param name="Local" value="parameters.html#ErrorTitle">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="ExecuteFile">
+<param name="Local" value="parameters.html#ExecuteFile">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="ExecuteOnLoad">
+<param name="Local" value="parameters.html#ExecuteOnLoad">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="ExecuteParameters">
+<param name="Local" value="parameters.html#ExecuteParameters">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="ExtractCancelText">
+<param name="Local" value="parameters.html#ExtractCancelText">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="ExtractDialogText">
+<param name="Local" value="parameters.html#ExtractDialogText">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="VolumeNameStyle">
+<param name="Local" value="parameters.html#VolumeNameStyle">
+<param name="ImageNumber" value="11">
+</OBJECT>
+
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="ExtractDialogWidth">
+<param name="Local" value="parameters.html#ExtractDialogWidth">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="ExtractMaskExclude">
+<param name="Local" value="parameters.html#ExtractMaskExclude">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="ExtractMaskInclude">
+<param name="Local" value="parameters.html#ExtractMaskInclude">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="ExtractPathText">
+<param name="Local" value="parameters.html#ExtractPathText">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="ExtractPathTitle">
+<param name="Local" value="parameters.html#ExtractPath">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="ExtractPathWidth">
+<param name="Local" value="parameters.html#ExtractPathWidth">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="ExtractTitle">
+<param name="Local" value="parameters.html#ExtractTitle">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="FinishMessage">
+<param name="Local" value="parameters.html#FinishMessage">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="GUIFlags">
+<param name="Local" value="parameters.html#GUIFlags">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="GUIMode">
+<param name="Local" value="parameters.html#GUIMode">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="HelpText">
+<param name="Local" value="parameters.html#HelpText">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="InstallPath">
+<param name="Local" value="parameters.html#InstallPath">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="Language">
+<param name="Local" value="parameters.html#Language">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="LogFile">
+<param name="Local" value="parameters.html#LogFile">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="MiscFlags">
+<param name="Local" value="parameters.html#MiscFlags">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="OverwriteMode">
+<param name="Local" value="parameters.html#OverwriteMode">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="PasswordText">
+<param name="Local" value="parameters.html#PasswordText">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="PasswordTitle">
+<param name="Local" value="parameters.html#PasswordTitle">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="PayloadCRC">
+<param name="Local" value="parameters.html#PayloadCRC">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="PayloadSHA256">
+<param name="Local" value="parameters.html#PayloadSHA256">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="PreExtract">
+<param name="Local" value="parameters.html#PreExtract">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="Progress">
+<param name="Local" value="parameters.html#Progress">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="RetryAttempts">
+<param name="Local" value="parameters.html#RetryAttempts">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="RunAfter">
+<param name="Local" value="parameters.html#RunAfter">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="RunProgram">
+<param name="Local" value="parameters.html#RunProgram">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="SelfDelete">
+<param name="Local" value="parameters.html#SelfDelete">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="SetEnvironment">
+<param name="Local" value="parameters.html#SetEnvironment">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="Shortcut">
+<param name="Local" value="parameters.html#Shortcut">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="ShortcutX">
+<param name="Local" value="parameters.html#ShortcutX">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="SingleInstance">
+<param name="Local" value="parameters.html#SingleInstance">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="TempPrefix">
+<param name="Local" value="parameters.html#TempPrefix">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="Title">
+<param name="Local" value="parameters.html#Title">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="WaitWindow">
+<param name="Local" value="parameters.html#WaitWindow">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="WarningTitle">
+<param name="Local" value="parameters.html#WarningTitle">
+<param name="ImageNumber" value="11">
+</OBJECT>
+</UL><LI><OBJECT type="text/sitemap">
+<param name="Name" value="Prefixes Teams Run">
+<param name="Local" value="prefixes.html">
+<param name="ImageNumber" value="1">
+</OBJECT>
+<UL><LI><OBJECT type="text/sitemap">
+<param name="Name" value="delX">
+<param name="Local" value="prefixes.html#delX">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="fmX">
+<param name="Local" value="prefixes.html#fmXp">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="forcenowait">
+<param name="Local" value="prefixes.html#forcenowait">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="hidcon">
+<param name="Local" value="prefixes.html#hidcon">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="nowait">
+<param name="Local" value="prefixes.html#nowait">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="shcX">
+<param name="Local" value="prefixes.html#shcX">
+<param name="ImageNumber" value="11">
+</OBJECT>
+</UL><LI><OBJECT type="text/sitemap">
+<param name="Name" value="Command line Switches">
+<param name="Local" value="switches.html">
+<param name="ImageNumber" value="1">
+</OBJECT>
+<UL><LI><OBJECT type="text/sitemap">
+<param name="Name" value="-!">
+<param name="Local" value="switches.html#breakcmdline">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="-?">
+<param name="Local" value="switches.html#h">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="-ai">
+<param name="Local" value="switches.html#ai">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="-aiX">
+<param name="Local" value="switches.html#aiX">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="-fmX">
+<param name="Local" value="switches.html#fmX">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="-gfX">
+<param name="Local" value="switches.html#gfX">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="-gmX">
+<param name="Local" value="switches.html#gmX">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="-h">
+<param name="Local" value="switches.html#h">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="-nr">
+<param name="Local" value="switches.html#nr">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="-omX">
+<param name="Local" value="switches.html#omX">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="-sdX">
+<param name="Local" value="switches.html#sdX">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="-sfxconfig">
+<param name="Local" value="switches.html#sfxconfig">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="-sfxversion">
+<param name="Local" value="switches.html#sfxversion">
+<param name="ImageNumber" value="11">
+</OBJECT>
+
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="-y">
+<param name="Local" value="switches.html#y">
+<param name="ImageNumber" value="11">
+</OBJECT>
+</UL><LI><OBJECT type="text/sitemap">
+<param name="Name" value="Loader Mode">
+<param name="Local" value="loader.html">
+<param name="ImageNumber" value="1">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="Examples">
+<param name="Local" value="examples.html">
+<param name="ImageNumber" value="41">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="History">
+<param name="Local" value="history_b.html">
+<param name="ImageNumber" value="1">
+</OBJECT>
+<UL><LI><OBJECT type="text/sitemap">
+<param name="Name" value="Beta Versions">
+<param name="Local" value="history_b.html">
+<param name="ImageNumber" value="39">
+</OBJECT>
+
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="Stable versions">
+<param name="Local" value="history_s.html">
+<param name="ImageNumber" value="39">
+</OBJECT>
+</UL><LI><OBJECT type="text/sitemap">
+<param name="Name" value="Download links">
+<param name="Local" value="download.html">
+<param name="ImageNumber" value="13">
+</OBJECT>
+</UL>
+</BODY>
+</HTML>

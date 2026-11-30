@@ -1,0 +1,141 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML><HEAD><meta http-equiv="Content-Language" content="en">
+<TITLE>Information about the configuration file</TITLE>
+<META http-equiv=Content-Type content="text/html; charset=Windows-1251">
+<LINK href="misc/styles.css" type="text/css" rel=stylesheet>
+</HEAD>
+<BODY>
+
+<H2>General Information About The Configuration File</H2>
+<P>This SFX Module Retains All The Properties of The Standard SFX Module Archiver 7-Zip And Adds Capabilities Listed In This Documentation.</P>
+<UL>
+	<LI>The module adds the new config parameters <tt>LogFile</tt>, <tt>RetryAttempts</tt>, <tt>Language</tt>, <tt>PayloadCRC</tt> and <tt>CleanMode</tt>, described in the &quot;Parameters of the configuration file&quot; section.</LI>
+	<LI>The <B>Configuration File</B> must be saved in <B>UTF-8</B>.
+	<LI>There are 4 Types of Teams Run Programs: '<tt>AutoInstall</tt>', '<tt>AutoInstallX</tt>', '<tt>RunProgram</tt>' and '<tt>ExecuteFile</tt>'. In the Configuration File May Also Attend Any Of These 4-x Types, And Even All But After The Launch of SFX Archive Can be Performed OnlyOneType Of Commands Run.
+	<LI>Parameters '<tt>AutoInstall</tt>', '<tt>AutoInstallX</tt>', '<tt>RunProgram</tt>', '<tt>Delete</tt>', '<tt>DeleteX</tt>', '<tt>SetEnvironment</tt>', '<tt>Shortcut</tt>' and '<tt>ShortcutX</tt>' - Multiple,IeMay Be Present In The Configuration File An Unlimited Number Of Times. These Options If There Are Several Within Its Type Are Processed In The Order In Which Are In The Configuration File.
+	<LI>Teams Run The Programs In Each Type ('<tt>AutoInstall</tt>', '<tt>AutoInstallX</tt>' And '<tt>RunProgram</tt>') Can Be Handled By A Few Of Them (Within Each Type) In The Sequence In Which Are Listed In The Configuration File With The Expected Completion Of The Previous Command And Then Run The Following.
+	<LI><tt>'AutoInstall</tt>' Is Started By Pressing The &quot;Yes/OK&quot; In The Window '<tt>BeginPrompt</tt>', From Down The [Shift], Or From The CommandLine. '<tt>AutoInstallX</tt>' Only Runs from The Command line'<tt>ExecuteFile</tt>' And '<tt>RunProgram</tt>' Only Runs Of The File konfiguratsii.<br>Odnovremennoe presence '<tt>ExecuteFile</tt>' And '<tt>RunProgram</tt>', In The Configuration File Is Possible But Not Advisable TK'<tt>ExecuteFile</tt>' Has Priority And All '<tt>RunProgram</tt>' Will Be Ignored. However '<tt>RunProgram</tt>' Multiple Not Require Additional Parameters To Input Keys And Therefore Preferable.
+	<LI>For '<tt>ExecuteFile</tt>', If You Want To Specify The Key Used '<tt>ExecuteParameters</tt>'. If The Keys Do Not Then '<tt>ExecuteParameters</tt>' May Not.
+	<LI>For '<tt>RunProgram</tt>', If You Want To Specify The Path To The Executable File Can Be Used '<tt>Directory</tt>'. The Path To The Executable File Can Be Specified Directly In The '<tt>RunProgram</tt>'. Parameter '<tt>Directory</tt>' Can Only Be One And Only Used For The First '<tt>RunProgram</tt>', But Is Not Mandatory And May Not Be Entirely.
+	<LI>The Relative Position Of The Parameters '<tt>ExecuteFile</tt>' and '<tt>ExecuteParameters</tt>', and '<tt>RunProgram</tt>' and '<tt>Directory</tt>' Is Of No Importance.
+	<LI>Algorithm Choose The Type Of Commands Run The Following If Specified The Use Of '<tt>AutoInstall</tt>' ([Shift], Command line) or '<tt>AutoInstallX</tt>' (Command line) - They Used. If Not - Check Availability '<tt>ExecuteFile</tt>' And If There is Something It Is Used (All '<tt>RunProgram</tt>' Are Ignored). If '<tt>ExecuteFile</tt>' No - Check '<tt>RunProgram</tt>'.
+	<LI>Run File Associations ie You Can Specify RunProgram=&quot;Setup.msi&quot;, Without Using StartX.exe, msistub.exe And The Like.
+	<LI>If '<tt>RunProgram</tt>', '<tt>ExecuteFile</tt>', '<tt>AutoInstall</tt>' Or '<tt>AutoInstallX</tt>' No Unpacking And Going To a Temporary Folder ('<tt>InstallPath</tt>' Available), Will Attempt To Execute The File &quot;setup.exe&quot; (If It Exists At The Root Of The Archive). &quot;'<tt>InstallPath</tt>' No&quot; Means - Or The Lack Of The Parameter '<tt>InstallPath</tt>' In The Configuration File InstallPath=&quot;&quot;, Or Erase The Path In The Corresponding Edit Field After Starting Backup. If The Path Specified Unpacking - Attempts To Execute &quot;setup.exe&quot; Will Not.
+	<LI>After Unpacking The Executable File Does Not Necessarily Reside In The Root Of The Archive. A Sequence Search In The First Folder And Then Extract The Path Specified In the %PATH%.
+	<LI>Parameters '<tt>AutoInstall</tt>', '<tt>Delete</tt>', '<tt>Shortcut</tt>' Can Be Simple Or Literal '<tt>AutoInstallX</tt>', '<tt>DeleteX</tt>', '<tt>ShortcutX</tt>', Where X - Lit Automatically Install The Appropriate VersionAs Permitted X [0...9], [A...Z], [a...z] (One Character Only).
+</UL>
+<HR align=left width="100%">
+<P id="slash"><b>IMPORTANT!</b> Certain two-symbol sequences Parameter=&quot;Value&quot; in the Value are parsed as follows:</P>
+<UL>
+	<LI>\\ = \
+	<LI>\&quot; = &quot;
+	<LI>\n = New Line
+	<LI>\t = tabulation(Tab)
+</UL>
+<P>If You Need To Specify A backslash (<B>\</B>) (For Example In The Ways Of The Text Or Dialog), <b>MUST</b> Use a <B>Double</B> (<B>\\</B>), If &quot;Parametr=Vlaue&quot; Or Text Dialog Contains quotes Marks (<b>&quot;</b>), <b>MUST</b> be in Front of Them To Use a backslash (<B>\&quot;</B>) (Normally &quot;a Leading Slash&quot;).</P>
+<P>Two-character Sequence \n And \t Are Case. I.E., \N And \T Will NOT Be Replaced With Single Character.</P>
+<HR align=left width="100%">
+<P id="vars">At the <B>Execution Time</B> of the Module of Its Work Beyond The Basic Environment Variables (%SYSTEMDRIVE%, %PROGRAMFILES% etc.), Have Access To User-Defined Parameters In The '<tt>SetEnvironment</tt>', as Well as Additional Variables Which Indicate The Disk Locations Of The Following Folders:</P>
+<UL>
+	<LI>%CommonDesktop% - The Desktop For All Users
+	<LI>%CommonDocuments% - Shared Documents
+	<LI>%MyDocuments% - &quot;My Documents&quot; The Current User (The Same As %MyDocs%)
+	<LI>%UserDesktop% - The Current User's Desktop
+</UL>
+<p>The Above Variables Can Be Used In The Configuration File And In Other Programs (.cmd, .bat Files) Running From The Module.</p>
+<p>In Addition  You Can Use (Only In The Configuration File But Not In Other Programs Running From The Module) The Following Variables Of Module:</p>
+<ul>
+	<LI>%%M - SFX Archive Name Without Path
+	<LI>%%S - Full Path To The SFX Archive
+	<LI>%%T - The Full Path Extraction
+</ul>
+<P>All These Variables,Except%%M, %%S Or %%T And Not Case Sensitive. %%M, %%S and %%T - Case Sensitive.</P>
+<P>All These Variables Are Dealt With And Substituted In The Following Parameters:</P>
+<UL>
+	<LI>'<tt>AutoInstall</tt>'
+	<LI>'<tt>AutoInstallX</tt>'
+	<LI>'<tt>BeginPrompt</tt>'
+	<LI>'<tt>CancelPrompt</tt>'
+	<LI>'<tt>Delete</tt>'
+	<LI>'<tt>DeleteX</tt>'
+	<LI>'<tt>Directory</tt>'
+	<LI>'<tt>ErrorTitle</tt>'
+	<LI>'<tt>ExecuteFile</tt>'
+	<LI>'<tt>ExtractCancelText</tt>'
+	<LI>'<tt>ExtractDialogText</tt>'
+	<LI>'<tt>ExtractPathText</tt>'
+	<LI>'<tt>ExtractPathTitle</tt>'
+	<LI>'<tt>ExtractTitle</tt>'
+	<LI>'<tt>FinishMessage</tt>'
+	<LI>'<tt>HelpText</tt>'
+	<LI>'<tt>InstallPath</tt>' (Except For %%T, And The Variables Defined Parameters '<tt>SetEnvironment</tt>', If They Use%%T)
+	<LI>'<tt>RunProgram</tt>'
+	<LI>'<tt>string</tt>' Parameter '<tt>SetEnvironment</tt>'
+	<LI>'<tt>Title</tt>'
+</UL>
+<p>Only Variables Of Module %CommonDesktop%, %CommonDocuments%, %MyDocuments%, %MyDocs%, %UserDesktop%, %%M, %%S And %%T, '<tt>SetEnvironment</tt>', Disassembled and Substituted (To Be SubstitutingThe Value Of These Variables) In All Line Parameters '<tt>Shortcut</tt>' Or '<tt>ShortcutX</tt>'.</p>
+<P>In Other Settings, Environment Variables and Module Variables Are Not Used And Substituted as Ordinary Strings (To Be Substituted The Names Of These Variables).</P>
+<P>If The Text Parameter Must Specify a Variable Name Rather Than Its Value ThenThe Variable Should Be Written as Follows:</P>
+<UL>
+	<LI>%^PROGRAMFILES%
+	<LI>%^MyDocuments%
+	<LI>%^Var%
+	<LI>%%^S
+	<LI>%%^T
+</UL>
+<P id="paths">The Module Also Supports <b>Relative</b> Paths In The Following Parameters And Options:</P>
+<ul>
+	<LI>'<tt>AutoInstall</tt>', '<tt>AutoInstallX</tt>', '<tt>Directory</tt>', '<tt>ExecuteFile</tt>', '<tt>RunProgram</tt>' - The Directory In Which Made Unpacking
+	<LI>'<tt>InstallPath</tt>', '<tt>-sfxconfig</tt>' - on The Program Folder From Which You Launched SFX Arhive<br><b>Attention!</b> This is Not Necessarily aFolder Which is Located SFX Archive. If The SFX Archive is Running From <b>Another</b> Program (.bat, .cmd, etc.), Then The Current Folder Will Be The Program.
+	<LI>'<tt>Delete</tt>', '<tt>DeleteX</tt>' - The Directory In Which Is Located SFX Archive
+</ul>
+<HR align=left width="100%">
+<P>For '<tt>RunProgram</tt>' and All Variants Of '<tt>AutoInstall</tt>'-OF <b>Could / Need To</b> enclose <b>The Path and Name Of The Executable Program</b> to additional quotes.<br><b>CAN</b>, even if the name and path to the executable files do not contain gaps, <b>Need</b>, if They Contain Gaps, Since. Name And Path To the Executable File Generated After Parsing Environment Variables. Example:</P>
+	<pre class="pre40">RunProgram=&quot;nowait:%ProgramFiles%\\test.exe /s&quot;</pre>
+<P>In Writing The Name And Path To The Executable File Does Not Contain Spaces But After The Substitution It Can Contain Spaces. It is Better To Always Write so:</P>
+	<pre class="pre40">RunProgram=&quot;nowait:<b>\&quot;</b>%ProgramFiles%\\test.exe<b>\&quot;</b> /s&quot;</pre>
+<p>Prefixes And The Keys Of The Executable Program To Additional quotes <b>NOT INCLUDED</b>.</P>
+<P>For '<tt>ExecuteFile</tt>' <b>Optional</b> Extra quotation Marks, Even For Names With Spaces (T.K. It Can Not Be Command-line). Te. Previous Example Can Be Written As:</P>
+	<pre class="pre40">ExecuteFile=&quot;nowait:%ProgramFiles%\\test.exe&quot;
+ExecuteParameters=&quot;/s&quot;</pre>
+<HR align=left width="100%">
+<P>Multiline Text In Dialog Assume The Following Parameters:</P>
+<UL>
+	<LI>'<tt>BeginPrompt</tt>'
+	<LI>'<tt>CancelPrompt</tt>'
+	<LI>'<tt>ExtractDialogText</tt>'
+	<LI>'<tt>ExtractPathText</tt>'
+	<LI>'<tt>FinishMessage</tt>'
+	<LI>'<tt>HelpText</tt>'
+</UL>
+<P>The Text Of Any Characters Allowed. Slash (\) and quotation marks (&quot;) Fall Under The Rule of&quot;Leading Slash&quot;(cm <A href="#slash" class="int">above</A>), I.?. Writing<br>&nbsp;</P>
+<div align=center>
+<pre class="example_code" style="WIDTH: 98%; HEIGHT: 38px;">HelpText=&quot;Here is how to use (\&quot;quotes\&quot; and Parenthesis)\nHere's how to specify path C:\\Windows\nHere's how to use TAB\nStart\tTab1\tTab2\tTab3&quot;</pre>
+</div>
+<p>Get The Following Dialog Box:</p>
+<P align="center"><IMG alt="help" src="misc/Text.png"></P>
+<P>Dimensions Dialog Box Depend on The Length Of Lines and Their Number And Will Automatically Change.</P>
+<p><b>Single Instance and Unique Extraction Paths</b></p>
+<p>The '<tt>SingleInstance</tt>' parameter controls what happens on a repeated start when an SFX archive copy is already running and extracting into the same folder ('<tt>InstallPath</tt>'):</p>
+<ul>
+	<li>'<tt>SingleInstance</tt>' = "0" - the check is off (default, previous behaviour)
+	<li>'<tt>SingleInstance</tt>' = "1" - the second copy exits at once without extracting or deleting anything
+	<li>'<tt>SingleInstance</tt>' = "2" - the second copy activates the window of the first copy and exits
+</ul>
+<p>The check is performed only when '<tt>InstallPath</tt>' is specified. Without an explicit path the module creates a separate temporary folder for each run, so the check is not needed. The guard works within the user session.</p>
+<p>As a result the second copy cannot delete the files of the running first copy: it exits before extraction.</p>
+<p>Parameters that support variable substitution also accept '<tt>%SfxVarPID%</tt>' (or '<tt>%%PID%%</tt>') - the current process identifier. This allows each copy to extract into its own folder:</p>
+<pre>InstallPath="%TEMP%\\MyApp_%SfxVarPID%"</pre>
+<p>The extraction folder is deleted with a limited number of attempts (about one second at most). If a file is held by another application, the free files are deleted while the locked file and the folder remain; there is no one-minute wait.</p>
+<HR align=left width="100%">
+<HR align=left width="100%">
+<p>Adjourn The SFX Archive Can:</p>
+<ul>
+	<li>By Clicking &quot;No&quot; Or &quot;Cancel&quot; In The Dialoges Where They Are Provided
+	<li>By Clicking &quot;Close&quot; (Which In The Upper Right Corner Of The Window) With The Exception Of Extraction Dialog If The Button is Blocked By The Parameter '<tt>GUIMode</tt>' Or Key '<tt>-gmX</tt>' Equal To 1
+	<li>By Clicking '<tt>ExtractCancelText</tt>' In The Extraction Dialog If It Is Not Hidden Parameter '<tt>GUIMode</tt>' Or Key '<tt>-gmX</tt>' Equal To 1
+	<li>Pressing [Esc] Key On Your Keyboard (If The Parameter '<tt>GUIMode</tt>' Or Key '<tt>-gmX</tt>' Equal To 1, Then The Extraction Dialog Does Not Work)
+</ul>
+<p>With The Above Actions Will Display a Confirmation Dialog Cancel Unpacking/Installation If It Allowed Flag 256 Parameter '<tt>GUIFlags</tt>'. Text Dialog Cancel you can Assign Parameter '<tt>CancelPrompt</tt>'. This Dialog Will Be Displayed In The Error Message And In The Windows Defined By The Parameters '<tt>FinishMessage</tt>' And '<tt>HelpText</tt>'.</p>
+<p>&nbsp;</p>
+</BODY></HTML>

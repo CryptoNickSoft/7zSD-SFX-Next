@@ -1,0 +1,132 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Файловые операции и закрытие процессов</TITLE>
+</HEAD>
+<BODY class=main>
+
+<H2>Файловые операции и закрытие процессов: <TT>Move</TT>, <TT>Copy</TT>, <TT>KillProcess</TT></H2>
+
+<P>Три параметра заменяют типовые команды <TT>cmd</TT>: <TT>ren</TT>, <TT>move</TT>,
+<TT>copy</TT>, <TT>xcopy</TT> и <TT>taskkill</TT>. Внешние процессы не запускаются,
+поэтому не мелькает окно консоли и в систему не попадают посторонние утилиты.</P>
+
+<H3>Порядок выполнения</H3>
+
+<P>Параметры выполняются внутри установки в фиксированном месте:</P>
+
+<PRE class=pre40>
+извлечение архива
+  -&gt; PreExtract
+  -&gt; Move / Copy
+  -&gt; Shortcut
+  -&gt; SetEnvironment
+  -&gt; RunProgram
+  -&gt; RunAfter
+  -&gt; Delete
+</PRE>
+
+<P><TT>KillProcess</TT> выполняется до извлечения: он закрывает запущенные копии
+программы, чтобы файлы можно было заменить. Относительные пути у <TT>Move</TT> и
+<TT>Copy</TT> считаются от папки распаковки (<TT>InstallPath</TT>), переменные
+<TT>%InstallPath%</TT>, <TT>%%T</TT>, <TT>%SfxVarPID%</TT> раскрываются.</P>
+
+<H3><TT>Move</TT></H3>
+
+<P>Перемещает или переименовывает файл либо каталог. Для каталога переносится
+всё содержимое.</P>
+
+<PRE class=pre40>
+Move="старый.txt,новый.txt"
+Move="dir_old,dir_new"
+Move="setup.exe,bin\\setup.exe,overwrite"
+Move="file.txt,D:\\backup\\file.txt,allowcopy"
+</PRE>
+
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TD><B>Флаг</B></TD><TD><B>Действие</B></TD></TR>
+<TR><TD><TT>overwrite</TT></TD><TD>заменить существующую цель; для каталога - только если он пуст</TD></TR>
+<TR><TD><TT>failifexists</TT></TD><TD>не заменять, вернуть ошибку</TD></TR>
+<TR><TD><TT>allowcopy</TT></TD><TD>разрешить перенос файла между томами (внутри copy+delete)</TD></TR>
+<TR><TD><TT>createpath</TT></TD><TD>создать целевую ветку каталогов</TD></TR>
+</TABLE>
+
+<P>Ограничения: каталог между томами не переносится (код <TT>12</TT>), файл -
+переносится с флагом <TT>allowcopy</TT>. Смена только регистра имени выполняется
+через промежуточное имя.</P>
+
+<H3><TT>Copy</TT></H3>
+
+<P>Копирует файл или каталог. Каталог копируется рекурсивно только с флагом
+<TT>recursive</TT>; без него параметр возвращает ошибку.</P>
+
+<PRE class=pre40>
+Copy="app.ini,target.ini"
+Copy="app.ini,sub\\app.ini,createpath"
+Copy="payload,app\\payload,recursive,overwrite"
+Copy="readme.txt,readme.txt.bak,failifexists"
+</PRE>
+
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TD><B>Флаг</B></TD><TD><B>Действие</B></TD></TR>
+<TR><TD><TT>overwrite</TT></TD><TD>перезаписать существующий файл</TD></TR>
+<TR><TD><TT>failifexists</TT></TD><TD>не перезаписывать, вернуть ошибку</TD></TR>
+<TR><TD><TT>recursive</TT></TD><TD>копировать каталог с содержимым</TD></TR>
+<TR><TD><TT>createpath</TT></TD><TD>создать целевую ветку каталогов</TD></TR>
+</TABLE>
+
+<P>Источник не изменяется. Если источник - каталог, а флаг <TT>recursive</TT> не
+указан, возвращается код <TT>12</TT>.</P>
+
+<H3><TT>KillProcess</TT></H3>
+
+<P>Закрывает процессы по имени. Маска поддерживает <TT>*</TT>; расширение
+<TT>.exe</TT> можно не указывать.</P>
+
+<PRE class=pre40>
+KillProcess="app"
+KillProcess="app.exe,timeout=5000"
+KillProcess="app,force"
+KillProcess="*vendor*,timeout=2000,failifmissing"
+</PRE>
+
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TD><B>Флаг</B></TD><TD><B>Действие</B></TD></TR>
+<TR><TD><TT>timeout=МС</TT></TD><TD>сколько ждать закрытия окна (по умолчанию <TT>5000</TT>)</TD></TR>
+<TR><TD><TT>force</TT></TD><TD>завершить процесс принудительно (<TT>TerminateProcess</TT>)</TD></TR>
+<TR><TD><TT>failifmissing</TT></TD><TD>считать ошибкой отсутствие подходящего процесса</TD></TR>
+</TABLE>
+
+<P>Без <TT>force</TT> окнам процесса отправляется <TT>WM_CLOSE</TT>, затем
+ожидание в пределах <TT>timeout</TT>. Если процесс не закрылся, он остаётся
+работать, а в журнал пишется строка. Собственный процесс установщика не
+закрывается никогда.</P>
+
+<H3>Коды возврата</H3>
+
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TD><B>Код</B></TD><TD><B>Когда</B></TD></TR>
+<TR><TD><TT>0</TT></TD><TD>все операции выполнены</TD></TR>
+<TR><TD><TT>9</TT></TD><TD><TT>KillProcess</TT> не нашёл процесс или не закрыл его при <TT>failifmissing</TT></TD></TR>
+<TR><TD><TT>12</TT></TD><TD>ошибка файловой операции: нет источника, цель существует при <TT>failifexists</TT>, каталог между томами, нет прав</TD></TR>
+</TABLE>
+
+<P>Подробности по каждой строке пишутся в <TT>LogFile</TT>, если он задан:
+<TT>[move] ok</TT>, <TT>[copy] FAILED: target exists</TT>,
+<TT>[kill] app: matched=1 closed=1 force=0</TT>.</P>
+
+<H3>Пример целиком</H3>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+InstallPath="%ProgramFiles%\\Vendor\\App"
+KillProcess="app,timeout=5000"
+Move="app.exe.old,app.exe.old.bak,overwrite"
+Copy="lang\\ru,%ProgramFiles%\\Vendor\\App\\lang\\ru,recursive,createpath"
+RunProgram="app.exe"
+;!@InstallEnd@!
+</PRE>
+
+</BODY>
+</HTML>

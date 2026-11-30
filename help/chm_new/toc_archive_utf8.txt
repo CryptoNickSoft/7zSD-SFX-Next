@@ -1,0 +1,5 @@
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="Archive">
+<param name="Local" value="parameters.html#Archive">
+<param name="ImageNumber" value="11">
+</OBJECT>

@@ -1,0 +1,86 @@
+<TR>
+    <TH class=hist colSpan=2><BR>1.8.0 port + NEW FUNCTIONS (сборка 4000) 20.11.2026</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>LogFile</tt>' - журнал работы (UTF-8, append)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>RetryAttempts</tt>' - повторы извлечения при сбое (код 8)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>Language</tt>' - принудительный язык UI (1049 / 0x419)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>PayloadCRC</tt>' - контрольная сумма блока 7z (CRC32)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Переопределение параметров из командной строки (<tt>-Ключ="значение"</tt>)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Ядро 7-Zip обновлено до 26.06, статический CRT (Visual C++ Redistributable не требуется)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Режим лоадера: архив передается отдельным файлом; внешний архив определяется по сигнатуре 7z, а не по имени файла</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>Archive</tt>' - внешний архив для режима лоадера</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>Password</tt>' - пароль архива без диалога</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>SfxAuthor</tt>' - код автора (используется как пароль)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Длинные пути: абсолютные пути длиннее 248 символов переводятся в форму \\?\ (InstallPath, Delete, архив)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Манифест: Windows 7-11, dpiAware, longPathAware</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Многотомность: параметр '<tt>VolumeNameStyle</tt>'</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>CleanMode</tt>' (маска: 1=самоудаление, 2=temp, 4=перезапись, 8=без лога)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>PayloadSHA256</tt>' - SHA-256 блока 7z (сильнее CRC32); несовпадение - код 8</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>TempPrefix</tt>' - префикс временной папки распаковки</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>CheckExitCode</tt>' - ненулевой код RunProgram/AutoInstall считается ошибкой (код 9)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>RunAfter</tt>' - команда после RunProgram, пока папка распаковки существует</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>WaitWindow</tt>' - окно без рамки с текстом на время работы внешних программ</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>SingleInstance</tt>' - вторая копия не распаковывается (тихий выход или активация первого окна)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Переменная '<tt>%SfxVarPID%</tt>' (и '<tt>%%PID%%</tt>') - идентификатор процесса в InstallPath, RunProgram, Delete</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Уникальная папка распаковки '<tt>%TEMP%\&lt;pid&gt;.&lt;seq&gt;</tt>' - две копии не конфликтуют</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Занятые файлы не удаляются принудительно при очистке ('<tt>SfxIsFileBusyForDelete</tt>')</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Резервная папка '<tt>%LOCALAPPDATA%\7zSFX_Temp</tt>', если %TEMP% недоступна</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Попытки очистки ограничены примерно секундой (5 x 200 мс) вместо 256 попыток</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Журнал: шапка прогона с датой и pid, одна строка '<tt>[crc]</tt>' за запуск, предупреждение при '<tt>Password</tt>' на незашифрованном архиве</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>'<tt>PayloadCRC</tt>' проверяется через поток архива (безопасно для многотомных)</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Лимит поиска начала архива поднят до 2 МиБ</TD></TR>

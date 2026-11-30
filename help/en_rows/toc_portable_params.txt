@@ -1,0 +1,55 @@
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="Registry">
+<param name="Local" value="parameters.html#Registry">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="RegistryCleanup">
+<param name="Local" value="parameters.html#RegistryCleanup">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="RegistryRestore">
+<param name="Local" value="parameters.html#RegistryRestore">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="RegistrySave">
+<param name="Local" value="parameters.html#RegistrySave">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="Portable">
+<param name="Local" value="parameters.html#Portable">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="KeepOnError">
+<param name="Local" value="parameters.html#KeepOnError">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="DataDir">
+<param name="Local" value="parameters.html#DataDir">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="PortableFallback">
+<param name="Local" value="parameters.html#PortableFallback">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="PortableApp">
+<param name="Local" value="parameters.html#PortableApp">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="PortableProfile">
+<param name="Local" value="parameters.html#PortableProfile">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="PortableExclude">
+<param name="Local" value="parameters.html#PortableExclude">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="RegistryRestorePersist">
+<param name="Local" value="parameters.html#RegistryRestorePersist">
+<param name="ImageNumber" value="11">
+</OBJECT>

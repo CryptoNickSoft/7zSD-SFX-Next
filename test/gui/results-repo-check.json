@@ -1,0 +1,14 @@
+﻿{
+    "Case":  "finish",
+    "Dialog":  true,
+    "Caption":  "DLG finish",
+    "Text":  "Установка успешно завершена.",
+    "Banner":  "True/True",
+    "Placeholders":  "%sfx_homepage%",
+    "Controls":  7,
+    "Clicked":  1203,
+    "Exit":  0,
+    "FilesOK":  true,
+    "Shot":  "C:\\Users\\CryptoNick\\Documents\\MultiTool\\HomeChats\\Chat-1\\7zsfx\\port_2606\\test\\gui\\shots\\repo-check-finish.png",
+    "Note":  ""
+}

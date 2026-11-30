@@ -1,0 +1,27 @@
+<TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>ExtractOnly</tt>' - сценарий внутри одного контейнера: выбранная папка становится корнем архива, конфиг берётся только из неё</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>ExtractOnlyList</tt>' - список сценариев контейнера (окно или файл UTF-8), ничего не распаковывается</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Два диалоговых модуля '<tt>7zsd_LZMA_Dialogs</tt>' (x86) и '<tt>7zsd_LZMA_Dialogs_x64</tt>' в комплекте; всего пересобрано 14 модулей (12 штатных + 2 диалоговых)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметры '<tt>Move</tt>' и '<tt>Copy</tt>' - перенос, переименование и копирование файлов и каталогов без вызова <tt>cmd</tt>; флаги <tt>overwrite</tt>, <tt>failifexists</tt>, <tt>allowcopy</tt>, <tt>recursive</tt>, <tt>createpath</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>KillProcess</tt>' - закрытие процессов по маске до распаковки: <tt>WM_CLOSE</tt> с ожиданием или <tt>force</tt>; ошибка <tt>9</tt> при <tt>failifmissing</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Справка: страница 'Файловые операции и закрытие процессов', раздел «Новые функции», строки параметров и узлы дерева; обновлены RU/EN</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Параметры 'Move'/'Copy'/'KillProcess' описываются только в разделе «Новые функции»; дубли из таблицы параметров убраны</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Пересобраны CHM и txt-справки RU/EN; сборка выложена с обновлёнными архивами лоадера</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Номер сборки поднят до 1.8.0.4001; версия обновлена в '<tt>version.h</tt>' и '<tt>SfxBuild.txt</tt>'</TD></TR>

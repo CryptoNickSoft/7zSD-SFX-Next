@@ -1,0 +1,35 @@
+<TR>
+    <TH class=hist colSpan=2><BR>1.9.0 PORTABLE PROFILE (сборка 4100) 30.11.2026</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>Registry</tt>' - запись и удаление значений в реестре без <tt>cmd</tt> и <tt>regedit</tt>: <tt>REG_SZ</tt>, <tt>REG_EXPAND_SZ</tt>, <tt>REG_DWORD</tt>, <tt>REG_QWORD</tt>, <tt>REG_MULTI_SZ</tt>, <tt>REG_BINARY</tt>; флаги <tt>32</tt>/<tt>64</tt>, <tt>delete</tt>, <tt>deletekey</tt>, <tt>create</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>RegistryCleanup</tt>' - удаление ключей и значений после выхода приложения</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>RegistryRestore</tt>' - снимок ключей до запуска и откат после выхода; суффикс <tt>.=discard</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>RegistrySave</tt>' - сохранение ключей в <tt>Data\settings\portable.reg</tt> и загрузка при следующем запуске</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>DataDir</tt>' - папка переносимых настроек рядом с пакетом</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>Portable</tt>' - портативный профиль: временная папка, ожидание приложения, очистка реестра, удаление exe</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр '<tt>KeepOnError</tt>' - сохраняет временную папку при ошибке для диагностики</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Ключ командной строки '<tt>-RegistryRemove</tt>' - ручное удаление записей без распаковки архива</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Справка: страница 'Портативный профиль и работа с реестром', строки параметров и узлы дерева; обновлены RU/EN</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Новый код ошибки <tt>13</tt> (<tt>ERRC_REGISTRY</tt>); пересобраны 10 модулей (5 методов x x86/x64)</TD></TR>
+<TR>
+    <TH class=hist colSpan=2><BR>1.8.0 port + NEW FUNCTIONS (сборка 4001) 30.11.2026</TH></TR>
+  

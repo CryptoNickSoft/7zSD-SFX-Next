@@ -1,0 +1,212 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=Windows-1251">
+<TITLE>Portable Profile and the Registry</TITLE>
+</HEAD>
+<BODY class=main>
+
+<H2>Portable profile: <TT>Registry</TT>, <TT>RegistryCleanup</TT>, <TT>RegistryRestore</TT>, <TT>RegistrySave</TT>, <TT>Portable</TT>, <TT>KeepOnError</TT>, <TT>DataDir</TT>, <TT>PortableFallback</TT></H2>
+
+<P>A portable run leaves no traces on the machine after the application closes: no files
+and no registry entries. The module does not virtualize the system (unlike ThinApp or
+Cameyo); it applies the entries before the run and removes them after the application
+exits, the same model as <TT>PortableApps.com Launcher</TT>.</P>
+
+<H3>Order of execution</H3>
+
+<PRE class=pre40>
+archive extraction
+  -&gt; RegistryRestore snapshot
+  -&gt; RegistrySave load
+  -&gt; Registry (write)
+  -&gt; DataDir (settings overlay)
+  -&gt; RunProgram / AutoInstall   (Portable=1 waits for exit)
+  -&gt; DataDir (saved back)
+  -&gt; RegistrySave (file written)
+  -&gt; RegistryCleanup (delete)
+  -&gt; RegistryRestore (rollback)
+  -&gt; RunAfter
+  -&gt; Delete
+  -&gt; Portable: extracted folder and the exe removed
+</PRE>
+
+<H3>Quick start</H3>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Portable="1"
+Title="MyApp Portable"
+
+Registry="HKCU\Software\Vendor\MyApp,Version,REG_SZ,1.2.3"
+RegistryRestore="HKCU\Software\Vendor\MyApp"
+
+DataDir="Data"
+RunProgram="MyApp.exe"
+
+RegistryCleanup="HKCU\Software\Vendor\MyApp\Cache"
+;!@InstallEnd@!
+</PRE>
+
+<H3><TT>Registry</TT> syntax</H3>
+
+<P>A repeatable parameter. Fields are comma-separated; quotes and braces protect
+commas inside a value.</P>
+
+<PRE class=pre40>
+Registry="root\key path,value name,type,data[,flags]"
+Registry="root\key path,value name,,,delete"
+Registry="root\key path,,,deletekey"
+Registry="root\key path,,,create"
+</PRE>
+
+<TABLE border=1 cellpadding=4>
+<TR><TH class=main>Type</TH><TH class=main>Data format</TH><TH class=main>Limit</TH></TR>
+<TR><TD><TT>REG_SZ</TT></TD><TD>string</TD><TD>up to 1 MiB</TD></TR>
+<TR><TD><TT>REG_EXPAND_SZ</TT></TD><TD>string with <TT>%VARS%</TT></TD><TD>up to 1 MiB</TD></TR>
+<TR><TD><TT>REG_DWORD</TT></TD><TD><TT>123</TT> or <TT>0x7B</TT></TD><TD>0 ... 0xFFFFFFFF</TD></TR>
+<TR><TD><TT>REG_QWORD</TT></TD><TD><TT>123</TT> or <TT>0x7B</TT></TD><TD>0 ... 2^64-1</TD></TR>
+<TR><TD><TT>REG_MULTI_SZ</TT></TD><TD><TT>a|b|c</TT></TD><TD>up to 1 MiB total</TD></TR>
+<TR><TD><TT>REG_BINARY</TT></TD><TD><TT>DE AD BE EF</TT></TD><TD>even number of hex digits</TD></TR>
+</TABLE>
+
+<P>Roots: <TT>HKLM</TT>, <TT>HKCU</TT>, <TT>HKCR</TT>, <TT>HKU</TT>, <TT>HKCC</TT>
+(full <TT>HKEY_...</TT> names are accepted as well). Flags: <TT>32</TT> and <TT>64</TT>
+(registry view), <TT>delete</TT> (remove a value), <TT>deletekey</TT> (remove a key with
+all subkeys), <TT>create</TT> (create an empty key). <TT>delete</TT>, <TT>deletekey</TT>
+and <TT>create</TT> are mutually exclusive.</P>
+
+<P>Paths, names and data are expanded with <TT>{InstallPath}</TT>, <TT>%%T</TT>,
+<TT>%%S</TT>, <TT>%TEMP%</TT> and the other variables available in the configuration.</P>
+
+<P>For safety, <TT>HKLM\SOFTWARE\Microsoft</TT>, <TT>HKLM\SYSTEM</TT>,
+<TT>HKLM\SOFTWARE\Classes</TT> and <TT>HKCU\Software\Microsoft\Windows</TT> are rejected.</P>
+
+<H3>Snapshot and rollback: <TT>RegistryRestore</TT></H3>
+
+<P>Unlike <TT>RegistryCleanup</TT>, this parameter does not simply delete a key: it
+captures the key state before the run and restores it after the application exits.
+Settings the user already had are preserved.</P>
+
+<P>The <TT>.=discard</TT> suffix means "do not keep the changes in a file, just roll the
+key back":</P>
+
+<PRE class=pre40>
+RegistryRestore="HKCU\Software\Vendor\MyApp"
+RegistryRestore="HKCU\Software\Vendor\MyApp\.=discard"
+</PRE>
+
+<H3>Portable settings: <TT>RegistrySave</TT> and <TT>DataDir</TT></H3>
+
+<P><TT>RegistrySave</TT> stores the listed keys in <TT>Data\settings\portable.reg</TT>
+next to the package and applies them on the next run. <TT>DataDir</TT> points at the
+folder with the user's files: it is copied into the working folder before the run and
+saved back after exit.</P>
+
+<PRE class=pre40>
+DataDir="Data"
+RegistrySave="HKCU\Software\Vendor\MyApp"
+</PRE>
+
+<P>Without <TT>DataDir</TT> and <TT>RegistrySave</TT> the module reads and writes nothing
+next to the package, so a regular installation behaves as before.</P>
+
+<H3>When <TT>DataDir</TT> is unusable: <TT>PortableFallback</TT></H3>
+<P>The portable settings folder may be missing, occupied by a file, or not writable:
+read-only media, another user profile, denied permissions, a network share. The module
+shows no dialog and does not stop the installation:</P>
+<UL>
+<LI>the folder is missing - it is created automatically before the application starts;</LI>
+<LI>the folder cannot be created - the log gets <TT>[data] DataDir is not usable</TT>
+and <TT>PortableFallback</TT> decides what happens next;</LI>
+<LI><TT>PortableFallback="local"</TT> - settings move to
+<TT>%LOCALAPPDATA%\SfxPortable\module_name_Data</TT>;</LI>
+<LI><TT>PortableFallback="temp"</TT> - to <TT>%TEMP%\SfxPortable\module_name_Data</TT>;</LI>
+<LI><TT>PortableFallback="none"</TT> (default) - persistence is off, the application
+still runs and the registry is cleaned up as usual.</LI>
+</UL>
+<PRE>DataDir="Data"
+PortableFallback="local"</PRE>
+<P>No dialog appears in any mode: <TT>DataDir</TT> and <TT>PortableFallback</TT> report
+only through <TT>LogFile</TT>. This matters for <TT>RegistryRestore</TT>: the key snapshot
+lives in the process memory, so a crash skips the rollback.</P>
+<H3><TT>Portable</TT></H3>
+
+<P><TT>Portable="1"</TT> enables the whole profile:</P>
+
+<UL>
+<LI>the archive is always extracted to a temporary folder; <TT>InstallPath</TT> is ignored;</LI>
+<LI><TT>RunProgram</TT> always waits for the application (like the <TT>waitall:</TT> prefix);</LI>
+<LI>after exit <TT>DataDir</TT>, <TT>RegistrySave</TT>, <TT>RegistryCleanup</TT> and
+<TT>RegistryRestore</TT> run;</LI>
+<LI>the temporary folder and the exe itself are removed.</LI>
+</UL>
+
+<H3>One line: <TT>PortableApp</TT></H3>
+<P><TT>PortableApp="Vendor\App"</TT> replaces four parameters at once: it enables the
+portable profile, uses <TT>Data</TT> next to the package, and saves/restores the key
+<TT>HKCU\Software\Vendor\App</TT>.</P>
+<PRE>PortableApp="MyVendor\MyApp"
+PortableProfile="1"
+PortableExclude="cache;*.log"
+RegistryRestorePersist="1"</PRE>
+<UL>
+<LI><TT>PortableProfile="1"</TT> redirects <TT>APPDATA</TT> and <TT>LOCALAPPDATA</TT> to
+<TT>Data\Profile\AppData\Roaming</TT> and <TT>...\Local</TT>, so the application does not
+write into the real user profile;</LI>
+<LI><TT>PortableExclude</TT> keeps caches and logs out of <TT>Data</TT>: masks <TT>*</TT>
+and <TT>?</TT> match the name and the relative path;</LI>
+<LI><TT>RegistryRestorePersist="1"</TT> keeps the snapshot in
+<TT>Data\settings\restore.reg</TT>, so the rollback still happens after a crash - on the
+next run;</LI>
+<LI><TT>-PortableReset</TT> deletes <TT>portable.reg</TT>, <TT>restore.reg</TT> and the
+registry branch, returning the package to factory settings.</LI>
+</UL>
+<H3><TT>KeepOnError</TT></H3>
+
+<P><TT>KeepOnError="1"</TT> keeps the temporary folder when a registry, file operation or
+RunProgram error occurs, so it can be inspected. An archive extraction error is not
+covered: the engine removes the folder on its own.</P>
+
+<H3>Manual removal: <TT>-RegistryRemove</TT></H3>
+
+<PRE class=pre40>
+app-portable.exe -RegistryRemove
+app-portable.exe -RegistryRemove -y
+app-portable.exe -RegistryRemove="HKCU\Software\Vendor\MyApp"
+</PRE>
+
+<P>Nothing is extracted, no program is started and no shortcut is created: only the
+listed keys are deleted. The list comes from <TT>RegistryCleanup</TT> or from the switch
+value. With <TT>-y</TT> no confirmation is shown.</P>
+
+<H3>Exit codes and log</H3>
+
+<P>A registry write or delete failure returns code <TT>13</TT>. Details go to
+<TT>LogFile</TT>:</P>
+
+<PRE class=pre40>
+[registry] ok
+[registry] FAILED: RegSetValueEx failed (HKCU\Software\Vendor\App,Port,REG_DWORD,8080)
+[registry-restore] captured 3 keys
+[registry-restore] restored
+[registry-cleanup] done
+[registry-save] saved
+[registry-remove] HKCU\Software\Vendor\App: deleted
+[registry-remove] deleted=1 missing=0 failed=0
+</PRE>
+
+<H3>Limitations</H3>
+
+<UL>
+<LI>machine-wide branches (<TT>HKLM</TT>) need administrator rights - <TT>MiscFlags=4</TT>;</LI>
+<LI>services and drivers cannot be made portable;</LI>
+<LI>applications that resolve paths through the Shell API instead of environment
+variables still see the real user profile - only <TT>DataDir</TT> helps;</LI>
+<LI>a background registry write after the application exits can slip past the snapshot;</LI>
+<LI>the default view follows the module bitness: a 32-bit module on x64 writes to
+<TT>WOW6432Node</TT>. Set the <TT>64</TT> flag explicitly.</LI>
+</UL>
+
+</BODY>
+</HTML>

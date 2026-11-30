@@ -1,0 +1,107 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML><HEAD><meta http-equiv="Content-Language" content="en">
+<TITLE>Prefixes Teams Run</TITLE>
+<META http-equiv=Content-Type content="text/html; charset=Windows-1251">
+<LINK href="misc/styles.css" type="text/css" rel=stylesheet>
+</HEAD>
+<BODY>
+
+<H2>Prefixes Teams Run</H2>
+<ul>
+	<li>Any prefixes are used only in the startup command (<a href="parameters.html#RunProgram">'RunProgram'</a>, <a href="parameters.html#ExecuteFile">'ExecuteFile'</a>, <a href="parameters.html#AutoInstall"> 'AutoInstall'</a> or <a href="parameters.html#AutoInstallX">'AutoInstallX'</a>).
+	<li>Prefixes In Any Team Run May Be Several, And They Can Be Specified In Any Order.
+	<li>Prefixes Are Not Case Sensitive.
+	<li>The Prefixes Are Separated From The Team And From Each Other By a Colon (<b>:</b>). Example:
+</ul>
+<pre class="pre40">RunProgram=&quot;hidcon:fm0:nowait:install.cmd&quot;
+RunProgram=&quot;NoWait:HidCon:fM0:install.cmd&quot;</pre>
+<ul>
+	<li>If You Are Using Prefixes And The Name And Path To The Executable File Must Be Enclosed In quotes Then Additional Prefixes To Additional quotes Not Included. Example:</li>
+</ul>
+<pre class="pre40">RunProgram=&quot;nowait:hidcon:\&quot;%ProgramFiles%\\install.cmd\&quot;&quot;</pre>
+<TABLE><TBODY class="main">
+	<TR>
+		<TH class="main" width="85"><P>Prefix</P></TH>
+		<TH class="main"><P>Description</P></TH></TR>
+	<TR id="delX">
+		<TD class="main"><tt><B>delX</B></tt></TD>
+		<TD class="main"><p>Mode Of Processing Parameters <A href="parameters.html#Delete">'Delete'</A> And <A href="parameters.html#DeleteX">'DeleteX'</A>. Where X Can Be 0 And 1 Other Values Are Ignored.</p>
+<UL>
+	<LI>0 - Disables The Execution Of The Parameter '<tt>Delete</tt>' Even in The Absence Of Literal '<tt>DeleteX</tt>'
+	<LI>1 - Adds To The Implementation Of The Parameter '<tt>Delete</tt>' Execution Of The Imperial '<tt>DeleteX</tt>'
+</UL>
+		<p>If Not Specified Lettered Option '<tt>DeleteX</tt>', Then Use An Ordinary '<tt>Delete</tt>' (For Backward Compatibility), And The Prefixes '<tt>del0</tt>' Or '<tt>del1</tt>' Simply Forced To Disable Or Enable It ('<tt>Delete</tt>') Performance.</p>
+		<p>If Multiple Prefixes '<tt>delX</tt>' (Within The Same Type Of Commands Run), It Will Only Last. For Example Created SFX Archive With The Configuration File Contains The Following Entries:</p>
+<pre class="pre40">RunProgram=&quot;del0:setup.exe&quot;
+AutoInstall=&quot;setup.exe /S&quot;
+AutoInstall1=&quot;setup1.exe /S&quot;
+AutoInstall1=&quot;del1:setup11.exe /S&quot;
+AutoInstall1=&quot;del0:setup12.exe /S&quot;
+AutoInstall2=&quot;del0:setup2.exe /S&quot;
+AutoInstall2=&quot;setup21.exe /S&quot;
+AutoInstall2=&quot;del1:setup22.exe /S&quot;
+AutoInstall3=&quot;del0:setup3.exe /S&quot;
+AutoInstall3=&quot;del2:setup31.exe /S&quot;
+AutoInstall3=&quot;setup32.exe /S&quot;
+Delete=&quot;%%T\\Help_en.chm&quot;
+Delete1=&quot;%%T\\Help_ru.chm&quot;
+Delete2=&quot;%%T\\Help_ua.chm&quot;</pre>
+		<P>After Running This SFX Archive:</P>
+<UL>
+	<LI>Without Keys - None Of The Parameters '<tt>Delete</tt>' Does Not Work
+	<LI>No Keys To Holding Down [Shift] - Work Setting '<tt>Delete</tt>'
+	<LI>With The Key '<tt>-ai1</tt>' - Work Setting '<tt>Delete1</tt>'
+	<LI>With The Key '<tt>-ai2</tt>' - Will Work Options '<tt>Delete</tt>' And '<tt>Delete2</tt>'
+	<LI>With The Key '<tt>-ai3</tt>' - Work Setting '<tt>Delete</tt>'. Prefix '<tt>del2</tt>' Has An Invalid Value 2 And, Therefore Ignored And Simultaneously Repeals The Previous Prefix '<tt>del0</tt>'.
+	<LI>With The Key '<tt>-ai12</tt>' - Will Work Options '<tt>Delete</tt>', '<tt>Delete1</tt>' And '<tt>Delete2</tt>'
+	<LI>With The Key '<tt>-ai21</tt>' - Work Setting '<tt>Delete1</tt>' And '<tt>Delete2</tt>'
+	<LI>With The Key '<tt>-ai31</tt>' - Work Setting '<tt>Delete1</tt>'
+	<LI>With The Key '<tt>-ai132</tt>' - Will Work Options '<tt>Delete</tt>', '<tt>Delete1</tt>' And '<tt>Delete2</tt>'
+</UL></TD></TR>
+	<TR id="fmXp">
+		<TD class="main"><tt><B>fmX</B></tt></TD>
+		<TD class="main"><P>Mode / Time Display Window 'FinishMessage' Where X: Mode/Time Display Window <A href="parameters.html#FinishMessage">'FinishMessage'</A>, Where X:</P>
+<UL>
+	<LI>0 - Do Not Display Window
+	<LI>1 - Display Box
+	<LI>(N= 2...999) - Display a Window For N Seconds Countdown Is Displayed On The Button &quot;OK&quot;, And On Its Expiry Window '<tt>FinishMessage</tt>' Is Cosed AndThe Work Of The Module Stops
+</UL>
+		<p>You Can Specify a Forced Display ('<tt>fm1</tt>','<tt>fmN</tt>') Or Blocking ('<tt>fm0</tt>') Box '<tt>FinishMessage</tt>' (Unless Of Course '<tt>FinishMessage</tt>' Is In The Configuration File) An Indication Of The Prefix Before The Command You Want To Perform. Example:</p>
+<pre class="pre40">RunProgram=&quot;fm0:setup.exe&quot;
+AutoInstall=&quot;fm1:setup.exe&quot;
+AutoInstall3=&quot;fm20:setup.exe&quot;</pre>
+		<p>Execute &quot;setup.exe&quot; And, Accordingly, Will Hide The Window '<tt>FinishMessage</tt>' In The First Case (Normal Mode), But The Show's Second And Third(Automatic Mode), WhileThe Automatic Mode (<A href="parameters.html#AutoInstall">'AutoInstall'</A> Or <A href="parameters.html#AutoInstallX">'AutoInstallX'</A>) Suppresses The Box '<tt>FinishMessage</tt>' Default.</p>
+		<p>When Multiple '<tt>RunProgram</tt>' And '<tt>AutoInstall</tt>'-ax Used Only The First Prefix '<tt>fmX</tt>', Who Met In The Executable Parameter Type ('<tt>RunProgram</tt>', '<tt>AutoInstall</tt>' And '<tt>AutoInstallX</tt>'). It Need Not Be The First Line Inside The Executable Type. Example:</p>
+<pre class="pre40">RunProgram="setup1.exe"
+RunProgram="fm0:setup2.exe"
+RunProgram="fm1:setup3.exe"</pre>
+		<p>Be Used '<tt>fm0</tt>', And '<tt>fm1</tt>' Ignored.</p>
+		<p>In The Absence Of '<tt>FinishMessage</tt>' In The Configuration File - All The Prefixes '<tt>fmX</tt>' Ignored.</p>
+		<P>These Prefixes May Be Overridden By The Key <A href="switches.html#fmX">'-fmX'</A> At The Command line That Has Priority.</P></TD></TR>
+<!-- -->
+	<TR id="forcenowait">
+		<TD class="main"><tt><B>forcenowait</B></tt></TD>
+		<TD class="main"><P>Causes Do Not Wait ForThe Command zapuska.<br>Po Default Commands Run Within Each Type Are Processed In The Order In Which Listed In The Configuration File With The Expected Completion Of The Previous Command And Then Run The Following. In The Case Of The Presence Of The Prefix '<tt>forcenowait</tt>', Subsequent Commands Specified In The Configuration File Will Be Executed Immediately (The Next Program Start Deleting Directories Creating Shortcuts, etc.).</P>
+		<P>In Contrast To The Prefix '<tt>nowait</tt>' Works And Extracting To a Temporary Folder.</P></TD></TR>
+
+	<TR id="hidcon">
+		<TD class="main"><tt><B>hidcon</B></tt></TD>
+		<TD class="main"><P>Hides The Console Window. Example:</P>
+<pre class="pre40">RunProgram="hidcon:install.cmd"</pre>
+		<p>Perform &quot;install.cmd&quot; And Completely Hide Its Console Window.</TD></TR>
+	<TR id="nowait">
+		<TD class="main"><tt><B>nowait</B></tt></TD>
+		<TD class="main"><P>Causes Do Not Wait ForThe Command zapuska.<br>Po Default Commands Run Within Each Type Are Processed In The Order In Which Listed In The Configuration File With The Expected Completion Of The Previous Command And Then Run The Following. In The Case Of The Presence Of The Prefix '<tt>nowait</tt>', Subsequent Commands Specified In The Configuration File Will Be Executed Immediately (The Next Program Start Deleting Directories Creating Shortcuts, etc.)</P>
+		<P>When Unpacking a Temporary Folder Prefix '<tt>nowait</tt>' Igonre.</P></TD></TR>
+	<TR id="shcX">
+		<TD class="main"><tt><B>shcX</B></tt></TD>
+		<TD class="main"><p>Mode Of Processing Parameters <A href="parameters.html#Shortcut">'Shortcut'</A> And <A href="parameters.html#ShortcutX">'ShortcutX'</A>. Where X Can Be 0 And 1 Other Values Are Ignored.</p>
+<UL>
+	<LI>0 - Disables The Execution Of The Parameter '<tt>Shortcut</tt>' Even In The Absence Of Literal '<tt>ShortcutX</tt>'
+	<LI>1 - Adds To The Implementation Of The Parameter '<tt>Shortcut</tt>' Execution Of The Imperial '<tt>ShortcutX</tt>'
+</UL>
+		<p>If Not Specified Lettered Option '<tt>ShortcutX</tt>', Then Use An Ordinary '<tt>Shortcut</tt>' (For Backward Compatibility), And The Prefixes '<tt>shc0</tt>' Or '<tt>shc1</tt>' Simply Forced To Disable Or Enable It ('<tt>Shortcut</tt>') Performance.</p>
+		<p>If Multiple Prefixes '<tt>shcX</tt>' (Within The Same Type Of Commands Run), It Will Only Last. The Logic Of The Prefix Is Similar To a Prefix <A href="prefixes.html#delX">'delX'</A>.</p>
+		</TD></TR>
+</TBODY></TABLE><p>&nbsp;</p>
+</BODY></HTML>

@@ -1,0 +1,21 @@
+    <TH class=hist colSpan=2><BR>1.9.0 PORTABLE PROFILE (Build 4100) 30.11.2026</TH></TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>Registry</tt>' - writes and deletes registry values without <tt>cmd</tt> or <tt>regedit</tt>: <tt>REG_SZ</tt>, <tt>REG_EXPAND_SZ</tt>, <tt>REG_DWORD</tt>, <tt>REG_QWORD</tt>, <tt>REG_MULTI_SZ</tt>, <tt>REG_BINARY</tt>; flags <tt>32</tt>/<tt>64</tt>, <tt>delete</tt>, <tt>deletekey</tt>, <tt>create</tt></TD></TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>RegistryCleanup</tt>' - deletes keys and values after the application exits</TD></TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>RegistryRestore</tt>' - key snapshot before the run and rollback after exit; <tt>.=discard</tt> suffix</TD></TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>RegistrySave</tt>' - stores keys in <tt>Data\settings\portable.reg</tt> and applies them on the next run</TD></TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>DataDir</tt>' - portable settings folder next to the package</TD></TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>Portable</tt>' - portable profile: temporary folder, waits for the application, registry cleanup, removes the exe</TD></TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter '<tt>KeepOnError</tt>' - keeps the temporary folder on error for diagnostics</TD></TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Command-line switch '<tt>-RegistryRemove</tt>' - manual registry removal without extracting the archive</TD></TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Help: page "Portable profile and the registry", parameter rows and tree entries; RU/EN updated</TD></TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>New exit code <tt>13</tt> (<tt>ERRC_REGISTRY</tt>); 10 modules rebuilt (5 methods x x86/x64)</TD></TR>

@@ -1,0 +1,131 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=windows-1251">
+<TITLE>File operations and process shutdown</TITLE>
+</HEAD>
+<BODY class=main>
+
+<H2>File operations and process shutdown: <TT>Move</TT>, <TT>Copy</TT>, <TT>KillProcess</TT></H2>
+
+<P>These three parameters replace the usual <TT>cmd</TT> commands: <TT>ren</TT>,
+<TT>move</TT>, <TT>copy</TT>, <TT>xcopy</TT> and <TT>taskkill</TT>. No external
+processes are started, so no console window flashes and no helper utilities end up
+on the target machine.</P>
+
+<H3>Execution order</H3>
+
+<P>The parameters run at a fixed place inside the installation:</P>
+
+<PRE class=pre40>
+extract the archive
+  -&gt; PreExtract
+  -&gt; Move / Copy
+  -&gt; Shortcut
+  -&gt; SetEnvironment
+  -&gt; RunProgram
+  -&gt; RunAfter
+  -&gt; Delete
+</PRE>
+
+<P><TT>KillProcess</TT> runs before extraction: it closes running copies of the
+application so their files can be replaced. Relative paths in <TT>Move</TT> and
+<TT>Copy</TT> are resolved against the extraction folder (<TT>InstallPath</TT>);
+<TT>%InstallPath%</TT>, <TT>%%T</TT> and <TT>%SfxVarPID%</TT> are expanded.</P>
+
+<H3><TT>Move</TT></H3>
+
+<P>Moves or renames a file or a directory. A directory is moved with all of its
+contents.</P>
+
+<PRE class=pre40>
+Move="old.txt,new.txt"
+Move="dir_old,dir_new"
+Move="setup.exe,bin\\setup.exe,overwrite"
+Move="file.txt,D:\\backup\\file.txt,allowcopy"
+</PRE>
+
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TD><B>Flag</B></TD><TD><B>Action</B></TD></TR>
+<TR><TD><TT>overwrite</TT></TD><TD>replace an existing target; for a directory only when it is empty</TD></TR>
+<TR><TD><TT>failifexists</TT></TD><TD>do not replace, return an error</TD></TR>
+<TR><TD><TT>allowcopy</TT></TD><TD>allow moving a file across volumes (copy+delete internally)</TD></TR>
+<TR><TD><TT>createpath</TT></TD><TD>create the target directory tree</TD></TR>
+</TABLE>
+
+<P>Limits: a directory cannot be moved across volumes (code <TT>12</TT>), a file can
+with <TT>allowcopy</TT>. A case-only rename is done through a temporary name.</P>
+
+<H3><TT>Copy</TT></H3>
+
+<P>Copies a file or a directory. A directory is copied recursively only with the
+<TT>recursive</TT> flag; without it the parameter returns an error.</P>
+
+<PRE class=pre40>
+Copy="app.ini,target.ini"
+Copy="app.ini,sub\\app.ini,createpath"
+Copy="payload,app\\payload,recursive,overwrite"
+Copy="readme.txt,readme.txt.bak,failifexists"
+</PRE>
+
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TD><B>Flag</B></TD><TD><B>Action</B></TD></TR>
+<TR><TD><TT>overwrite</TT></TD><TD>overwrite an existing file</TD></TR>
+<TR><TD><TT>failifexists</TT></TD><TD>do not overwrite, return an error</TD></TR>
+<TR><TD><TT>recursive</TT></TD><TD>copy a directory with its contents</TD></TR>
+<TR><TD><TT>createpath</TT></TD><TD>create the target directory tree</TD></TR>
+</TABLE>
+
+<P>The source is never modified. If the source is a directory and <TT>recursive</TT>
+is not set, code <TT>12</TT> is returned.</P>
+
+<H3><TT>KillProcess</TT></H3>
+
+<P>Closes processes by name. The mask supports <TT>*</TT>; the <TT>.exe</TT>
+extension may be omitted.</P>
+
+<PRE class=pre40>
+KillProcess="app"
+KillProcess="app.exe,timeout=5000"
+KillProcess="app,force"
+KillProcess="*vendor*,timeout=2000,failifmissing"
+</PRE>
+
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TD><B>Flag</B></TD><TD><B>Action</B></TD></TR>
+<TR><TD><TT>timeout=MS</TT></TD><TD>how long to wait for the window to close (default <TT>5000</TT>)</TD></TR>
+<TR><TD><TT>force</TT></TD><TD>terminate the process (<TT>TerminateProcess</TT>)</TD></TR>
+<TR><TD><TT>failifmissing</TT></TD><TD>treat "no matching process" as an error</TD></TR>
+</TABLE>
+
+<P>Without <TT>force</TT> the process windows receive <TT>WM_CLOSE</TT> and the
+installer waits up to <TT>timeout</TT>. If the process does not exit, it keeps
+running and a line is written to the log. The installer's own process is never
+closed.</P>
+
+<H3>Exit codes</H3>
+
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TD><B>Code</B></TD><TD><B>When</B></TD></TR>
+<TR><TD><TT>0</TT></TD><TD>all operations completed</TD></TR>
+<TR><TD><TT>9</TT></TD><TD><TT>KillProcess</TT> found no process or could not close it with <TT>failifmissing</TT></TD></TR>
+<TR><TD><TT>12</TT></TD><TD>file operation failed: no source, target exists with <TT>failifexists</TT>, directory across volumes, access denied</TD></TR>
+</TABLE>
+
+<P>Details are written to <TT>LogFile</TT> when it is set: <TT>[move] ok</TT>,
+<TT>[copy] FAILED: target exists</TT>, <TT>[kill] app: matched=1 closed=1 force=0</TT>.</P>
+
+<H3>Full example</H3>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+InstallPath="%ProgramFiles%\\Vendor\\App"
+KillProcess="app,timeout=5000"
+Move="app.exe.old,app.exe.old.bak,overwrite"
+Copy="lang\\ru,%ProgramFiles%\\Vendor\\App\\lang\\ru,recursive,createpath"
+RunProgram="app.exe"
+;!@InstallEnd@!
+</PRE>
+
+</BODY>
+</HTML>

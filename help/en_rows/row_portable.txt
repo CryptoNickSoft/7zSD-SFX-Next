@@ -1,0 +1,31 @@
+<TR id="Registry">
+    <TD class="main"><P><B><tt>Registry</tt>="key,name,type,data[,flags]"</B></P></TD>
+    <TD class="main"><P>Writes registry values without <tt>cmd</tt> or <tt>regedit</tt>.
+    Types: <tt>REG_SZ</tt>, <tt>REG_EXPAND_SZ</tt>, <tt>REG_DWORD</tt>, <tt>REG_QWORD</tt>,
+    <tt>REG_MULTI_SZ</tt>, <tt>REG_BINARY</tt>. Flags: <tt>32</tt>, <tt>64</tt>,
+    <tt>delete</tt>, <tt>deletekey</tt>, <tt>create</tt>. Failure - exit code <tt>13</tt>.</P>
+    <P>More: <A href="portable.html">Portable profile and the registry</A>.</P></TD></TR>
+  <TR id="RegistryCleanup">
+    <TD class="main"><P><B><tt>RegistryCleanup</tt>="key[;key[;key,value]]"</B></P></TD>
+    <TD class="main"><P>Keys and values deleted after the application exits (in <tt>RunAfter</tt>).
+    List separated by <tt>;</tt>. Also used by <tt>-RegistryRemove</tt>.</P></TD></TR>
+  <TR id="RegistryRestore">
+    <TD class="main"><P><B><tt>RegistryRestore</tt>="key"</B></P></TD>
+    <TD class="main"><P>Captures the key before the run and restores it after exit. The
+    <tt>.=discard</tt> suffix rolls back without keeping the changes.</P></TD></TR>
+  <TR id="RegistrySave">
+    <TD class="main"><P><B><tt>RegistrySave</tt>="key"</B></P></TD>
+    <TD class="main"><P>Stores the key in <tt>Data\settings\portable.reg</tt> next to the
+    package and applies it on the next run.</P></TD></TR>
+  <TR id="Portable">
+    <TD class="main"><P><B><tt>Portable</tt>="1"</B></P></TD>
+    <TD class="main"><P>Portable profile: temporary folder only, waits for the application,
+    cleans the registry and removes the folder and the exe. <tt>InstallPath</tt> is ignored.</P></TD></TR>
+  <TR id="KeepOnError">
+    <TD class="main"><P><B><tt>KeepOnError</tt>="1"</B></P></TD>
+    <TD class="main"><P>Keeps the temporary folder when a registry, file operation or
+    RunProgram error occurs (for diagnostics).</P></TD></TR>
+  <TR id="DataDir">
+    <TD class="main"><P><B><tt>DataDir</tt>="folder"</B></P></TD>
+    <TD class="main"><P>Portable settings folder next to the package: copied into the working
+    folder before the run and saved back after exit.</P></TD></TR>

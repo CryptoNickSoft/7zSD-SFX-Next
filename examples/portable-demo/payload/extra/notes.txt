@@ -1,0 +1,5 @@
+﻿SfxPortableDemo payload notes
+=============================
+This file is extracted to the temporary folder together with run.cmd.
+It exists to show that the whole archive is unpacked and removed
+after the demo window is closed.

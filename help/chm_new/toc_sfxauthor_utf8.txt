@@ -1,0 +1,5 @@
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="SfxAuthor">
+<param name="Local" value="parameters.html#SfxAuthor">
+<param name="ImageNumber" value="11">
+</OBJECT>

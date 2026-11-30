@@ -1,0 +1,158 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML><HEAD><meta http-equiv="Content-Language" content="en">
+<TITLE>Examples</TITLE>
+<META http-equiv=Content-Type content="text/html; charset=Windows-1251">
+<LINK href="misc/styles.css" type="text/css" rel=stylesheet>
+</HEAD>
+<BODY>
+
+<H2>Examples</H2>
+<TABLE>
+<TBODY class="main">
+	<TR>
+		<TH class="main" width="270"><P>Example configuration File</P></TH>
+		<TH class="main"><P>Description of SFX archive</P></TH></TR>
+	<TR>
+		<TD class="main"><P><b>#1</b></P>
+<pre class="example_code" style="WIDTH: 260px; HEIGHT: 66px">;!@Install@!UTF-8!
+RunProgram="setup.exe /s"
+GUIMode="2"
+;!@InstallEnd@!</pre></TD>
+		<TD class="main"><P>This becklyuchevoy &quot;quiet&quot; SFX Archive.</P>
+		<P>Archive Startup Silently (No extraction Dialog is Displayed, GUIMode=&quot;2&quot;) will extract the contents to a temporary folder and run &quot;setup.exe /s&quot; for Automatic Installation. The Temporary Folder Will Be Deleted After The Installation.</P></TD></TR>
+	<TR>
+		<TD class="main"><P><b>#2</b></P>
+<pre class="example_code" style="WIDTH: 260px; HEIGHT: 112px">;!@Install@!UTF-8!
+RunProgram="setup.exe /s"
+InstallPath="%PROGRAMFILES%\\test"
+ExtractTitle="Installing a virus..."
+GUIMode="1"
+SelfDelete="1"
+;!@InstallEnd@!</pre></TD>
+		<TD class="main"><P>This becklyuchevoy arhiv.Posle SFX archives run it will scare the user extraction dialog titled &quot;Installing the virus ...&quot; but without the &quot;Cancel&quot; button and the possibility to interrupt unpacking (GUIMode=&quot;1&quot;) The contents of the archive will be unpacked in the folder%ProgramFiles%\test, and then run &quot;setup.exe /s&quot; for automatic installation. Sam SFX Archive Will Be Deleted (If It Was Launched From The Hard Drive).</P>
+		<P>Folder%ProgramFiles%\test will NOT be deleted after the installation.</P></TD></TR>
+	<TR>
+		<TD class="main"><P><b>#3</b></P>
+<pre class="example_code" style="WIDTH: 260px; HEIGHT: 113px">;!@Install@!UTF-8!
+BeginPrompt="Install this program?"
+ExtractTitle="Preparing the installation..."
+RunProgram="setup.exe"
+AutoInstall="setup.exe /s"
+;!@InstallEnd@!</pre></TD>
+		<TD class="main"><P>This SFX Archive Can Be Used Both For Interactive Installation And For The Fully Automatic Installation Of The Switch.</P>
+		<P>If You Run This SFX Without Switches It Will Display Dialog &quot;<b>Install this program?</b>&quot; With Buttons &quot;Yes&quot; And &quot;No&quot;. Clicking &quot;Yes&quot;, He Starts To Decompress The Archive Into a Temporary Folder, Followed By The Native Dialog 7-Zip Archiver With The Buttons &quot;Cancel&quot; And &quot;Close&quot; (Which, In The Upper Right Corner) With The Heading &quot;<b>Preparing the installation...</b>&quot;. After Unpacking The Run &quot;setup.exe&quot;, Giving The User The Ability To Monitor The Installation.</P>
+		<P>If The User Clicks &quot;Yes&quot;, Holding down [SHIFT] (Starts Automatically Install, <A href="parameters.html#AutoInstall">'AutoInstall'</A>), Then The &quot;setup.exe&quot; Run With The &quot;/s&quot;, The Automatic Installation Of Software.</P>
+		<P>If He Runs The Same Archive With The Key &quot;-ai -gm2&quot;, The Dialog &quot;<b>Install this program?</b>&quot; Be Suppressed By The Key '<tt>-ai</tt>', Option Will Be Called Automatically Install &quot;setup.exe /s&quot; (Key <A href="switches.html#ai">'-ai'</A>), And No Extraction Dialog Will Be Displayed At All (Key <A href="switches.html#gmX">'-gm2'</A>).</P>
+		<P>Either Way The Temporary Folder Will Be Deleted AfterThe Installation.</P></TD></TR>
+	<TR>
+		<TD class="main"><P><b>#4</b></P>
+<pre class="example_code" style="WIDTH: 260px; HEIGHT: 248px">;!@Install@!UTF-8!
+Title=&quot;Set Media Player Classic&quot;
+BeginPrompt=&quot;In the archives of three options for installing Media Player Classic.\nAfter installed, it will be designated player\npo default for the following types of files:\n\n1.  Starting with the key '-ai1' - only for audio files\n2. Starting With The Key '-ai2' - Only For Video Files\n3.  Pressing \&quot;To\&quot; Or Start With Key '-ai' - Audio\n     and video files\n\nUse Option #3 installed Media Player Classic?&quot;
+InstallPath=&quot;%windir%\system32&quot;
+GUIMode=&quot;1&quot;
+GUIFlags=&quot;1+8+2048&quot;
+Shortcut=&quot;Du,{%%T\\mplayerc.exe},{},{},{Media Player Classic},{Media Player Classic}&quot;
+Shortcut=&quot;Pu,{%%T\\mplayerc.exe},{},{},{Media Player Classic},{Media Player Classic}&quot;
+RunProgram=&quot;mplayerc.exe /regaud /regvid&quot;
+AutoInstall=&quot;mplayerc.exe /regaud /regvid&quot;
+;Audio Only
+AutoInstall1=&quot;mplayerc.exe /regaud&quot;
+;VideoOnly
+AutoInstall2=&quot;mplayerc.exe /regvid&quot;
+;!@InstallEnd@!</pre></TD>
+		<TD class="main"><P>Media Player Classic And Its INI File Is Packed In a SFX Archive. If It Works Without The Keys The User Will See The Following Window. One Of The &quot;Standard&quot; Icons In The Window Replaced By a Key Icon In The Module 2048 Option '<tt>GUIFlags</tt>'.</P>
+		<P align=center><IMG alt="Example4" src="misc/Example4.png"></P>
+		<P>Clicking &quot;Yes&quot; WoWould Lead To Unpacking An Archive Folder In System32 (a Folder Install Windows). In The Extract &quot;Cancel&quot; Button Is Hidden And &quot;Close&quot; (Which, In The Upper Right Corner) - Blocked By The Percentage Of Extraction Is Shown on The Right Side Heading Styles Are Used For The Current Windows XP. Users Will CreateTwo Shortcut With The Name And Description Of The &quot;Media Player Classic&quot;: At Desktop And &quot;Start menu - Programs&quot;.</P>
+		<P>Running the same SFX archive with the key &quot;-ai -gm2&quot; will do the same thing but without the dialogue Similarly, starting with the key '-ai1' or '-ai2' with '-gm2' silently installs Media Player Classic and associates it with the audio or video files,respectively.</P></TD></TR>
+	<TR>
+		<TD class="main"><P><b>#5</b></P>
+<pre class="example_code" style="WIDTH: 260px; HEIGHT: 234px">;!@Install@!UTF-8!
+Title=&quot;Tools for 7z SFX&quot;
+BeginPrompt=&quot;archive contains tools for 7z SFX:\n\n• Modified 7z SFX Module\n• 7z SFX Splitter for Extracting components from the SFX Archive \n• Help file for the module (CHM format)\n\nShortcut the help file will be placed on your desktop.\nFile Help opens automatically after extraction.&quot;
+CancelPrompt=&quot;You want to cancel unpacking?&quot;
+ExtractDialogText=&quot;Please Wait ...&quot;
+ExtractPathText=&quot;Please enter the path unpacking:&quot;
+ExtractTitle=&quot;Extracting ...&quot;
+GUIFlags=&quot;8+32+64+256+4096&quot;
+GUIMode=&quot;1&quot;
+InstallPath=&quot;%ProgramFiles%\\7z SFX Tools&quot;
+OverwriteMode=&quot;2&quot;
+RunProgram=&quot;nowait:\&quot;7zSD_EN.chm\&quot;&quot;
+Shortcut=&quot;Du,{%%T\\7zSD_EN.chm},{},{},{Description Modified 7z SFX module},{All about 7z SFX module},{},{%%T\\7ZSplit.exe},{0}&quot;
+;!@InstallEnd@!</pre></TD>
+		<TD class="main"><P>Interactive Mode Installation With a Choice Of Catalog Extract. 7z SFX Tools Are Packed In Archives. When Launched, The User Sees a Message:</P>
+		<P align=center><IMG alt="Example5" src="misc/Example5.png"></P>
+		<P>"Standard" button dialogue "Yes" - "No" replaced with "OK" - "Cancel" key parameter of 4096 'GUIFlags' He Also Changed The Icon With a question Mark On The Icon With The Letter &quot;i&quot;.</P>
+		<P>When you try to cancel the unpacking pressing "Cancel" dialog is shown in the parameter prescript 'CancelPrompt' Catalog Unpack The Archive Can Be Changed. The default path is taken from 'InstallPath' and that the dialogue path selection is combined with 'BeginPrompt' with the parameter GUIFlags=&quot;8+32+64+256&quot;.</P>
+		<P>When unpacking will overwrite only older files ('OverwriteMode'). On The Desktop Of The Current User (Parameter '<tt>type</tt>' Is Listed as &quot;Du&quot;) Force Will Be Created a Shortcut To The Help File (The Icon For It Will Be Taken From The File 7ZSplit.exe), And That The Help File Will Run After Unpacking.</P></TD></TR>
+	<TR>
+		<TD class="main"><P><b>#6</b></P>
+<pre class="example_code" style="WIDTH: 260px; HEIGHT: 832px">;!@Install@!UTF-8!
+Title=&quot;Install Total Commander 7pb3&quot;
+BeginPrompt=&quot;We have to be installed Total Commander\nc English interface (trial version).\n\nNO other options for installation, you can click\&quot;Cancel\&quot; and running again\nThe SFX archive the key '-?' or '-h'&quot;
+; The installation path TC
+SetEnvironment=&quot;PathTC=%ProgramFiles%\\TOOLS\\Total Commander&quot;
+SetEnvironment=&quot;Var1=%PathTC%\\&quot;
+SetEnvironment=&quot;Var2=\&quot;%PathTC%\&quot;&quot;
+;Removal Key previous installation of TC
+SetEnvironment=&quot;DelKey1=hidcon:cmd /c reg delete \&quot;hkcu\\Software\\Ghisler\&quot; /f&quot;
+SetEnvironment=&quot;DelKey2=hidcon:cmd /c reg delete \&quot;hklm\\Software\\Ghisler\&quot; /f&quot;
+; Set &quot;pure&quot; TC
+RunProgram=&quot;%DelKey1%&quot;
+RunProgram=&quot;%DelKey2%&quot;
+RunProgram=&quot;fm20:tcmd7pb3_E.exe&quot;
+AutoInstall1=&quot;%DelKey1%&quot;
+AutoInstall1=&quot;%DelKey2%&quot;
+AutoInstall1=&quot;fm20:tcmd7pb3_E.exe&quot;
+; Russification
+AutoInstall2=&quot;hidcon:cmd /c xcopy Language \&quot;%Var1%Language\&quot; /s /e /i /y&quot;
+AutoInstall2=&quot;hidcon:cmd /c copy !ReadMe_Rus.txt %Var2%&quot;
+AutoInstall2=&quot;hidcon:cmd /c copy Hist_rus.txt %Var2%&quot;
+AutoInstall2=&quot;hidcon:cmd /c copy Keyb_rus.txt %Var2%&quot;
+; Customizing
+AutoInstall3=&quot;hidcon:cmd /c copy Default.bar %Var2%&quot;
+AutoInstall3=&quot;hidcon:cmd /c copy default.br2 %Var2%&quot;
+AutoInstall3=&quot;hidcon:cmd /c copy wcx_ftp.ini %Var2%&quot;
+AutoInstall3=&quot;hidcon:cmd /c copy wincmd.ini %Var2%&quot;
+; License Key
+AutoInstall4=&quot;hidcon:cmd /c copy wincmd.key %Var2%&quot;
+; Encryption support
+AutoInstall5=&quot;hidcon:cmd /c copy wcmzip32.dll %Var2%&quot;
+; Plugin and utilities
+AutoInstall6=&quot;hidcon:cmd /c xcopy Info \&quot;%Var1%Info\&quot; /s /e /i /y&quot;
+AutoInstall6=&quot;hidcon:cmd /c xcopy Plugins \&quot;%Var1%Plugins\&quot; /s /e /i /y&quot;
+AutoInstall6=&quot;hidcon:cmd /c xcopy Utilites \&quot;%Var1%Utilites\&quot; /s /e /i /y&quot;
+; Image Viewer and Media Files
+AutoInstall7=&quot;hidcon:cmd /c xcopy IrfanView \&quot;%Var1%IrfanView\&quot; /s /e /i /y&quot;
+; Startup TC connecting Flashes
+AutoInstall8=&quot;hidcon:cmd /c \&quot;regedit -s ForAutoplayTC.reg\&quot;&quot;
+; Full install TC
+AutoInstall=&quot;%DelKey1%&quot;
+AutoInstall=&quot;%DelKey2%&quot;
+AutoInstall=&quot;fm20:tcmd7pb3_E.exe&quot;
+AutoInstall=&quot;hidcon:cmd /c \&quot;del tcmd7pb3_E.exe /q\&quot;&quot;
+AutoInstall=&quot;hidcon:cmd /c xcopy %%T %Var2% /s /e /i /y&quot;
+AutoInstall=&quot;hidcon:cmd /c \&quot;regedit -s ForAutoplayTC.reg\&quot;&quot;
+GUIFlags=&quot;2+4+8+16+32+2048+4096&quot;
+GUIMode=&quot;1&quot;
+ExtractTitle=&quot;Extracting Files ...&quot;
+ExtractDialogText=&quot;Wait is almost ready.&quot;
+Shortcut=&quot;26,{%Var1%TOTALCMD.EXE},{},{Microsoft\\Internet Explorer\\Quick Launch},{File Manager},{Total Commander}&quot;
+HelpText=&quot;When you run this SFX archive will be without key set\nTotal Commander (TC) with an English interface (trial version).\n\nIf you run the same SFX archive with the keys (figure - the key),\nbudut installed:\n\t1  Sam Total Commander (key MANDATORY)\n\t2  Russification Files\n\t3  Configuration Files\n\t4  log file (remember copyright)\n\t5  ZIP-dll With the Ability to Encrypt\n\t6  Plug-ins\n\t7  viewer IrfanView\n\t8  AutoPlay TC when connected stick\n\nIf you run the SFX archive with the key:\n•  '-ai12345678' - you will receive a \&quot;complete\&quot; TC\n•  '-ai1245' - you will not be \&quot;imposed by\&quot; Style of the creator of the Archive\n•  '-ai125' - you will receive a TC with the Russian interface,\nNo trial version but your conscience will be clean ;)\n\nPlease select your desired set of keys.&quot;
+FinishMessage=&quot;Total Commander 7pb3 installed.\n\nTo start the TS-click the icon\nIN The Quick Launch.&quot;
+;!@InstallEnd@!</pre></TD>
+		<TD class="main"><P>A Popular File Manager Total Commander And Necessary For Its Normal Work Files Are Packed In a SFX Archive. If It Works Without The Keys The User Will See a Window Prescribed In The Parameter '<tt>BeginPrompt</tt>'. &quot;Nonstandard&quot; icon in the window and click &quot;OK&quot;-&quot;Cancel&quot; defined GUIFlags=&quot;...+2048+4096&quot;.</P>
+		<P align=center><IMG alt="Example6 BeginPrompt" src="misc/Example6_BeginPrompt.png"></P>
+		<P>If you follow the recommendations of clicks &quot;Cancel&quot; and stop installing and then run the file again but with the key '-?&quot; or '-h' that will see the following window prescribed in the parameter 'HelpText'.</P>
+		<P align=center><IMG alt="Example6 HelpText" src="misc/Example6_HelpText.png"></P>
+		<P>Selecting the option user are re-launching SFX archive with a key such as '-ai125'. Windows 'BeginPrompt' will not appear (the key '-aiX' crush it) and will appear unpacking.</P>
+		<P align=center><IMG alt="Example6 ExtractDialog" src="misc/Example6_ExtractDialog.png"></P>
+		<P>His appearance define GUIFlags=&quot;2+4+8+16+32...&quot; and GUIMode = &quot;1&quot; and the text - the parameters 'ExtractTitle' and 'ExtractDialogText'.</P>
+		<P>After Unpacking, Run The Setup TC And At Its Conclusion (With Any Version Of The Installation Prefix '<tt>fm20</tt>' In The Parameters '<tt>AutoInstall</tt>'), Will See a Window Prescribed In The Parameter '<tt>FinishMessage</tt>' During The 20c (The Countdown Timer Is Displayed On The Button &quot;OK&quot;), Then Closes.</P>
+		<P align=center><IMG alt="Example6 FinishMessage" src="misc/Example6_FinishMessage.png"></P>
+		<P>On The Quick Launch For The Current User Option '<tt>type</tt>' Is Specified As &quot;26&quot; (Undocumented Feature <img src="misc/smile.gif" alt="" class="inlineimg"> Feature), Force Will Be Created a Shortcut To TC.</P>
+		<P>If You Run The SFX Archive With The Key &quot;-sfxconfig cfg.txt&quot;, hen Saved The File cfg.txt He Will Find The Option To Install &quot;forgotten&quot; <img src="misc/wink.gif" alt="" class="inlineimg"> Creator Arhiver.<br>Mozhno Were Simply Click &quot;OK&quot;, While Holding [SHIFT] Key In The First Box '<tt>BeginPrompt</tt>' (Runs The Command <A href="parameters.html#AutoInstall">'AutoInstall'</A>), And Would Set &quot;Full&quot; TC.</P>
+		<P>Either Way The Temporary Folder Will Be Deleted AfterThe Installation.</P></TD></TR>
+</TBODY></TABLE><p>&nbsp;</p>
+</BODY></HTML>

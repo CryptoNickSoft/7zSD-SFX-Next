@@ -1,0 +1,79 @@
+@echo off
+setlocal EnableExtensions
+rem ============================================================================
+rem  ?????? SFX-?????? 7zSD-SFX-Next.
+rem
+rem  ?????????????: build.cmd [x86|x64] [Base|LZMA|LZMA2|Deflate|PPMd|All|Dialogs]
+rem  ?? ?????????: x86 LZMA
+rem
+rem  ?????????: output\7zsd*.sfx
+rem ============================================================================
+
+set "ROOT=%~dp0"
+set "CPU=%~1"
+if "%CPU%"=="" set "CPU=x86"
+set "SUB=%~2"
+if "%SUB%"=="" set "SUB=LZMA"
+
+set "ARCH="
+if /I "%CPU%"=="x86"   set "ARCH=x86"
+if /I "%CPU%"=="x64"   set "ARCH=x64"
+if /I "%CPU%"=="amd64" set "ARCH=x64"
+if not defined ARCH (
+    echo [build] ??????????? ??????????? "%CPU%": ????????? x86 ??? x64
+    exit /b 2
+)
+
+set "SUBSET=MODULE_SUBNAME=%SUB%"
+set "TOOLS="
+set "METHODS=COMPRESS_COPY=1 COMPRESS_BCJ=1 COMPRESS_BCJ2=1 COMPRESS_DELTA=1 COMPRESS_LZMA=1 COMPRESS_LZMA2=1 COMPRESS_DEFLATE=1 COMPRESS_PPMD=1"
+if /I "%SUB%"=="Base"    (set "SUBSET=" & set "METHODS=COMPRESS_COPY=1 COMPRESS_BCJ=1 COMPRESS_BCJ2=1 COMPRESS_DELTA=1 COMPRESS_LZMA=1")
+if /I "%SUB%"=="LZMA"    set "METHODS=COMPRESS_COPY=1 COMPRESS_BCJ=1 COMPRESS_BCJ2=1 COMPRESS_DELTA=1 COMPRESS_LZMA=1"
+if /I "%SUB%"=="LZMA2"   set "METHODS=COMPRESS_COPY=1 COMPRESS_BCJ=1 COMPRESS_BCJ2=1 COMPRESS_DELTA=1 COMPRESS_LZMA=1 COMPRESS_LZMA2=1"
+if /I "%SUB%"=="Deflate" set "METHODS=COMPRESS_COPY=1 COMPRESS_DEFLATE=1"
+if /I "%SUB%"=="PPMd"    set "METHODS=COMPRESS_COPY=1 COMPRESS_PPMD=1"
+if /I "%SUB%"=="Dialogs" (
+    set "SUBSET=MODULE_SUBNAME=LZMA_Dialogs"
+    set "METHODS=COMPRESS_COPY=1 COMPRESS_BCJ=1 COMPRESS_BCJ2=1 COMPRESS_DELTA=1 COMPRESS_LZMA=1"
+    set "TOOLS=_SFXTOOLS=1"
+)
+
+rem vcvarsall: ??? ??????? ?????, ????? tools\find-msvc.cmd
+set "VCVARS="
+if exist "%ROOT%tools\find-msvc.cmd" call "%ROOT%tools\find-msvc.cmd"
+if not defined VCVARS (
+    if exist "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" set "VCVARS=C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat"
+)
+if not defined VCVARS (
+    if exist "C:\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" set "VCVARS=C:\BuildTools\VC\Auxiliary\Build\vcvarsall.bat"
+)
+if not defined VCVARS (
+    echo [build] ?? ?????? vcvarsall.bat. ?????????? Visual Studio Build Tools ? C++.
+    exit /b 1
+)
+
+if not exist "%ROOT%7zSfxMod\makefile" (
+    echo [build] ?? ??????? ?????????: %ROOT%7zSfxMod
+    exit /b 1
+)
+
+echo [build] ?????? : %ROOT%
+echo [build] ????   : %ARCH% / %SUB%
+echo [build] vcvars : %VCVARS%
+
+call "%VCVARS%" %ARCH% >nul
+if errorlevel 1 (
+    echo [build] vcvarsall.bat ?????????? ? ??????? ??? %ARCH%
+    exit /b 1
+)
+
+rem afxres.h: MFC-????????? ??? ? Build Tools, ????? ???????? ?? shim
+if exist "%ROOT%shim\afxres.h" set "INCLUDE=%ROOT%shim;%INCLUDE%"
+
+cd /d "%ROOT%7zSfxMod" || (
+    echo [build] ?? ??????? ??????? ? "%ROOT%7zSfxMod"
+    exit /b 1
+)
+
+nmake -nologo SFX_CRYPTO=1 SFX_VOLUMES=1 _SFX_MAINTAINER=1 CPU=%CPU% %SUBSET% %METHODS% %TOOLS% build
+exit /b %ERRORLEVEL%

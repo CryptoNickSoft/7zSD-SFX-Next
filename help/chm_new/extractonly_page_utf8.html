@@ -1,0 +1,218 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML><HEAD><meta http-equiv="Content-Language" content="ru">
+<TITLE>Сценарии в одном контейнере (ExtractOnly)</TITLE>
+<META http-equiv=Content-Type content="text/html; charset=utf-8">
+<LINK href="misc/styles.css" type="text/css" rel=stylesheet>
+</HEAD>
+<BODY>
+<H2>Сценарии в одном контейнере: <TT>-ExtractOnly</TT> и <TT>-ExtractOnlyList</TT></H2>
+<P><B>-ExtractOnly / -ExtractOnlyList: сценарии внутри одного контейнера</B></P>
+<P>1.8.0 build 4001, 7-Zip 26.06, сборка и проверка 29.11.2026. <B>Что делает</B> Один большой архив-контейнер содержит папки-сценарии. Ключ <TT>-ExtractOnly="папка"</TT></P>
+<P>указывает модулю, какую папку считать корнем архива:</P>
+<PRE class=pre40>
+container.7z  
+   taskA\app.sfx.config.txt      InstallPath=..., RunProgram=...  
+   taskA\data.txt  
+   taskA\sub\extra.txt  
+   taskB\app.sfx.config.txt      свой InstallPath и свой RunProgram  
+   taskB\data.txt  
+   common\shared.txt             без своего конфига  
+   
+</PRE>
+<PRE class=pre40>
+loader.exe container.7z -ExtractOnly="taskA"  
+ loader.exe container.7z -ExtractOnly=taskA              (кавычки не обязательны)  
+ loader.exe container.7z -ExtractOnly="taskA" -ExtractMaskInclude="sub\*"  
+   
+</PRE>
+<P>Модуль берёт конфиг <B>только из выбранной папки</B>, считает её корнем (пути срезаются)</P>
+<P>и распаковывает содержимое туда, куда велит конфиг сценария. <TT>-ExtractOnlyList</TT> <B>— список сценариев</B></P>
+<PRE class=pre40>
+loader.exe container.7z -ExtractOnlyList              окно со списком  
+ loader.exe container.7z -ExtractOnlyList="list.txt"   список в файл (UTF-8)  
+   
+</PRE>
+<PRE class=pre40>
+taskA  [config]  
+ common  
+ taskB  [config]  
+   
+</PRE>
+<P>По строке на папку, у папок со своим <TT>*.sfx.config*</TT> пометка <TT>[config]</TT>. Ничего не</P>
+<P>распаковывается, код 0; если файл записать не удалось — код 4. Параметр работает и</P>
+<P>из конфига (<TT>ExtractOnlyList="list.txt"</TT>).</P>
+<H3>Две копии лоадера на одном архиве</H3>
+<P>Чтение архива параллельно безопасно: модуль открывает контейнер только на чтение, так что две копии спокойно работают с одним файлом. Конфликт возникает на записи — когда обе распаковывают в одну и ту же папку.</P>
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TD><B>Сценарий (проверено на 1.8.0.4001)</B></TD><TD><B>Результат</B></TD></TR>
+<TR><TD>разные <TT>InstallPath</TT> (<TT>taskA</TT> → <TT>out\p1</TT>, <TT>taskB</TT> → <TT>out\p2</TT>)</TD><TD>оба код 0, файлы целы (SHA-256 совпал)</TD></TR>
+<TR><TD>один <TT>InstallPath</TT>, одна папка сценария</TD><TD>один код 0, второй 8 (<TT>[extract] FAILED</TT>), у победителя файл целый</TD></TR>
+<TR><TD>разные папки сценариев, но один <TT>InstallPath</TT> и совпадающие имена файлов</TD><TD>один 0, второй 8</TD></TR>
+<TR><TD><TT>SingleInstance="1"</TT> в конфиге</TD><TD>второй экземпляр выходит с кодом 0 сразу, ничего не распаковывая</TD></TR>
+<TR><TD><TT>-InstallPath="out\pid_%SfxVarPID%"</TT></TD><TD>оба 0, у каждого своя папка (<TT>pid_13788</TT>, <TT>pid_18896</TT>)</TD></TR>
+<TR><TD>общий <TT>LogFile</TT> у двух запусков</TD><TD>оба 0, в логе два заголовка; строки разных запусков перемешиваются</TD></TR>
+</TABLE>
+<P><B>Механика:</B> файл создаётся без <TT>FILE_SHARE_WRITE</TT>, поэтому второй процесс получает sharing violation → <TT>seCreateFile</TT> → код 8 (<TT>ERRC_EXTRACT</TT>). Второй может успеть создать часть файлов, то есть остаётся частичная распаковка. Лог пишется через <TT>FILE_APPEND_DATA</TT> с <TT>FILE_SHARE_READ</TT>: записи короткие, но атомарности нет — строки двух запусков чередуются, в редком совпадении одна строка может потеряться.</P>
+<P><B>Как делать правильно:</B></P>
+<UL>
+<LI>Разные <TT>InstallPath</TT> на сценарий (как в демо: <TT>out\Office</TT>, <TT>out\Tools</TT>) — самый простой путь.</LI>
+<LI><TT>SingleInstance="1"</TT> (второй выходит) или <TT>"2"</TT> (активирует окно первого) — мьютекс по пути распаковки.</LI>
+<LI><TT>%SfxVarPID%</TT> (или <TT>%%PID%%</TT>) в <TT>InstallPath</TT> — у каждой копии своя папка.</LI>
+<LI>Лог — отдельный файл на запуск (например, с PID), иначе строки перемешаются.</LI>
+</UL>
+<P><B>Что именно изменено (+257 / −2 строки, 6 файлов)</B></P>
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TD><B>Файл</B></TD><TD><B>Изменение</B></TD></TR>
+<TR><TD><TT>7zSfxMod.h</TT></TD><TD>параметры <TT>ExtractOnly</TT>, <TT>ExtractOnlyList</TT></TD></TR>
+<TR><TD><TT>7zSfxModInt.h</TT></TD><TD>глобалы префикса и флага списка, <TT>SfxPathUnderExtractOnly()</TT></TD></TR>
+<TR><TD><TT>main.cpp</TT></TD><TD>валидация имени, префикс, скоупинг, перечисление папок для списка, лог</TD></TR>
+<TR><TD><TT>cmdline.cpp</TT></TD><TD>«сырой» разбор <TT>-ExtractOnly=</TT> и <TT>-ExtractOnlyList[=файл]</TT></TD></TR>
+<TR><TD><TT>ExtractEngine.cpp</TT></TD><TD>фильтр по папке, маски от корня сценария, срез префикса, пустая выборка → ошибка</TD></TR>
+<TR><TD><TT>sfxapi.cpp</TT></TD><TD>конфиг <TT>*.sfx.config*</TT> ищется только под выбранной папкой</TD></TR>
+</TABLE>
+<P>Поведение и коды:</P>
+<UL>
+<LI>имя должно быть относительным: без диска, ведущего <TT>\</TT>, компонентов <TT>..</TT> и <TT>.</TT> → иначе код <TT>4</TT>;  
+<LI>если в папке нет файлов — код <TT>8</TT> (а не тихий успех);  
+<LI>приоритет параметров: командная строка &gt; конфиг сценария &gt; конфиг лоадера;  
+<LI>папка без своего <TT>*.sfx.config*</TT> использует конфиг лоадера;  
+<LI>в лог пишется <TT>[extractonly] prefix: ...</TT> и <TT>[extractonlylist]</TT>.  
+<P><B>Проверка функционала</B> Стенд: <TT>test-extractonly.ps1</TT>, контейнер из трёх сценариев, обе разрядности.</P>
+</UL>
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TD><B>Кейс</B></TD><TD><B>Ожидание</B></TD><TD><B>x86</B></TD><TD><B>x64</B></TD></TR>
+<TR><TD><TT>-ExtractOnly="taskA"</TT></TD><TD>файлы A + RunProgram, путь из конфига A</TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnly="taskB"</TT></TD><TD>файлы B, путь из конфига B</TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnly="taskA"</TT> + <TT>-ExtractMaskInclude="sub\*"</TT></TD><TD>только <TT>sub\extra.txt</TT></TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnly="TASKA"</TT></TD><TD>регистр не важен</TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnly="taskA\"</TT></TD><TD>хвостовой слэш tolerated</TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnly="common"</TT> (без конфига)</TD><TD>путь из конфига лоадера</TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnly="nope"</TT></TD><TD>код 8, ничего не распаковано</TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnly="..\.."</TT></TD><TD>код 4</TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnly="taskA\..\taskB"</TT></TD><TD>код 4</TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnlyList="list.txt"</TT></TD><TD>файл со списком, ничего не распаковано</TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnlyList</TT></TD><TD>окно со списком, код 0</TD><TD>OK</TD><TD>OK</TD></TR>
+</TABLE>
+<P><B>Регрессия: обычное поведение не изменилось</B> A/B-сравнение «исходный модуль основного проекта» против пропатченного, одинаковые</P>
+<P>конфиги: plain + RunProgram, <TT>ExtractMaskInclude</TT>, <TT>ExtractMaskExclude</TT>, маска из</P>
+<P>командной строки, шифрованный архив с <TT>-p</TT>. Коды возврата и наборы файлов совпали</P>
+<P>во всех пяти сценариях. Штатные наборы на пропатченной сборке (12 модулей):</P>
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TD><B>Набор</B></TD><TD><B>Результат</B></TD></TR>
+<TR><TD><TT>test_all.ps1</TT></TD><TD>13/13, failed 0</TD></TR>
+<TR><TD><TT>test_basic.ps1</TT></TD><TD>12/12</TD></TR>
+<TR><TD><TT>test_cross3.ps1</TT></TD><TD>0 расхождений</TD></TR>
+<TR><TD><TT>test_volumes.ps1</TT></TD><TD>0 / 24</TD></TR>
+<TR><TD><TT>test_features.ps1</TT></TD><TD>PASS</TD></TR>
+<TR><TD><TT>test_newfunc.ps1</TT></TD><TD>8/8</TD></TR>
+<TR><TD><TT>smoke_password.ps1</TT></TD><TD>ALL PASSED</TD></TR>
+<TR><TD><TT>smoke_loader_all.ps1</TT></TD><TD>ALL PASSED</TD></TR>
+<TR><TD><TT>test_masks.ps1</TT></TD><TD>84/84, failed 0</TD></TR>
+</TABLE>
+<P><TT>smoke.ps1</TT> иногда показывает <TT>BLOCKED</TT> на случайном модуле: антивирус придерживает</P>
+<P>только что скопированный exe в <TT>%TEMP%</TT> (копирование не успевает). Те же модули</P>
+<P>проходят в <TT>test_all</TT> / <TT>test_basic</TT> / <TT>test_masks</TT> и при ручном запуске. <B>Комплект для ручных тестов</B> <TT>extractonly-demo.7z</TT>: <TT>loader.exe</TT>, <TT>container.7z</TT> (taskA / taskB / common),</P>
+<P>восемь <TT>.cmd</TT> на каждый сценарий и README. Распаковывается в <TT>out\A</TT>, <TT>out\B</TT>,</P>
+<P><TT>out\common</TT> рядом с лоадером; в сценариях включён <TT>FinishMessage</TT>. Мелочь, не связанная с патчем: <TT>%LOCALAPPDATA%</TT> в <TT>InstallPath</TT> не раскрывается —</P>
+<P>одинаково у исходного и пропатченного модуля, поэтому в демо относительные пути. <B>Ограничения прототипа</B></P>
+<UL>
+<LI>Один <TT>-ExtractOnly</TT> за запуск; общие файлы добавляются вторым запуском.  
+<LI>Solid-архив: выбор одной папки может распаковывать весь блок — для контейнера собирать <TT>-ms=off</TT>.  
+<LI>Диалоги/баннеры (<TT>_SFXTOOLS</TT>) в эту сборку не включены.  
+<P><B>Сборка</B></P>
+</UL>
+<PRE class=pre40>
+build_port.cmd x86 LZMA  
+ build_port.cmd x64 LZMA  
+   
+</PRE>
+<P><TT>port_2606\output\7zsd_LZMA.sfx</TT> (272 384) и <TT>7zsd_LZMA_x64.sfx</TT> (337 920). <B>Пример с логированием (</B><TT>extractonly-demo.7z</TT><B>)</B> Комплект: <TT>loader.exe</TT> (x86), <TT>container.7z</TT> с папками <TT>office</TT>, <TT>tools</TT>, <TT>media</TT></P>
+<P>(у каждой свой <TT>app.sfx.config.txt</TT>) и <TT>common</TT> (без конфига), каталог <TT>logs</TT>,</P>
+<P>девять <TT>.cmd</TT> и <TT>README.txt</TT>.</P>
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TD><B>Файл</B></TD><TD><B>Что делает</B></TD><TD><B>Лог</B></TD></TR>
+<TR><TD><TT>01-list.cmd</TT></TD><TD>список папок в окне</TD><TD><TT>logs\list.log</TT></TD></TR>
+<TR><TD><TT>02-list-to-file.cmd</TT></TD><TD>список в <TT>folders.txt</TT> + вывод</TD><TD><TT>logs\list-file.log</TT></TD></TR>
+<TR><TD><TT>10-office.cmd</TT></TD><TD>извлечь <TT>office</TT></TD><TD><TT>logs\office.log</TT></TD></TR>
+<TR><TD><TT>11-tools.cmd</TT></TD><TD>извлечь <TT>tools</TT></TD><TD><TT>logs\tools.log</TT></TD></TR>
+<TR><TD><TT>12-media.cmd</TT></TD><TD>извлечь <TT>media</TT></TD><TD><TT>logs\media.log</TT></TD></TR>
+<TR><TD><TT>13-common.cmd</TT></TD><TD><TT>common</TT> без своего конфига (путь лоадера)</TD><TD><TT>logs\common.log</TT></TD></TR>
+<TR><TD><TT>20-mask.cmd</TT></TD><TD><TT>office</TT> + маска <TT>docs\*</TT></TD><TD><TT>logs\mask.log</TT></TD></TR>
+<TR><TD><TT>30-show-logs.cmd</TT></TD><TD>показать все логи</TD><TD>—</TD></TR>
+<TR><TD><TT>90-clean.cmd</TT></TD><TD>удалить <TT>out</TT>, <TT>logs</TT>, <TT>folders.txt</TT></TD><TD>—</TD></TR>
+</TABLE>
+<P>Особенности:</P>
+<UL>
+<LI><TT>LogFile</TT> разрешается от папки модуля и дописывается при каждом запуске; каталог  
+</UL>
+<P>модуль сам не создаёт — <TT>.cmd</TT> делают <TT>md logs</TT>, а в архив положена заглушка <TT>logs\readme.txt</TT>, чтобы папка существовала и при ручном запуске.</P>
+<UL>
+<LI>В <TT>.cmd</TT> путь лога записан с двойным слэшем (<TT>-LogFile="logs\\office.log"</TT>):  
+</UL>
+<P>парсер значений трактует <TT>\t</TT> как escape, двойной слэш даёт одинарный.</P>
+<UL>
+<LI><TT>FinishMessage</TT> показывает окно после распаковки; для тихого прогона добавьте <TT>-fm0</TT>.  
+<LI>В логе: заголовок запуска с pid, <TT>[loader]</TT> (какой архив), <TT>[extractonly] prefix</TT>,  
+<P><TT>[cmdline]</TT> (какие ключи применились), <TT>[extract] OK</TT>, <TT>[run]</TT>, <TT>[done]</TT>. Проверено на чистой распаковке архива: <TT>office</TT> и <TT>tools</TT> извлекаются в <TT>out\Office</TT></P>
+</UL>
+<P>и <TT>out\Tools</TT>, логи создаются; <TT>common</TT> даёт <TT>out\common</TT>; маска <TT>docs\*</TT> — только</P>
+<P><TT>docs\manual.txt</TT> и <TT>docs\notes.txt</TT>; <TT>-ExtractOnlyList</TT> отдаёт</P>
+<P><TT>media [config] / office [config] / tools [config] / common</TT>. <B>Правка контейнера и почему GUI-архиватор его «ломает»</B> Проверено на 7-Zip 26.06 (x64), контейнер демо, <TT>-ExtractOnly=office</TT>.</P>
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TD><B>Что сделали с архивом</B></TD><TD><B>Метод после правки</B></TD><TD><B><TT>loader.exe</TT> (LZMA)</B></TD><TD><B><TT>loader-all.exe</TT> (All)</B></TD></TR>
+<TR><TD>ничего</TD><TD>LZMA:12, 15 блоков</TD><TD>0, 5 файлов</TD><TD>0, 5 файлов</TD></TR>
+<TR><TD>«Сохранить» в GUI по умолчанию</TD><TD>LZMA2:12, 1 блок</TD><TD><B>8, «Метод не поддерживается»</B>, 0 файлов</TD><TD>0, 5 файлов</TD></TR>
+<TR><TD>удалили файл в GUI</TD><TD>LZMA2:12, 1 блок</TD><TD><B>8</B>, 0 файлов</TD><TD>0, 5 файлов</TD></TR>
+<TR><TD>добавили файл в корень</TD><TD>LZMA2 + LZMA, 2 блока</TD><TD>0 (файл вне сценария)</TD><TD>0</TD></TR>
+<TR><TD>добавили файл в <TT>office\</TT></TD><TD>LZMA2 + LZMA, 2 блока</TD><TD>ошибка на новом файле, частичная распаковка</TD><TD>0</TD></TR>
+<TR><TD><TT>repack.cmd</TT> (из <TT>payload\</TT>)</TD><TD>LZMA:12, несолидный</TD><TD>0</TD><TD>0</TD></TR>
+</TABLE>
+<P>Причина: 7-Zip 26.06 по умолчанию сжимает <TT>.7z</TT> методом <B>LZMA2</B>, а модули</P>
+<P><TT>7zsd</TT>/<TT>7zsd_LZMA</TT> собраны только с LZMA (и BCJ/BCJ2/Delta/Copy). Отсюда</P>
+<P>«Метод не поддерживается» и код 8. При добавлении файла в существующий LZMA-архив</P>
+<P>7-Zip создаёт второй блок уже в LZMA2 — архив становится смешанным, и извлечение</P>
+<P>падает на этом блоке (часть файлов успевает распаковаться). Как с этим жить:</P>
+<OL>
+<LI><B><TT>loader-all.exe</TT></B> — тот же лоадер на модуле <TT>All</TT>: читает LZMA, LZMA2, Deflate,  
+</OL>
+<P>PPMd. Правки в GUI (сохранение по умолчанию) его не ломают.</P>
+<OL>
+<LI><B><TT>repack.cmd</TT></B> — пересборка <TT>container.7z</TT> из папки <TT>payload\</TT> с  
+<P><TT>-m0=lzma -mx=5 -ms=off</TT>. Правильный путь правки: изменить файлы в <TT>payload\</TT>,</P>
+</OL>
+<P>запустить <TT>repack.cmd</TT>, проверить <TT>40-check.cmd</TT>.</P>
+<OL>
+<LI>Если собирать архив в GUI вручную — явно выбрать метод <B>LZMA</B> (и, для быстрого  
+</OL>
+<P>частичного извлечения, отключить солидность). Комплект обновлён: добавлены <TT>payload\</TT> (распакованная структура для правок),</P>
+<P><TT>repack.cmd</TT>, <TT>40-check.cmd</TT> (проверка обоими лоадерами) и <TT>loader-all.exe</TT>.</P>
+<P>Проверено на чистой распаковке архива: добавили <TT>payload\office\extra.txt</TT>,</P>
+<P>запустили <TT>repack.cmd</TT>, <TT>loader.exe -ExtractOnly=office</TT> извлёк 6 файлов,</P>
+<P>включая новый. <B>Перенос в основной проект (1.8.0.4001, 29.11.2026)</B> Перенесены 6 файлов из <TT>7zsfx-extractonly</TT> в <TT>7zsfx\port_2606\7zSfxMod\sources</TT>:</P>
+<P><TT>7zSfxMod.h</TT>, <TT>7zSfxModInt.h</TT>, <TT>main.cpp</TT>, <TT>cmdline.cpp</TT>, <TT>ExtractEngine.cpp</TT>, <TT>sfxapi.cpp</TT></P>
+<P>(итог +257 / −2 строки). Номер сборки поднят: <TT>version.h</TT> (<TT>VERSION_H_REVISION</TT> 4000 → 4001,</P>
+<P>даты EN/RU) и <TT>SfxBuild.txt</TT>. Важно: <TT>nmake</TT> не отслеживает зависимость <TT>7zSfxMod.res</TT> от <TT>version.h</TT>, поэтому после</P>
+<P>смены номера нужно удалить <TT>port_2606\Intermediate\*\7zSfxMod.res</TT> и пересобрать —</P>
+<P>иначе ресурс версии останется со старым номером (проверено: первый прогон дал 1.8.0.4000). Пересобраны 14 модулей (12 штатных + 2 «диалоговых»), все 1.8.0.4001.</P>
+<P><TT>7zsd_LZMA.sfx</TT> — 272 384, <TT>7zsd_LZMA_x64.sfx</TT> — 337 920. <B>Тесты на 4001</B></P>
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TD><B>Набор</B></TD><TD><B>Результат</B></TD></TR>
+<TR><TD><TT>smoke.ps1</TT></TD><TD>ALL PASSED (12/12)</TD></TR>
+<TR><TD><TT>test_all.ps1</TT></TD><TD>13/13, failed 0</TD></TR>
+<TR><TD><TT>test_basic.ps1</TT></TD><TD>12/12</TD></TR>
+<TR><TD><TT>test_cross3.ps1</TT></TD><TD>0 расхождений</TD></TR>
+<TR><TD><TT>test_volumes.ps1</TT></TD><TD>0 / 24</TD></TR>
+<TR><TD><TT>test_features.ps1</TT></TD><TD>PASS</TD></TR>
+<TR><TD><TT>test_newfunc.ps1</TT></TD><TD>8/8</TD></TR>
+<TR><TD><TT>smoke_password.ps1</TT></TD><TD>ALL PASSED</TD></TR>
+<TR><TD><TT>smoke_loader_all.ps1</TT></TD><TD>ALL PASSED</TD></TR>
+<TR><TD><TT>test_masks.ps1</TT></TD><TD>98/98, failed 0 (14 модулей × 7)</TD></TR>
+<TR><TD><TT>test-extractonly.ps1</TT></TD><TD>9/9 на LZMA x86, x64 и на LZMA_Dialogs x86</TD></TR>
+</TABLE>
+<P><B>Комплекты</B> <TT>dist_loader_en\</TT> и <TT>dist_loader_ru\</TT> — по 14 модулей 1.8.0.4001.</P>
+<P>Перепакованы архивы <TT>7zsd_180_4001_loader_en.7z</TT> (874 373) и</P>
+<P><TT>7zsd_180_4001_loader_ru.7z</TT> (983 434), <TT>7z t</TT> — Everything is Ok, модуль из архива</P>
+<P>отдаёт версию 1.8.0.4001. Документы (<TT>README-build.txt</TT>, <TT>README-loader.md</TT>,</P>
+<P><TT>README-antivirus*</TT>, <TT>README-newfunc.md</TT>, <TT>README-password.md</TT>, README в комплектах)</P>
+<P>обновлены на 4001. Демо-контейнер в проект не переносился — остался отдельным архивом <TT>extractonly-demo.7z</TT>.</P>
+</BODY></HTML>

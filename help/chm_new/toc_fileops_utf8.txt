@@ -1,0 +1,5 @@
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="Файловые операции">
+<param name="Local" value="fileops.html">
+<param name="ImageNumber" value="1">
+</OBJECT>

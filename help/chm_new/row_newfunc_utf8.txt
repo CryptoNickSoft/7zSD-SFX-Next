@@ -1,0 +1,198 @@
+<TR>
+    <TH class=main colSpan=2>
+      <P>Новые функции</P></TH></TR>
+  <TR id=LogFile>
+    <TD class=main>
+      <P><B><TT>LogFile</TT>="path"</B></P></TD>
+    <TD class=main>
+      <P>Путь к файлу журнала работы. Модуль пишет в него (UTF-8, режим
+      дозаписи) шаги извлечения/запуска и диагностику контроля целостности.
+      Подавляется параметром '<TT>CleanMode</TT>' с битом 8.</P></TD></TR>
+  <TR id=RetryAttempts>
+    <TD class=main>
+      <P><B><TT>RetryAttempts</TT>="N"</B></P></TD>
+    <TD class=main>
+      <P>Число повторов извлечения при сбое (например, из-за временной
+      блокировки файла). После N неудачных попыток модуль завершается с
+      кодом возврата 8.</P></TD></TR>
+  <TR id=Language>
+    <TD class=main>
+      <P><B><TT>Language</TT>="1049"</B></P></TD>
+    <TD class=main>
+      <P>Принудительный язык интерфейса. Задаётся кодом локали в десятичном
+      (напр. 1049) или шестнадцатеричном (напр. 0x419) виде. Применяется
+      до первого обращения к строкам диалогов.</P></TD></TR>
+  <TR id=PayloadCRC>
+    <TD class=main>
+      <P><B><TT>PayloadCRC</TT>="0x..."</B></P></TD>
+    <TD class=main>
+      <P>Контрольная сумма полезной нагрузки. Модуль вычисляет CRC32 блока
+      7z (от последней сигнатуры '7zBCAF271C' до конца файла) и при
+      несовпадении прерывает установку с кодом возврата 8. Если параметр не
+      задан или равен 0, проверка отключена.</P></TD></TR>
+  <TR id=CleanMode>
+    <TD class=main>
+      <P><B><TT>CleanMode</TT>="mask"</B></P></TD>
+    <TD class=main>
+      <P>Битовая маска мало-следового режима очистки:</P>
+      <UL>
+        <LI><TT>1</TT> - скрытное самоудаление exe (невидимый .cmd-хелпер);</LI>
+        <LI><TT>2</TT> - дозачистка временной папки после извлечения;</LI>
+        <LI><TT>4</TT> - перезапись файла нулями перед удалением;</LI>
+        <LI><TT>8</TT> - не оставлять служебных следов (подавляет журнал
+        даже при заданном '<TT>LogFile</TT>').</LI></UL>
+      <P><B>Примечание:</B> бит <TT>1</TT> действует только вместе с параметром '<TT>SelfDelete</TT>="1"': общая функция удаления вызывается при <TT>SelfDelete</TT>=1, а <TT>CleanMode</TT> лишь делает это удаление скрытным. Без <TT>SelfDelete</TT> самоудаления не происходит.</P></TD></TR>
+  <TR id=PayloadSHA256>
+    <TD class=main>
+      <P><B><TT>PayloadSHA256</TT>="hex"</B></P></TD>
+    <TD class=main>
+      <P>SHA-256 того же блока 7z, что и у '<TT>PayloadCRC</TT>' (64 hex-цифры).
+      Более стойкая альтернатива или дополнение к CRC32; при несовпадении
+      установка прерывается с кодом 8. Если параметр не задан, проверка
+      отключена.</P></TD></TR>
+  <TR id=TempPrefix>
+    <TD class=main>
+      <P><B><TT>TempPrefix</TT>="name"</B></P></TD>
+    <TD class=main>
+      <P>Префикс имени временной папки/файла:
+      <TT>%TEMP%\&lt;префикс&gt;&lt;pid&gt;.&lt;n&gt;</TT>. Недопустимые в имени файла
+      символы заменяются на '_'.</P></TD></TR>
+  <TR id=CheckExitCode>
+    <TD class=main>
+      <P><B><TT>CheckExitCode</TT>="1"</B></P></TD>
+    <TD class=main>
+      <P>Ненулевой код возврата '<TT>RunProgram</TT>' или '<TT>AutoInstall</TT>'
+      считается ошибкой: модуль завершается с кодом 9 (ERRC_EXECUTE).
+      По умолчанию 0 - прежнее поведение (код игнорируется). Вместе с битом
+      <TT>0x100</TT> параметра '<TT>MiscFlags</TT>' диалог ошибки не
+      показывается - для автоматической установки.</P></TD></TR>
+  <TR id=RunAfter>
+    <TD class=main>
+      <P><B><TT>RunAfter</TT>="команда"</B></P></TD>
+    <TD class=main>
+      <P>Команда, выполняемая после '<TT>RunProgram</TT>', ярлыков и
+      '<TT>Delete</TT>', пока папка распаковки ещё существует
+      (пост-шаг установки).</P></TD></TR>
+  <TR id=WaitWindow>
+    <TD class=main>
+      <P><B><TT>WaitWindow</TT>="текст"</B></P></TD>
+    <TD class=main>
+      <P>Показывает небольшое окно без кнопок с этим текстом, пока работают
+      внешние программы. Переменные окружения раскрываются.</P></TD></TR>
+  <TR id=Move>
+    <TD class=main>
+      <P><B><TT>Move</TT>="источник,назначение[,флаги]"</B></P></TD>
+    <TD class=main>
+      <P>Перенос или переименование файла либо каталога без вызова <TT>cmd</TT>;
+      флаги <TT>overwrite</TT>, <TT>failifexists</TT>, <TT>allowcopy</TT>,
+      <TT>createpath</TT>. Ошибка - код <TT>12</TT>.</P>
+      <P>Подробнее - <A href="fileops.html">Файловые операции и закрытие процессов</A>.</P></TD></TR>
+  <TR id=Copy>
+    <TD class=main>
+      <P><B><TT>Copy</TT>="источник,назначение[,флаги]"</B></P></TD>
+    <TD class=main>
+      <P>Копирование файла или каталога без вызова <TT>cmd</TT>; флаги
+      <TT>overwrite</TT>, <TT>failifexists</TT>, <TT>recursive</TT>,
+      <TT>createpath</TT>. Ошибка - код <TT>12</TT>.</P>
+      <P>Подробнее - <A href="fileops.html">Файловые операции и закрытие процессов</A>.</P></TD></TR>
+  <TR id=KillProcess>
+    <TD class=main>
+      <P><B><TT>KillProcess</TT>="маска[,timeout=МС][,force]"</B></P></TD>
+    <TD class=main>
+      <P>Закрытие процессов по маске до распаковки: <TT>WM_CLOSE</TT> с ожиданием
+      или <TT>force</TT>. Ошибка - код <TT>9</TT>.</P>
+      <P>Подробнее - <A href="fileops.html">Файловые операции и закрытие процессов</A>.</P></TD></TR>
+  <TR id=Registry>
+    <TD class=main>
+      <P><B><TT>Registry</TT>="ключ,имя,тип,данные[,флаги]"</B></P></TD>
+    <TD class=main>
+      <P>Запись и удаление значений в реестре без <TT>cmd</TT> и <TT>regedit</TT>.
+      Типы: <TT>REG_SZ</TT>, <TT>REG_EXPAND_SZ</TT>, <TT>REG_DWORD</TT>, <TT>REG_QWORD</TT>,
+      <TT>REG_MULTI_SZ</TT>, <TT>REG_BINARY</TT>; флаги <TT>32</TT>/<TT>64</TT>,
+      <TT>delete</TT>, <TT>deletekey</TT>, <TT>create</TT>. Ошибка - код <TT>13</TT>.</P>
+      <P>Подробнее - <A href="portable.html">Портативный профиль и работа с реестром</A>.</P></TD></TR>
+  <TR id=RegistryCleanup>
+    <TD class=main>
+      <P><B><TT>RegistryCleanup</TT>="ключ[;ключ[;ключ,значение]]"</B></P></TD>
+    <TD class=main>
+      <P>Ключи и значения, удаляемые после выхода приложения. Список через <TT>;</TT>.
+      Используется и режимом <TT>-RegistryRemove</TT>.</P></TD></TR>
+  <TR id=RegistryRestore>
+    <TD class=main>
+      <P><B><TT>RegistryRestore</TT>="ключ"</B></P></TD>
+    <TD class=main>
+      <P>Снимок ключа до запуска и восстановление после выхода. Суффикс
+      <TT>.=discard</TT> - вернуть исходное состояние без сохранения в файл.</P></TD></TR>
+  <TR id=RegistrySave>
+    <TD class=main>
+      <P><B><TT>RegistrySave</TT>="ключ"</B></P></TD>
+    <TD class=main>
+      <P>Сохранение ключа в <TT>Data\settings\portable.reg</TT> рядом с пакетом
+      и загрузка при следующем запуске.</P></TD></TR>
+  <TR id=Portable>
+    <TD class=main>
+      <P><B><TT>Portable</TT>="1"</B></P></TD>
+    <TD class=main>
+      <P>Портативный профиль: только временная папка, ожидание приложения,
+      очистка реестра, удаление папки и exe. <TT>InstallPath</TT> игнорируется.</P></TD></TR>
+  <TR id=KeepOnError>
+    <TD class=main>
+      <P><B><TT>KeepOnError</TT>="1"</B></P></TD>
+    <TD class=main>
+      <P>Не удалять временную папку при ошибке реестра, файловой операции
+      или запуска программы.</P></TD></TR>
+  <TR id=DataDir>
+    <TD class=main>
+      <P><B><TT>DataDir</TT>="папка"</B></P></TD>
+    <TD class=main>
+      <P>Папка переносимых настроек рядом с пакетом: копируется в рабочую папку
+      до запуска и обратно после выхода. Если её нет, модуль создаёт её сам;
+      если она занята файлом или недоступна на запись, диалог не показывается -
+      см. <TT>PortableFallback</TT>.</P></TD></TR>
+  <TR id=PortableFallback>
+    <TD class=main>
+      <P><B><TT>PortableFallback</TT>="local|temp|none"</B></P></TD>
+    <TD class=main>
+      <P>Куда переносить настройки, если <TT>DataDir</TT> недоступна: это файл,
+      нет прав на запись или папку не удалось создать. <TT>local</TT> -
+      <TT>%LOCALAPPDATA%\SfxPortable\&lt;имя модуля&gt;\Data</TT>, <TT>temp</TT> -
+      <TT>%TEMP%\SfxPortable\&lt;имя модуля&gt;\Data</TT>, <TT>none</TT> (по умолчанию) -
+      отключить сохранение и продолжить работу. Диалогов нет, решение пишется
+      в журнал.</P></TD></TR>
+    <TR id=PortableApp>
+    <TD class=main>
+      <P><B><TT>PortableApp</TT>="Vendor\App"</B></P></TD>
+    <TD class=main>
+      <P>Одна строка вместо <TT>Portable</TT>, <TT>DataDir</TT>, <TT>RegistrySave</TT> и
+      <TT>RegistryRestore</TT>: включает портативный профиль, берёт папку <TT>Data</TT>
+      рядом с пакетом и работает с ключом <TT>HKCU\Software\Vendor\App</TT> - сохраняет
+      его в <TT>Data\settings\portable.reg</TT> и возвращает исходное состояние после
+      выхода. Принимает и полную форму <TT>HKCU\Software\Vendor\App</TT>.</P></TD></TR>
+  <TR id=PortableProfile>
+    <TD class=main>
+      <P><B><TT>PortableProfile</TT>="1"</B></P></TD>
+    <TD class=main>
+      <P>Подменяет <TT>APPDATA</TT> и <TT>LOCALAPPDATA</TT> на
+      <TT>Data\Profile\AppData\Roaming</TT> и <TT>Data\Profile\AppData\Local</TT> на время
+      запуска приложения, чтобы оно не писало в реальный профиль пользователя. Включается
+      автоматически при <TT>PortableApp</TT>; <TT>0</TT> отключает подмену.</P></TD></TR>
+  <TR id=PortableExclude>
+    <TD class=main>
+      <P><B><TT>PortableExclude</TT>="маска[;маска]"</B></P></TD>
+    <TD class=main>
+      <P>Что не возвращать в <TT>DataDir</TT> после выхода: кэши, журналы, временные
+      файлы. Маски <TT>*</TT> и <TT>?</TT> проверяются по имени и по пути внутри
+      <TT>DataDir</TT>, например <TT>"cache;*.log"</TT>. На накат настроек не влияет.</P></TD></TR>
+  <TR id=RegistryRestorePersist>
+    <TD class=main>
+      <P><B><TT>RegistryRestorePersist</TT>="1"</B></P></TD>
+    <TD class=main>
+      <P>Снимок <TT>RegistryRestore</TT> дополнительно пишется в
+      <TT>Data\settings\restore.reg</TT> и переживает падение приложения: при следующем
+      запуске он применяется до снятия нового снимка и удаляется. Обычный выход удаляет
+      файл штатно.</P></TD></TR><TR>
+    <TD class=main colSpan=2>
+      <P>Параметры из командной строки (переопределение).</P>
+      <P>Все перечисленные параметры могут быть переданы модулю из командной
+      строки в формате <TT>-Ключ="значение"</TT>, например
+      <TT>-PayloadCRC="0x11223344"</TT> или <TT>-Language="1033"</TT>.</P></TD></TR>

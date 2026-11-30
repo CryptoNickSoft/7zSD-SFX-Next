@@ -1,0 +1,51 @@
+<TR id=Registry>
+  <TD class=main>
+    <P><B><TT>Registry</TT>="ключ,имя,тип,данные[,флаги]"</B></P></TD>
+  <TD class=main>
+    <P>Запись значений в реестр без <TT>cmd</TT> и <TT>regedit</TT>. Типы:
+    <TT>REG_SZ</TT>, <TT>REG_EXPAND_SZ</TT>, <TT>REG_DWORD</TT>, <TT>REG_QWORD</TT>,
+    <TT>REG_MULTI_SZ</TT>, <TT>REG_BINARY</TT>. Флаги: <TT>32</TT>, <TT>64</TT>,
+    <TT>delete</TT>, <TT>deletekey</TT>, <TT>create</TT>. Ошибка - код <TT>13</TT>.</P>
+    <P>Подробнее - <A href="portable.html">Портативный профиль и работа с реестром</A>.</P></TD></TR>
+<TR id=RegistryCleanup>
+  <TD class=main>
+    <P><B><TT>RegistryCleanup</TT>="ключ[;ключ[;ключ,значение]]"</B></P></TD>
+  <TD class=main>
+    <P>Ключи и значения, удаляемые после выхода приложения (в <TT>RunAfter</TT>).
+    Список через <TT>;</TT>. Используется и режимом <TT>-RegistryRemove</TT>.</P>
+    <P>Подробнее - <A href="portable.html">Портативный профиль</A>.</P></TD></TR>
+<TR id=RegistryRestore>
+  <TD class=main>
+    <P><B><TT>RegistryRestore</TT>="ключ"</B></P></TD>
+  <TD class=main>
+    <P>Снимок ключа до запуска и восстановление после выхода. Суффикс
+    <TT>.=discard</TT> - вернуть исходное состояние, не сохраняя изменения в файл.</P>
+    <P>Подробнее - <A href="portable.html">Портативный профиль</A>.</P></TD></TR>
+<TR id=RegistrySave>
+  <TD class=main>
+    <P><B><TT>RegistrySave</TT>="ключ"</B></P></TD>
+  <TD class=main>
+    <P>Сохранение ключа в <TT>Data\settings\portable.reg</TT> рядом с пакетом и
+    загрузка при следующем запуске.</P>
+    <P>Подробнее - <A href="portable.html">Портативный профиль</A>.</P></TD></TR>
+<TR id=Portable>
+  <TD class=main>
+    <P><B><TT>Portable</TT>="1"</B></P></TD>
+  <TD class=main>
+    <P>Портативный профиль: только временная папка, ожидание приложения, очистка
+    реестра и удаление временной папки с exe. <TT>InstallPath</TT> игнорируется.</P>
+    <P>Подробнее - <A href="portable.html">Портативный профиль</A>.</P></TD></TR>
+<TR id=KeepOnError>
+  <TD class=main>
+    <P><B><TT>KeepOnError</TT>="1"</B></P></TD>
+  <TD class=main>
+    <P>Не удалять временную папку при ошибке реестра, файловой операции или запуска
+    программы (для отладки).</P>
+    <P>Подробнее - <A href="portable.html">Портативный профиль</A>.</P></TD></TR>
+<TR id=DataDir>
+  <TD class=main>
+    <P><B><TT>DataDir</TT>="папка"</B></P></TD>
+  <TD class=main>
+    <P>Папка переносимых настроек рядом с пакетом: копируется в рабочую папку до
+    запуска и обратно после выхода.</P>
+    <P>Подробнее - <A href="portable.html">Портативный профиль</A>.</P></TD></TR>

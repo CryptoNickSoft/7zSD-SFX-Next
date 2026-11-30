@@ -1,0 +1,24 @@
+<TR id=Move>
+  <TD class=main>
+    <P><B><TT>Move</TT>="источник,назначение[,флаги]"</B></P></TD>
+  <TD class=main>
+    <P>Перенос или переименование файла либо каталога. Флаги: <TT>overwrite</TT>,
+    <TT>failifexists</TT>, <TT>allowcopy</TT> (файл между томами), <TT>createpath</TT>.
+    Ошибка - код <TT>12</TT>; каталог между томами не переносится.</P>
+    <P>Подробнее - <A href="fileops.html">Файловые операции и закрытие процессов</A>.</P></TD></TR>
+<TR id=Copy>
+  <TD class=main>
+    <P><B><TT>Copy</TT>="источник,назначение[,флаги]"</B></P></TD>
+  <TD class=main>
+    <P>Копирование файла или каталога. Флаги: <TT>overwrite</TT>,
+    <TT>failifexists</TT>, <TT>recursive</TT> (каталог с содержимым),
+    <TT>createpath</TT>. Ошибка - код <TT>12</TT>.</P>
+    <P>Подробнее - <A href="fileops.html">Файловые операции и закрытие процессов</A>.</P></TD></TR>
+<TR id=KillProcess>
+  <TD class=main>
+    <P><B><TT>KillProcess</TT>="маска[,timeout=МС][,force][,failifmissing]"</B></P></TD>
+  <TD class=main>
+    <P>Закрывает процессы по имени до извлечения архива. Без <TT>force</TT>
+    отправляется <TT>WM_CLOSE</TT> и ожидание в пределах <TT>timeout</TT>.
+    Ошибка при <TT>failifmissing</TT> - код <TT>9</TT>.</P>
+    <P>Подробнее - <A href="fileops.html">Файловые операции и закрытие процессов</A>.</P></TD></TR>

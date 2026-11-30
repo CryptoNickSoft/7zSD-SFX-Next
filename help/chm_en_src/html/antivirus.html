@@ -1,0 +1,142 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML><HEAD><meta http-equiv="Content-Language" content="en">
+<TITLE>Antivirus False Positives</TITLE>
+<META http-equiv=Content-Type content="text/html; charset=windows-1251">
+<LINK href="misc/styles.css" type="text/css" rel=stylesheet>
+</HEAD>
+<BODY>
+<H2>Antivirus software and 7zSFX: why an installer gets flagged</H2>
+<P>A guide for end users and for people who build installers with 7zSFX. It explains what Microsoft Defender actually reports, why it is not a virus, and what to do in each case.</P>
+<H3>In short</H3>
+<P>A self-extracting archive (SFX) is a program that unpacks an embedded archive and runs a setup step. In shape it is indistinguishable from a "dropper": an executable plus compressed data, writing files to a temporary folder and starting commands. Antivirus software cannot see your intent; it judges the shape, so it sometimes flags a perfectly legitimate installer.</P>
+<P>In our case the verdict is <TT>Program:Win32/Contebrew.A!ml</TT> — the "Program" category (potentially unwanted software, PUA), produced by a machine-learning model (<TT>!ml</TT>). There is no signature detection: the same file scanned on demand is clean.</P>
+<H3>What exactly is detected</H3>
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TH>Field</TH><TH>Value in our case</TH></TR>
+<TR><TD>Detection name</TD><TD><TT>Program:Win32/Contebrew.A!ml</TT></TD></TR>
+<TR><TD>Threat ID</TD><TD>251873</TD></TR>
+<TR><TD>Category</TD><TD><TT>Program:</TT> — potentially unwanted software, not a trojan</TD></TR>
+<TR><TD>Method</TD><TD>machine-learning model (<TT>!ml</TT>), <TT>FastPath</TT>, local evaluation</TD></TR>
+<TR><TD>When</TD><TD>when the file is written and when it is first started</TD></TR>
+<TR><TD>What was flagged</TD><TD>individual SFX builds in <TT>%TEMP%</TT> (x64 LZMA/LZMA2)</TD></TR>
+</TABLE>
+<P>Microsoft's description of the detection: <A class=int href="https://www.microsoft.com/en-us/wdsi/threats/malware-encyclopedia-description?Name=Program:Win32/Contebrew.A!ml">https://www.microsoft.com/en-us/wdsi/threats/malware-encyclopedia-description?Name=Program:Win32/Contebrew.A!ml</A></P>
+<P>Important: the verdict depends on the whole file — stub + configuration + payload. The same module with a different configuration passes, while a specific combination may not. That is why the problem cannot be fixed once and for all in code: every installer has its own payload and therefore its own hash.</P>
+<H3>Why it is not a virus</H3>
+<UL>
+<LI>the file performs no network activity, installs no services, sets no
+<P>autoruns and hides nothing — it only unpacks what you put into the archive and runs one command;</P>
+<LI>the module source is open and is built from this folder;
+<LI>an on-demand scan of the file (<TT>MpCmdRun -Scan</TT>) finds nothing: the verdict
+<P>comes from a model that judges the "silhouette" of the program, not from malicious code;</P>
+<LI>official 7zSFX modules are flagged the same way by various antivirus
+<P>products — this is a known property of the SFX format, not a sign of infection.</P>
+</UL>
+<H3>If you received an installer</H3>
+<OL>
+<LI><B>Check where the file came from.</B> Download only from the vendor's site.
+<LI><B>Verify integrity</B> if the build provides it: the configuration may contain
+<P><TT>PayloadCRC</TT> or <TT>PayloadSHA256</TT>, and the installer refuses to run on a mismatch (exit code 8).</P>
+<LI><B>Report the false positive</B>: Windows Security > Protection history > the
+<P>detection entry > "Report as safe". The report goes to Microsoft and is usually cleared within 1–3 days.</P>
+<LI><B>Allow the file locally</B>: the same entry has an "Allow" action. The file
+<P>is restored from quarantine and will not be blocked again on this computer.</P>
+<LI><B>For organisations</B>: add the installers folder to the Microsoft Defender
+<P>exclusions. This is a workaround, not "cleanliness": it only applies to your own machines.</P>
+</OL>
+<H3>If you build installers</H3>
+<H4>1. Code signing — the main lever</H4>
+<P>An Authenticode signature (an EV certificate is even better) is the only durable way: it gives the file a trust anchor and removes a large part of the heuristics. Both the module and every produced installer must be signed.</P>
+<PRE class=pre40>
+signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 ^
+    /f cert.pfx /p PASSWORD setup.exe
+</PRE>
+<P>Without a signature every new installer is "an unknown file with zero reputation" for the antivirus, and the model may classify it as suspicious again.</P>
+<H4>2. False-positive submission</H4>
+<P>Portal: <A class=int href="https://www.microsoft.com/en-us/wdsi/filesubmission">https://www.microsoft.com/en-us/wdsi/filesubmission</A> > "Software developer" > for "What do you believe this file is?" choose <B>"Incorrectly detected as PUA"</B>, then fill in the detection name and the definition version.</P>
+<P>Ready-to-use text (replace the bracketed values):</P>
+<PRE class=pre40>
+Product: [product name], version [version]
+Publisher: [company or author]
+Detection: Program:Win32/Contebrew.A!ml (ThreatID 251873)
+Defender definition version: [version, e.g. 1.463.480.0]
+</PRE>
+<PRE class=pre40>
+This file is a self-extracting installer built with our open-source
+7zSFX module (7-Zip SFX Modified Module, version 1.9.0.4100). It contains
+an application payload plus an installation script.
+</PRE>
+<PRE class=pre40>
+Behaviour: extracts its own embedded 7-Zip archive into a temporary
+folder, optionally runs one setup command from that folder, then removes
+the folder. It does not download anything, does not persist, does not
+install services or drivers, and does not hide its activity.
+</PRE>
+<PRE class=pre40>
+Source code: [repository link]
+SHA-256 of the submitted file: [hash]
+The same binary passes an on-demand scan; the verdict comes from the
+ML model and is a false positive.
+</PRE>
+<PRE class=pre40>
+Please re-analyse and remove the detection for this file.
+</PRE>
+<P>The definition version can be read locally:</P>
+<PRE class=pre40>
+Get-MpComputerStatus | Select-Object AntivirusSignatureVersion
+</PRE>
+<H4>3. Configuration hygiene</H4>
+<P>The model reacts to "dropper-like" habits. What helps:</P>
+<UL>
+<LI>set <TT>InstallPath</TT> and extract into a stable folder instead of <TT>%TEMP%</TT>;
+<LI>start the application directly instead of a <TT>cmd.exe /c copy ...</TT> chain —
+<P>the combination "extract into a temporary folder > cmd > file operations" weighs the most;</P>
+<LI>do not enable <TT>CleanMode</TT> bit 1 (hidden self-delete through an invisible
+<P>.cmd helper) or the <TT>hidcon</TT> prefix in public builds unless you really need them;</P>
+<LI>do not re-pack a finished installer (UPX and similar tools only make the
+<P>picture worse).</P>
+</UL>
+<H4>4. Reproducible builds</H4>
+<P>Starting with this version the modules are built with <TT>/Brepro</TT>: identical sources produce an identical file and an identical SHA-256. This matters for reputation — the same binary accumulates it instead of presenting itself to the antivirus as a brand-new file every time.</P>
+<H3>Checking locally</H3>
+<P>A manual scan of the file (does not show ML verdicts, but shows signatures):</P>
+<PRE class=pre40>
+&amp; "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File "C:\path\setup.exe" -DisableRemediation
+</PRE>
+<P>Detection history:</P>
+<PRE class=pre40>
+Get-MpThreatDetection | Sort-Object InitialDetectionTime -Descending |
+    Select-Object -First 5 InitialDetectionTime, ThreatID, Resources
+</PRE>
+<P>Event log with the details (detection type, origin, process):</P>
+<PRE class=pre40>
+Get-WinEvent -FilterHashtable @{
+    LogName='Microsoft-Windows-Windows Defender/Operational'; Id=1116,1117
+} -MaxEvents 10 | Format-List TimeCreated, Message
+</PRE>
+<H3>What our modules already do</H3>
+<UL>
+<LI>manifest: <TT>asInvoker</TT>, <TT>dpiAware</TT>, <TT>longPathAware</TT>, supported OS Win7–Win11;
+<LI>ASLR, NX, High-Entropy VA, Control Flow Guard (<TT>/guard:cf</TT>);
+<LI>reproducible builds (<TT>/Brepro</TT>);
+<LI>payload integrity checks: <TT>PayloadCRC</TT>, <TT>PayloadSHA256</TT>;
+<LI>a work log (<TT>LogFile</TT>) that shows every extraction and run step.
+</UL>
+<P>Control Flow Guard adds 8–11 KB to a module (2.5–4 %). If size is critical, CFG can be disabled in <TT>makefile</TT> by removing <TT>-guard:cf</TT> from <TT>CFLAGS</TT> and <TT>LFLAGS</TT>; it does not affect false-positive behaviour.</P>
+<H3>What not to do</H3>
+<UL>
+<LI>do not disable potentially unwanted program (PUA) protection system-wide —
+<P>that lowers your protection against genuinely unwanted software;</P>
+<LI>do not "rebuild until it passes" — the model's verdict depends on the
+<P>content, so this is a lottery, not a solution;</P>
+<LI>do not rename the file hoping to bypass the detection — the content is what
+<P>is checked.</P>
+</UL>
+<H3>Links</H3>
+<UL>
+<LI>Microsoft, detection description — <A class=int href="https://www.microsoft.com/en-us/wdsi/threats/malware-encyclopedia-description?Name=Program:Win32/Contebrew.A!ml">https://www.microsoft.com/en-us/wdsi/threats/malware-encyclopedia-description?Name=Program:Win32/Contebrew.A!ml</A>
+<LI>Microsoft, file submission — <A class=int href="https://www.microsoft.com/en-us/wdsi/filesubmission">https://www.microsoft.com/en-us/wdsi/filesubmission</A>
+<LI>Reports of false positives on SFX installers are common for WinRAR SFX,
+<P>7-Zip SFX, NSIS and similar packers.</P>
+</UL>
+</BODY></HTML>

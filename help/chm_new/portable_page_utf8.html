@@ -1,0 +1,216 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Портативный профиль и работа с реестром</TITLE>
+</HEAD>
+<BODY class=main>
+
+<H2>Портативный профиль: <TT>Registry</TT>, <TT>RegistryCleanup</TT>, <TT>RegistryRestore</TT>, <TT>RegistrySave</TT>, <TT>Portable</TT>, <TT>KeepOnError</TT>, <TT>DataDir</TT>, <TT>PortableFallback</TT></H2>
+
+<P>Портативный режим означает, что после закрытия приложения на компьютере не остаётся
+следов: ни файлов, ни записей в реестре. Модуль не виртуализирует систему (как ThinApp
+или Cameyo), а применяет записи до запуска и убирает их после выхода - так же, как это
+делает <TT>PortableApps.com Launcher</TT>.</P>
+
+<H3>Порядок выполнения</H3>
+
+<PRE class=pre40>
+извлечение архива
+  -&gt; снимок RegistryRestore
+  -&gt; загрузка RegistrySave
+  -&gt; Registry (запись)
+  -&gt; DataDir (накат настроек)
+  -&gt; RunProgram / AutoInstall   (Portable=1 ждёт завершения)
+  -&gt; DataDir (сохранение обратно)
+  -&gt; RegistrySave (запись файла)
+  -&gt; RegistryCleanup (удаление)
+  -&gt; RegistryRestore (откат)
+  -&gt; RunAfter
+  -&gt; Delete
+  -&gt; Portable: удаление распакованной папки и самого exe
+</PRE>
+
+<H3>Быстрый старт</H3>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Portable="1"
+Title="MyApp Portable"
+
+Registry="HKCU\Software\Vendor\MyApp,Version,REG_SZ,1.2.3"
+RegistryRestore="HKCU\Software\Vendor\MyApp"
+
+DataDir="Data"
+RunProgram="MyApp.exe"
+
+RegistryCleanup="HKCU\Software\Vendor\MyApp\Cache"
+;!@InstallEnd@!
+</PRE>
+
+<P>Распаковали во временную папку, записали ключи, подложили настройки из <TT>Data</TT>,
+запустили приложение и дождались его закрытия, вернули реестр в исходное состояние,
+удалили временную папку и сам exe.</P>
+
+<H3>Синтаксис <TT>Registry</TT></H3>
+
+<P>Повторяемый параметр. Поля разделяются запятой, кавычки и фигурные скобки защищают
+запятые внутри значения.</P>
+
+<PRE class=pre40>
+Registry="корень\путь к ключу,имя значения,тип,данные[,флаги]"
+Registry="корень\путь к ключу,имя значения,,,delete"
+Registry="корень\путь к ключу,,,deletekey"
+Registry="корень\путь к ключу,,,create"
+</PRE>
+
+<TABLE border=1 cellpadding=4>
+<TR><TH class=main>Тип</TH><TH class=main>Формат данных</TH><TH class=main>Ограничение</TH></TR>
+<TR><TD><TT>REG_SZ</TT></TD><TD>строка</TD><TD>до 1 МиБ</TD></TR>
+<TR><TD><TT>REG_EXPAND_SZ</TT></TD><TD>строка с <TT>%VARS%</TT></TD><TD>до 1 МиБ</TD></TR>
+<TR><TD><TT>REG_DWORD</TT></TD><TD><TT>123</TT> или <TT>0x7B</TT></TD><TD>0 ... 0xFFFFFFFF</TD></TR>
+<TR><TD><TT>REG_QWORD</TT></TD><TD><TT>123</TT> или <TT>0x7B</TT></TD><TD>0 ... 2^64-1</TD></TR>
+<TR><TD><TT>REG_MULTI_SZ</TT></TD><TD><TT>a|b|c</TT></TD><TD>до 1 МиБ суммарно</TD></TR>
+<TR><TD><TT>REG_BINARY</TT></TD><TD><TT>DE AD BE EF</TT></TD><TD>чётное число hex-символов</TD></TR>
+</TABLE>
+
+<P>Корни: <TT>HKLM</TT>, <TT>HKCU</TT>, <TT>HKCR</TT>, <TT>HKU</TT>, <TT>HKCC</TT>
+(полные имена <TT>HKEY_...</TT> тоже принимаются). Флаги: <TT>32</TT> и <TT>64</TT>
+(представление реестра), <TT>delete</TT> (удалить значение), <TT>deletekey</TT>
+(удалить ключ с подключами), <TT>create</TT> (создать пустой ключ).
+<TT>delete</TT>, <TT>deletekey</TT> и <TT>create</TT> взаимоисключающие.</P>
+
+<P>В пути, имени и данных раскрываются <TT>{InstallPath}</TT>, <TT>%%T</TT>,
+<TT>%%S</TT>, <TT>%TEMP%</TT> и другие переменные, доступные в конфиге.</P>
+
+<P>В целях безопасности запрещены <TT>HKLM\SOFTWARE\Microsoft</TT>, <TT>HKLM\SYSTEM</TT>,
+<TT>HKLM\SOFTWARE\Classes</TT> и <TT>HKCU\Software\Microsoft\Windows</TT>.</P>
+
+<H3>Снимок и откат: <TT>RegistryRestore</TT></H3>
+
+<P>В отличие от <TT>RegistryCleanup</TT>, этот параметр не просто удаляет ключ, а
+сохраняет его состояние до запуска и восстанавливает после выхода. Если у пользователя
+уже были настройки, они не потеряются.</P>
+
+<P>Запись <TT>.=discard</TT> в конце означает «не сохранять настройки в файл, только
+вернуть исходное состояние»:</P>
+
+<PRE class=pre40>
+RegistryRestore="HKCU\Software\Vendor\MyApp"
+RegistryRestore="HKCU\Software\Vendor\MyApp\.=discard"
+</PRE>
+
+<H3>Переносимые настройки: <TT>RegistrySave</TT> и <TT>DataDir</TT></H3>
+
+<P><TT>RegistrySave</TT> сохраняет перечисленные ключи в
+<TT>Data\settings\portable.reg</TT> рядом с пакетом и применяет их при следующем запуске.
+<TT>DataDir</TT> задаёт папку с пользовательскими файлами: она копируется в рабочую папку
+перед запуском и сохраняется обратно после выхода.</P>
+
+<PRE class=pre40>
+DataDir="Data"
+RegistrySave="HKCU\Software\Vendor\MyApp"
+</PRE>
+
+<P>Без <TT>DataDir</TT> и <TT>RegistrySave</TT> модуль ничего не читает и не пишет
+рядом с пакетом - поведение обычной установки не меняется.</P>
+
+<H3>Если <TT>DataDir</TT> недоступна: <TT>PortableFallback</TT></H3>
+<P>Папка переносимых настроек может отсутствовать, оказаться занятой файлом или не
+принимать запись: носитель только для чтения, чужой профиль, запрет прав, сетевая папка.
+Модуль не показывает диалог и не останавливает установку:</P>
+<UL>
+<LI>папки нет - она создаётся автоматически перед запуском приложения;</LI>
+<LI>папку создать нельзя - в журнал пишется <TT>[data] DataDir is not usable</TT>,
+и дальше действует <TT>PortableFallback</TT>;</LI>
+<LI><TT>PortableFallback="local"</TT> - настройки переносятся в
+<TT>%LOCALAPPDATA%\SfxPortable\имя_модуля_Data</TT>;</LI>
+<LI><TT>PortableFallback="temp"</TT> - в <TT>%TEMP%\SfxPortable\имя_модуля_Data</TT>;</LI>
+<LI><TT>PortableFallback="none"</TT> (по умолчанию) - сохранение отключается,
+приложение запускается как обычно, реестр очищается как прежде.</LI>
+</UL>
+<PRE>DataDir="Data"
+PortableFallback="local"</PRE>
+<P>Диалогов нет ни в одном режиме: <TT>DataDir</TT> и <TT>PortableFallback</TT> сообщают
+о себе только в журнал <TT>LogFile</TT>. Для <TT>RegistryRestore</TT> это важно: снимок
+ключей живёт в памяти процесса, поэтому при падении приложения откат не выполняется.</P>
+<H3><TT>Portable</TT></H3>
+
+<P><TT>Portable="1"</TT> включает профиль целиком:</P>
+
+<UL>
+<LI>архив всегда распаковывается во временную папку - <TT>InstallPath</TT> игнорируется;</LI>
+<LI><TT>RunProgram</TT> принудительно ждёт завершения приложения (как префикс <TT>waitall:</TT>);</LI>
+<LI>после выхода выполняются <TT>DataDir</TT>, <TT>RegistrySave</TT>,
+<TT>RegistryCleanup</TT> и <TT>RegistryRestore</TT>;</LI>
+<LI>временная папка и сам exe удаляются.</LI>
+</UL>
+
+<H3>Одна строка: <TT>PortableApp</TT></H3>
+<P><TT>PortableApp="Vendor\App"</TT> заменяет четыре параметра сразу: включает
+портативный профиль, берёт <TT>Data</TT> рядом с пакетом, сохраняет и восстанавливает
+ключ <TT>HKCU\Software\Vendor\App</TT>.</P>
+<PRE>PortableApp="MyVendor\MyApp"
+PortableProfile="1"
+PortableExclude="cache;*.log"
+RegistryRestorePersist="1"</PRE>
+<UL>
+<LI><TT>PortableProfile="1"</TT> подменяет <TT>APPDATA</TT> и <TT>LOCALAPPDATA</TT>
+на <TT>Data\Profile\AppData\Roaming</TT> и <TT>...\Local</TT>, чтобы приложение
+не писало в реальный профиль пользователя;</LI>
+<LI><TT>PortableExclude</TT> не даёт вернуть в <TT>Data</TT> кэши и журналы:
+маски <TT>*</TT> и <TT>?</TT> сравниваются с именем и относительным путём;</LI>
+<LI><TT>RegistryRestorePersist="1"</TT> держит снимок в
+<TT>Data\settings\restore.reg</TT>, поэтому откат выполнится даже после падения
+приложения — при следующем запуске;</LI>
+<LI><TT>-PortableReset</TT> удаляет <TT>portable.reg</TT>, <TT>restore.reg</TT> и
+ветку реестра, возвращая пакет к заводским настройкам.</LI>
+</UL>
+<H3><TT>KeepOnError</TT></H3>
+
+<P><TT>KeepOnError="1"</TT> оставляет временную папку при ошибке, чтобы её можно было
+изучить. Действует для ошибок реестра, файловых операций и запуска программ.
+Ошибка извлечения архива сюда не относится: движок удаляет папку сам.</P>
+
+<H3>Ручное удаление: <TT>-RegistryRemove</TT></H3>
+
+<PRE class=pre40>
+app-portable.exe -RegistryRemove
+app-portable.exe -RegistryRemove -y
+app-portable.exe -RegistryRemove="HKCU\Software\Vendor\MyApp"
+</PRE>
+
+<P>Архив не распаковывается, программы не запускаются, ярлыки не создаются: только
+удаляются перечисленные ключи. Список берётся из <TT>RegistryCleanup</TT> либо из
+значения ключа командной строки. С <TT>-y</TT> подтверждение не запрашивается.</P>
+
+<H3>Коды возврата и лог</H3>
+
+<P>Ошибка записи или удаления в реестре - код <TT>13</TT>. Подробности пишутся в
+<TT>LogFile</TT>:</P>
+
+<PRE class=pre40>
+[registry] ok
+[registry] FAILED: RegSetValueEx failed (HKCU\Software\Vendor\App,Port,REG_DWORD,8080)
+[registry-restore] captured 3 keys
+[registry-restore] restored
+[registry-cleanup] done
+[registry-save] saved
+[registry-remove] HKCU\Software\Vendor\App: deleted
+[registry-remove] deleted=1 missing=0 failed=0
+</PRE>
+
+<H3>Ограничения</H3>
+
+<UL>
+<LI>общие для системы ветки (<TT>HKLM</TT>) требуют прав администратора - <TT>MiscFlags=4</TT>;</LI>
+<LI>службы и драйверы портативными не становятся;</LI>
+<LI>приложения, которые берут пути не из переменных окружения, а через Shell API,
+видят реальный профиль пользователя - помогает только <TT>DataDir</TT>;</LI>
+<LI>фоновая запись в реестр после выхода приложения может «протечь» мимо снимка;</LI>
+<LI>разрядность по умолчанию наследуется от модуля: 32-битный модуль на x64 пишет
+в <TT>WOW6432Node</TT>. Явно задавайте флаг <TT>64</TT>.</LI>
+</UL>
+
+</BODY>
+</HTML>

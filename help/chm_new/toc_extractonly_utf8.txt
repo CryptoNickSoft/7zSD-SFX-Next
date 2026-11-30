@@ -1,0 +1,5 @@
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="Сценарии в контейнере">
+<param name="Local" value="extractonly.html">
+<param name="ImageNumber" value="1">
+</OBJECT>

@@ -1,0 +1,21 @@
+7zSFX - modified module for installers
+Text version of the help (corresponds to 7zSD_EN_plus.chm)
+
+Module version: 1.9.0 develop, build 4100 (November 30, 2026)
+7-Zip core: 26.06 (November 6, 2026)
+
+What's new in this build:
+  - parameters ExtractOnly and ExtractOnlyList: scenarios inside one
+    container, the selected folder becomes the root of the archive;
+  - two dialog modules 7zsd_LZMA_Dialogs and 7zsd_LZMA_Dialogs_x64
+    (14 modules in total: 12 standard + 2 dialog);
+  - 7-Zip core updated to 26.06, static CRT
+    (no Visual C++ Redistributable required);
+  - loader mode: the archive is supplied as a separate file;
+  - parameters Password, SfxAuthor, Archive;
+  - long paths: absolute paths longer than 248 characters are converted
+    to the \\?\ form (InstallPath, Delete, archive), relative paths
+    are resolved against the module folder;
+  - manifest: Windows 7-11, dpiAware, longPathAware.
+
+Below is the full help text.

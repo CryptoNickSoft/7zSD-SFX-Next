@@ -1,0 +1,27 @@
+# Сборочные артефакты
+Intermediate/
+7zSfxMod/Intermediate/
+output/
+*.obj
+*.o
+*.res
+*.pdb
+*.ilk
+*.log
+*.map
+
+# Рабочие каталоги справки (собранные CHM лежат в релизах)
+help/chm_work/
+help/chm_en_work/
+
+# Готовые пакеты и примеры сборки
+*.sfx
+*.exe
+*.7z
+!help/tools/*.7z
+
+# IDE
+.vs/
+*.suo
+*.user
+.idea/

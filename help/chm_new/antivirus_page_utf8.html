@@ -1,0 +1,141 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML><HEAD><meta http-equiv="Content-Language" content="ru">
+<TITLE>Антивирусы и ложные срабатывания</TITLE>
+<META http-equiv=Content-Type content="text/html; charset=utf-8">
+<LINK href="misc/styles.css" type="text/css" rel=stylesheet>
+</HEAD>
+<BODY>
+<H2>Антивирусы и 7zSFX: почему установщик попадает под подозрение</H2>
+<P>Документ для пользователей и сборщиков установщиков на базе 7zSFX. Объясняет, что именно видит Microsoft Defender, почему это не вирус и что делать в каждом случае.</P>
+<H3>Коротко</H3>
+<P>Самораспаковывающийся архив (SFX) — это программа, которая распаковывает вложенный архив и запускает установку. По форме она неотличима от «дроппера»: исполняемый файл + сжатые данные + запись файлов во временную папку + запуск команд. Антивирус не знает ваших намерений и оценивает форму, поэтому иногда помечает совершенно нормальный установщик.</P>
+<P>У нас это выглядит так: <TT>Program:Win32/Contebrew.A!ml</TT> — категория «Program» (нежелательное ПО, PUA), вердикт вынесла машинная модель (<TT>!ml</TT>). Сигнатурного детекта нет: тот же файл, проверенный «вручную», чист.</P>
+<H3>Что именно срабатывает</H3>
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TH>Поле</TH><TH>Значение у нас</TH></TR>
+<TR><TD>Имя детекта</TD><TD><TT>Program:Win32/Contebrew.A!ml</TT></TD></TR>
+<TR><TD>Идентификатор</TD><TD>251873</TD></TR>
+<TR><TD>Категория</TD><TD><TT>Program:</TT> — потенциально нежелательное ПО, не троян</TD></TR>
+<TR><TD>Метод</TD><TD>машинная модель (<TT>!ml</TT>), путь <TT>FastPath</TT>, локальная оценка</TD></TR>
+<TR><TD>Когда</TD><TD>при записи файла и первом запуске</TD></TR>
+<TR><TD>Что помечалось</TD><TD>отдельные сборки SFX в <TT>%TEMP%</TT> (x64 LZMA/LZMA2)</TD></TR>
+</TABLE>
+<P>Описание детекта у Microsoft: <A class=int href="https://www.microsoft.com/en-us/wdsi/threats/malware-encyclopedia-description?Name=Program:Win32/Contebrew.A!ml">https://www.microsoft.com/en-us/wdsi/threats/malware-encyclopedia-description?Name=Program:Win32/Contebrew.A!ml</A></P>
+<P>Важно: вердикт зависит от всего файла целиком — заглушка + конфигурация + полезная нагрузка. Тот же модуль с другим конфигом проходит проверку, а конкретная комбинация может не пройти. Поэтому «поймать» проблему навсегда одной правкой кода нельзя: у каждого установщика своя нагрузка и свой хэш.</P>
+<H3>Почему это не вирус</H3>
+<UL>
+<LI>в файле нет сетевой активности, автозапуска, служб и скрытой установки —
+<P>только распаковка и запуск того, что вы сами положили в архив;</P>
+<LI>исходный код модуля открыт и собирается из этой папки;
+<LI>ручная проверка файла (<TT>MpCmdRun -Scan</TT>) ничего не находит: детект выносит
+<P>модель по «силуэту» программы, а не по вредоносному коду;</P>
+<LI>официальные модули 7zSFX тоже попадают под такие вердикты у разных
+<P>антивирусов — это известная особенность формата SFX, а не признак заразы.</P>
+</UL>
+<H3>Если вы получили установщик</H3>
+<OL>
+<LI><B>Проверьте, откуда файл.</B> Скачивайте только с сайта разработчика.
+<LI><B>Проверьте целостность</B>, если она заявлена: в конфигурации могут быть
+<P><TT>PayloadCRC</TT> или <TT>PayloadSHA256</TT> — при несовпадении установщик сам откажется работать (код возврата 8).</P>
+<LI><B>Сообщите о ложном срабатывании</B>: Windows Security → Protection history →
+<P>у записи о детекте → «Report as safe» (или «Сообщить как о безопасном»). Это уходит в Microsoft и обычно снимается за 1–3 дня.</P>
+<LI><B>Разрешите файл локально</B>: в Protection history у записи есть действие
+<P>«Allow» («Разрешить»). Файл вернётся из карантина и больше не будет блокироваться на этом компьютере.</P>
+<LI><B>Для организаций</B>: добавьте папку с установщиками в исключения
+<P>(Политика Microsoft Defender → Исключения). Это рабочая мера, но не «чистота»: она действует только на ваших машинах.</P>
+</OL>
+<H3>Если вы собираете установщики</H3>
+<H4>1. Цифровая подпись — главное</H4>
+<P>Подпись Authenticode (лучше EV-сертификат) — единственный устойчивый способ: она даёт файлу якорь доверия и снимает значительную часть эвристик. Подписывать нужно и сам модуль, и каждый собранный установщик.</P>
+<PRE class=pre40>
+signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 ^
+    /f cert.pfx /p ПАРОЛЬ setup.exe
+</PRE>
+<P>Без подписи каждый новый установщик для антивируса — «неизвестный файл с нулевой репутацией», и модель может снова отнести его к подозрительным.</P>
+<H4>2. Заявка на ложное срабатывание</H4>
+<P>Портал: <A class=int href="https://www.microsoft.com/en-us/wdsi/filesubmission">https://www.microsoft.com/en-us/wdsi/filesubmission</A> → «Software developer» → в вопросе «What do you believe this file is?» выбрать <B>«Incorrectly detected as PUA»</B>, указать имя детекта и версию определений.</P>
+<P>Готовый текст (заменить значения в квадратных скобках):</P>
+<PRE class=pre40>
+Product: [название продукта], version [версия]
+Publisher: [компания или автор]
+Detection: Program:Win32/Contebrew.A!ml (ThreatID 251873)
+Defender definition version: [версия, например 1.463.480.0]
+</PRE>
+<PRE class=pre40>
+This file is a self-extracting installer built with our open-source
+7zSFX module (7-Zip SFX Modified Module, version 1.8.0.4001). It contains
+an application payload plus an installation script.
+</PRE>
+<PRE class=pre40>
+Behaviour: extracts its own embedded 7-Zip archive into a temporary
+folder, optionally runs one setup command from that folder, then removes
+the folder. It does not download anything, does not persist, does not
+install services or drivers, and does not hide its activity.
+</PRE>
+<PRE class=pre40>
+Source code: [ссылка на репозиторий]
+SHA-256 of the submitted file: [хэш]
+The same binary passes an on-demand scan; the verdict comes from the
+ML model and is a false positive.
+</PRE>
+<PRE class=pre40>
+Please re-analyse and remove the detection for this file.
+</PRE>
+<P>Версию определений можно посмотреть так:</P>
+<PRE class=pre40>
+Get-MpComputerStatus | Select-Object AntivirusSignatureVersion
+</PRE>
+<H4>3. Гигиена конфигурации</H4>
+<P>Модель реагирует на «дропперские» привычки. Что помогает:</P>
+<UL>
+<LI>задавать <TT>InstallPath</TT> и распаковываться в постоянную папку, а не в <TT>%TEMP%</TT>;
+<LI>запускать приложение напрямую, а не цепочкой <TT>cmd.exe /c copy ...</TT> —
+<P>сочетание «распаковал во временную папку → cmd → файловые операции» весит больше всего;</P>
+<LI>не включать в публичных сборках <TT>CleanMode</TT> с битом 1 (скрытое самоудаление
+<P>через невидимый .cmd) и префикс <TT>hidcon</TT> без необходимости;</P>
+<LI>не упаковывать готовый установщик повторно (UPX и подобное только ухудшают
+<P>картину).</P>
+</UL>
+<H4>4. Стабильные сборки</H4>
+<P>Начиная с этой версии модули собираются с ключом <TT>/Brepro</TT>: одинаковые исходники дают одинаковый файл и одинаковый SHA-256. Это важно для репутации — один и тот же бинарник накапливает её вместо того, чтобы каждый раз представляться антивирусу новым файлом.</P>
+<H3>Как проверить локально</H3>
+<P>Ручной скан файла (не находит ML-вердиктов, но показывает сигнатуры):</P>
+<PRE class=pre40>
+&amp; "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File "C:\path\setup.exe" -DisableRemediation
+</PRE>
+<P>История детектов:</P>
+<PRE class=pre40>
+Get-MpThreatDetection | Sort-Object InitialDetectionTime -Descending |
+    Select-Object -First 5 InitialDetectionTime, ThreatID, Resources
+</PRE>
+<P>Журнал с подробностями (тип детекта, источник, процесс):</P>
+<PRE class=pre40>
+Get-WinEvent -FilterHashtable @{
+    LogName='Microsoft-Windows-Windows Defender/Operational'; Id=1116,1117
+} -MaxEvents 10 | Format-List TimeCreated, Message
+</PRE>
+<H3>Что уже сделано в наших модулях</H3>
+<UL>
+<LI>манифест: <TT>asInvoker</TT>, <TT>dpiAware</TT>, <TT>longPathAware</TT>, поддерживаемые ОС Win7–Win11;
+<LI>ASLR, NX, High-Entropy VA, Control Flow Guard (<TT>/guard:cf</TT>);
+<LI>воспроизводимые сборки (<TT>/Brepro</TT>);
+<LI>контроль целостности нагрузки: <TT>PayloadCRC</TT>, <TT>PayloadSHA256</TT>;
+<LI>журнал работы <TT>LogFile</TT> — видно каждый шаг распаковки и запуска.
+</UL>
+<P>Control Flow Guard добавляет к модулю 8–11 КБ (2,5–4 %). Если размер критичен, CFG можно отключить в <TT>makefile</TT>, убрав <TT>-guard:cf</TT> из <TT>CFLAGS</TT> и <TT>LFLAGS</TT>; на защиту от ложных срабатываний это не влияет.</P>
+<H3>Чего делать не стоит</H3>
+<UL>
+<LI>отключать защиту от нежелательных программ (PUA) на всей системе — это
+<P>снижает защиту от действительно нежелательного ПО;</P>
+<LI>«пересобирать, пока не пройдёт» — вердикт модели зависит от содержимого,
+<P>но это лотерея, а не решение;</P>
+<LI>переименовывать файл в надежде обойти детект — проверяется содержимое.
+</UL>
+<H3>Ссылки</H3>
+<UL>
+<LI>Microsoft: описание детекта — <A class=int href="https://www.microsoft.com/en-us/wdsi/threats/malware-encyclopedia-description?Name=Program:Win32/Contebrew.A!ml">https://www.microsoft.com/en-us/wdsi/threats/malware-encyclopedia-description?Name=Program:Win32/Contebrew.A!ml</A>
+<LI>Microsoft: отправка файла на анализ — <A class=int href="https://www.microsoft.com/en-us/wdsi/filesubmission">https://www.microsoft.com/en-us/wdsi/filesubmission</A>
+<LI>Отчёты о ложных срабатываниях на SFX-установщики — обычная практика для
+<P>WinRAR SFX, 7-Zip SFX, NSIS и подобных упаковщиков.</P>
+</UL>
+</BODY></HTML>

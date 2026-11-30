@@ -1,0 +1,185 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML><HEAD><meta http-equiv="Content-Language" content="en">
+<TITLE>Scenarios In One Container</TITLE>
+<META http-equiv=Content-Type content="text/html; charset=windows-1251">
+<LINK href="misc/styles.css" type="text/css" rel=stylesheet>
+</HEAD>
+<BODY>
+<H2>Scenarios inside one container: -ExtractOnly and -ExtractOnlyList</H2>
+<P>1.8.0 build 4001, 7-Zip 26.06, built and verified 29.11.2026.</P>
+<H3>What it does</H3>
+<P>One large container archive holds folders that act as scenarios. The <TT>-ExtractOnly="folder"</TT> switch tells the module which folder is the root of the archive:</P>
+<PRE class=pre40>
+container.7z
+taskA\app.sfx.config.txt      InstallPath=..., RunProgram=...
+taskA\data.txt
+taskA\sub\extra.txt
+taskB\app.sfx.config.txt      its own InstallPath and its own RunProgram
+taskB\data.txt
+common\shared.txt             without its own config
+</PRE>
+<PRE class=pre40>
+loader.exe container.7z -ExtractOnly="taskA"
+loader.exe container.7z -ExtractOnly=taskA              (quotes are optional)
+loader.exe container.7z -ExtractOnly="taskA" -ExtractMaskInclude="sub\*"
+</PRE>
+<P>The module takes the configuration only from the selected folder, treats that folder as the root (paths are trimmed) and unpacks the contents where the scenario configuration says.</P>
+<H3>-ExtractOnlyList: the list of scenarios</H3>
+<PRE class=pre40>
+loader.exe container.7z -ExtractOnlyList              a window with the list
+loader.exe container.7z -ExtractOnlyList="list.txt"   the list written to a file (UTF-8)
+</PRE>
+<PRE class=pre40>
+taskA  [config]
+common
+taskB  [config]
+</PRE>
+<P>One line per folder; folders that carry their own <TT>*.sfx.config*</TT> are marked <TT>[config]</TT>. Nothing is unpacked, the exit code is 0; if the file cannot be written the code is 4. The parameter also works from the configuration file (<TT>ExtractOnlyList="list.txt"</TT>).</P>
+<H3>Two loader copies on one archive</H3>
+<P>Reading the archive in parallel is safe: the module opens the container read-only, so two copies work with the same file without trouble. The conflict appears on writing - when both unpack into the same folder.</P>
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TH>Scenario (verified on 1.8.0.4001)</TH><TH>Result</TH></TR>
+<TR><TD>different <TT>InstallPath</TT> (<TT>taskA</TT> -&gt; <TT>out\p1</TT>, <TT>taskB</TT> -&gt; <TT>out\p2</TT>)</TD><TD>both code 0, files intact (SHA-256 matched)</TD></TR>
+<TR><TD>same <TT>InstallPath</TT>, same scenario folder</TD><TD>one code 0, the second 8 (<TT>[extract] FAILED</TT>), the winner's file is intact</TD></TR>
+<TR><TD>different scenario folders, but the same <TT>InstallPath</TT> and matching file names</TD><TD>one 0, the second 8</TD></TR>
+<TR><TD><TT>SingleInstance="1"</TT> in the configuration</TD><TD>the second instance exits at once with code 0, unpacking nothing</TD></TR>
+<TR><TD><TT>-InstallPath="out\pid_%SfxVarPID%"</TT></TD><TD>both 0, each with its own folder (<TT>pid_13788</TT>, <TT>pid_18896</TT>)</TD></TR>
+<TR><TD>a shared <TT>LogFile</TT> for two runs</TD><TD>both 0, two headers in the log; lines from different runs interleave</TD></TR>
+</TABLE>
+<P><B>Mechanics:</B> the file is created without <TT>FILE_SHARE_WRITE</TT>, so the second process gets a sharing violation -&gt; <TT>seCreateFile</TT> -&gt; code 8 (<TT>ERRC_EXTRACT</TT>). The second copy may manage to create some of the files, so a partial extraction remains. The log is written via <TT>FILE_APPEND_DATA</TT> with <TT>FILE_SHARE_READ</TT>: records are short, but there is no atomicity - lines from two runs interleave, and in a rare collision one line may be lost.</P>
+<P><B>How to do it right:</B></P>
+<UL>
+<LI>Different <TT>InstallPath</TT> per scenario (as in the demo: <TT>out\Office</TT>, <TT>out\Tools</TT>) - the simplest way.</LI>
+<LI><TT>SingleInstance="1"</TT> (the second exits) or <TT>"2"</TT> (activates the first window) - a mutex on the extraction path.</LI>
+<LI><TT>%SfxVarPID%</TT> (or <TT>%%PID%%</TT>) in <TT>InstallPath</TT> - each copy gets its own folder.</LI>
+<LI>A separate log file per run (for example with the PID), otherwise the lines interleave.</LI>
+</UL>
+<H3>What exactly changed (+257 / -2 lines, 6 files)</H3>
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TH>File</TH><TH>Change</TH></TR>
+<TR><TD><TT>7zSfxMod.h</TT></TD><TD>the <TT>ExtractOnly</TT>, <TT>ExtractOnlyList</TT> parameters</TD></TR>
+<TR><TD><TT>7zSfxModInt.h</TT></TD><TD>prefix and list-flag globals, <TT>SfxPathUnderExtractOnly()</TT></TD></TR>
+<TR><TD><TT>main.cpp</TT></TD><TD>name validation, prefix, scoping, folder enumeration for the list, logging</TD></TR>
+<TR><TD><TT>cmdline.cpp</TT></TD><TD>"raw" parsing of <TT>-ExtractOnly=</TT> and <TT>-ExtractOnlyList[=file]</TT></TD></TR>
+<TR><TD><TT>ExtractEngine.cpp</TT></TD><TD>filter by folder, masks from the scenario root, prefix trimming, empty selection becomes an error</TD></TR>
+<TR><TD><TT>sfxapi.cpp</TT></TD><TD><TT>*.sfx.config*</TT> is searched only under the selected folder</TD></TR>
+</TABLE>
+<P>Behaviour and exit codes:</P>
+<UL>
+<LI>the name must be relative: no drive, no leading <TT>\</TT>, no <TT>..</TT> and <TT>.</TT> components, otherwise code <TT>4</TT>;
+<LI>if the folder contains no files the code is <TT>8</TT> (not a silent success);
+<LI>parameter priority: command line &gt; scenario config &gt; loader config;
+<LI>a folder without its own <TT>*.sfx.config*</TT> uses the loader configuration;
+<LI>the log gets <TT>[extractonly] prefix: ...</TT> and <TT>[extractonlylist]</TT>.
+</UL>
+<H3>Verification</H3>
+<P>Test bench: <TT>test-extractonly.ps1</TT>, a container with three scenarios, both bitnesses.</P>
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TH>Case</TH><TH>Expectation</TH><TH>x86</TH><TH>x64</TH></TR>
+<TR><TD><TT>-ExtractOnly="taskA"</TT></TD><TD>files of A + RunProgram, path from config A</TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnly="taskB"</TT></TD><TD>files of B, path from config B</TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnly="taskA"</TT> + <TT>-ExtractMaskInclude="sub\*"</TT></TD><TD>only <TT>sub\extra.txt</TT></TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnly="TASKA"</TT></TD><TD>case does not matter</TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnly="taskA\"</TT></TD><TD>trailing backslash tolerated</TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnly="common"</TT> (no config)</TD><TD>path from the loader config</TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnly="nope"</TT></TD><TD>code 8, nothing unpacked</TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnly="..\.."</TT></TD><TD>code 4</TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnly="taskA\..\taskB"</TT></TD><TD>code 4</TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnlyList="list.txt"</TT></TD><TD>a file with the list, nothing unpacked</TD><TD>OK</TD><TD>OK</TD></TR>
+<TR><TD><TT>-ExtractOnlyList</TT></TD><TD>a window with the list, code 0</TD><TD>OK</TD><TD>OK</TD></TR>
+</TABLE>
+<H3>Regression: ordinary behaviour is unchanged</H3>
+<P>An A/B comparison of "the original module of the main project" against the patched one with identical configurations: plain + RunProgram, <TT>ExtractMaskInclude</TT>, <TT>ExtractMaskExclude</TT>, a mask from the command line, an encrypted archive with <TT>-p</TT>. Exit codes and file sets matched in all five scenarios.</P>
+<P>The standard suites on the patched build (12 modules):</P>
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TH>Suite</TH><TH>Result</TH></TR>
+<TR><TD><TT>test_all.ps1</TT></TD><TD>13/13, failed 0</TD></TR>
+<TR><TD><TT>test_basic.ps1</TT></TD><TD>12/12</TD></TR>
+<TR><TD><TT>test_cross3.ps1</TT></TD><TD>0 differences</TD></TR>
+<TR><TD><TT>test_volumes.ps1</TT></TD><TD>0 / 24</TD></TR>
+<TR><TD><TT>test_features.ps1</TT></TD><TD>PASS</TD></TR>
+<TR><TD><TT>test_newfunc.ps1</TT></TD><TD>8/8</TD></TR>
+<TR><TD><TT>smoke_password.ps1</TT></TD><TD>ALL PASSED</TD></TR>
+<TR><TD><TT>smoke_loader_all.ps1</TT></TD><TD>ALL PASSED</TD></TR>
+<TR><TD><TT>test_masks.ps1</TT></TD><TD>84/84, failed 0</TD></TR>
+</TABLE>
+<P><TT>smoke.ps1</TT> sometimes reports BLOCKED on a random module: the antivirus holds a freshly copied exe in <TT>%TEMP%</TT> because the copy does not finish in time. The same modules pass in <TT>test_all</TT> / <TT>test_basic</TT> / <TT>test_masks</TT> and when started by hand.</P>
+<H3>Package for manual tests</H3>
+<P><TT>extractonly-demo.7z</TT>: <TT>loader.exe</TT>, <TT>container.7z</TT> (<TT>taskA</TT> / <TT>taskB</TT> / <TT>common</TT>), eight <TT>.cmd</TT> files, one per scenario, and a README. It unpacks into <TT>out\A</TT>, <TT>out\B</TT>, <TT>out\common</TT> next to the loader; the scenarios enable <TT>FinishMessage</TT>.</P>
+<P>A small thing unrelated to the patch: <TT>%LOCALAPPDATA%</TT> is not expanded in <TT>InstallPath</TT> - the original and the patched module behave the same way, so the demo uses relative paths.</P>
+<H3>Prototype limitations</H3>
+<UL>
+<LI>One <TT>-ExtractOnly</TT> per run; shared files are added by a second run.
+<LI>Solid archives: selecting one folder may unpack the whole block - build the container with <TT>-ms=off</TT>.
+<LI>Dialogs and banners (<TT>_SFXTOOLS</TT>) are not part of this build.
+</UL>
+<H3>Build</H3>
+<PRE class=pre40>
+build_port.cmd x86 LZMA
+build_port.cmd x64 LZMA
+</PRE>
+<P><TT>port_2606\output\7zsd_LZMA.sfx</TT> (272 384) and <TT>7zsd_LZMA_x64.sfx</TT> (337 920).</P>
+<H3>Logging example (<TT>extractonly-demo.7z</TT>)</H3>
+<P>Contents: <TT>loader.exe</TT> (x86), <TT>container.7z</TT> with the folders <TT>office</TT>, <TT>tools</TT>, <TT>media</TT> (each with its own <TT>app.sfx.config.txt</TT>) and <TT>common</TT> (without a config), a <TT>logs</TT> directory, nine <TT>.cmd</TT> files and <TT>README.txt</TT>.</P>
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TH>File</TH><TH>What it does</TH><TH>Log</TH></TR>
+<TR><TD><TT>01-list.cmd</TT></TD><TD>list the folders in a window</TD><TD><TT>logs\list.log</TT></TD></TR>
+<TR><TD><TT>02-list-to-file.cmd</TT></TD><TD>the list into <TT>folders.txt</TT> + console output</TD><TD><TT>logs\list-file.log</TT></TD></TR>
+<TR><TD><TT>10-office.cmd</TT></TD><TD>extract <TT>office</TT></TD><TD><TT>logs\office.log</TT></TD></TR>
+<TR><TD><TT>11-tools.cmd</TT></TD><TD>extract <TT>tools</TT></TD><TD><TT>logs\tools.log</TT></TD></TR>
+<TR><TD><TT>12-media.cmd</TT></TD><TD>extract <TT>media</TT></TD><TD><TT>logs\media.log</TT></TD></TR>
+<TR><TD><TT>13-common.cmd</TT></TD><TD><TT>common</TT> without its own config (path of the loader)</TD><TD><TT>logs\common.log</TT></TD></TR>
+<TR><TD><TT>20-mask.cmd</TT></TD><TD><TT>office</TT> + the mask <TT>docs\*</TT></TD><TD><TT>logs\mask.log</TT></TD></TR>
+<TR><TD><TT>30-show-logs.cmd</TT></TD><TD>show all logs</TD><TD>-</TD></TR>
+<TR><TD><TT>90-clean.cmd</TT></TD><TD>delete <TT>out</TT>, <TT>logs</TT>, <TT>folders.txt</TT></TD><TD>-</TD></TR>
+</TABLE>
+<P>Details:</P>
+<UL>
+<LI><TT>LogFile</TT> is resolved against the module folder and appended on every run; the module does not create the directory, so the <TT>.cmd</TT> files run <TT>md logs</TT>, and a placeholder <TT>logs\readme.txt</TT> is shipped in the archive so the folder exists when started by hand.
+<LI>In the <TT>.cmd</TT> files the log path is written with a doubled backslash (<TT>-LogFile="logs\\office.log"</TT>): the value parser treats <TT>\t</TT> as an escape, a doubled backslash gives a single one.
+<LI><TT>FinishMessage</TT> shows a window after unpacking; for a silent run add <TT>-fm0</TT>.
+<LI>The log contains: the start header with the pid, <TT>[loader]</TT> (which archive), <TT>[extractonly] prefix</TT>, <TT>[cmdline]</TT> (which switches were applied), <TT>[extract] OK</TT>, <TT>[run]</TT>, <TT>[done]</TT>.
+</UL>
+<P>Checked on a clean unpack of the archive: <TT>office</TT> and <TT>tools</TT> are extracted into <TT>out\Office</TT> and <TT>out\Tools</TT>, the logs are created; <TT>common</TT> gives <TT>out\common</TT>; the mask <TT>docs\*</TT> gives only <TT>docs\manual.txt</TT> and <TT>docs\notes.txt</TT>; <TT>-ExtractOnlyList</TT> returns <TT>media [config] / office [config] / tools [config] / common</TT>.</P>
+<H3>Editing the container, and why a GUI archiver "breaks" it</H3>
+<P>Checked on 7-Zip 26.06 (x64), the demo container, <TT>-ExtractOnly=office</TT>.</P>
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TH>What was done to the archive</TH><TH>Method after the edit</TH><TH><TT>loader.exe</TT> (LZMA)</TH><TH><TT>loader-all.exe</TT> (All)</TH></TR>
+<TR><TD>nothing</TD><TD>LZMA:12, 15 blocks</TD><TD>0, 5 files</TD><TD>0, 5 files</TD></TR>
+<TR><TD>"Save" in the GUI with defaults</TD><TD>LZMA2:12, 1 block</TD><TD>8, "Method not supported", 0 files</TD><TD>0, 5 files</TD></TR>
+<TR><TD>removed a file in the GUI</TD><TD>LZMA2:12, 1 block</TD><TD>8, 0 files</TD><TD>0, 5 files</TD></TR>
+<TR><TD>added a file to the root</TD><TD>LZMA2 + LZMA, 2 blocks</TD><TD>0 (the file is outside the scenario)</TD><TD>0</TD></TR>
+<TR><TD>added a file to <TT>office\</TT></TD><TD>LZMA2 + LZMA, 2 blocks</TD><TD>error on the new file, partial unpack</TD><TD>0</TD></TR>
+<TR><TD><TT>repack.cmd</TT> (from <TT>payload\</TT>)</TD><TD>LZMA:12, not solid</TD><TD>0</TD><TD>0</TD></TR>
+</TABLE>
+<P>Reason: 7-Zip 26.06 compresses <TT>.7z</TT> with LZMA2 by default, while the <TT>7zsd</TT> / <TT>7zsd_LZMA</TT> modules are built with LZMA only (plus BCJ/BCJ2/Delta/Copy). Hence "Method not supported" and code 8. When a file is added to an existing LZMA archive, 7-Zip creates the second block already in LZMA2 - the archive becomes mixed and extraction fails on that block (some files do get unpacked).</P>
+<P>What to do about it:</P>
+<UL>
+<LI><TT>loader-all.exe</TT> - the same loader on the <TT>All</TT> module: it reads LZMA, LZMA2, Deflate, PPMd. GUI edits (saving with defaults) do not break it.
+<LI><TT>repack.cmd</TT> - rebuilds <TT>container.7z</TT> from the <TT>payload\</TT> folder with <TT>-m0=lzma -mx=5 -ms=off</TT>. The right way to edit: change files in <TT>payload\</TT>, run <TT>repack.cmd</TT>, check with <TT>40-check.cmd</TT>.
+<LI>If you build the archive in the GUI by hand, choose the LZMA method explicitly (and, for fast partial extraction, disable solid).
+</UL>
+<P>The package has been updated: <TT>payload\</TT> (the unpacked structure for edits), <TT>repack.cmd</TT>, <TT>40-check.cmd</TT> (checks both loaders) and <TT>loader-all.exe</TT> were added.</P>
+<P>Checked on a clean unpack: <TT>payload\office\extra.txt</TT> was added, <TT>repack.cmd</TT> was run, <TT>loader.exe -ExtractOnly=office</TT> extracted 6 files including the new one.</P>
+<H3>Move into the main project (1.8.0.4001, 29.11.2026)</H3>
+<P>6 files were moved from <TT>7zsfx-extractonly</TT> into <TT>7zsfx\port_2606\7zSfxMod\sources</TT>: <TT>7zSfxMod.h</TT>, <TT>7zSfxModInt.h</TT>, <TT>main.cpp</TT>, <TT>cmdline.cpp</TT>, <TT>ExtractEngine.cpp</TT>, <TT>sfxapi.cpp</TT> (+257 / -2 lines in total). The build number was raised: <TT>version.h</TT> (<TT>VERSION_H_REVISION</TT> 4000 -&gt; 4001, EN/RU dates) and <TT>SfxBuild.txt</TT>.</P>
+<P>Important: nmake does not track the dependency of <TT>7zSfxMod.res</TT> on <TT>version.h</TT>, so after changing the number you have to delete <TT>port_2606\Intermediate\*\7zSfxMod.res</TT> and rebuild - otherwise the version resource keeps the old number (checked: the first run produced 1.8.0.4000).</P>
+<P>14 modules were rebuilt (12 standard + 2 "dialog" ones), all 1.8.0.4001. <TT>7zsd_LZMA.sfx</TT> - 272 384, <TT>7zsd_LZMA_x64.sfx</TT> - 337 920.</P>
+<H3>Tests on 4001</H3>
+<TABLE class=tbl border=1 cellSpacing=0 cellPadding=4>
+<TR><TH>Suite</TH><TH>Result</TH></TR>
+<TR><TD><TT>smoke.ps1</TT></TD><TD>ALL PASSED (12/12)</TD></TR>
+<TR><TD><TT>test_all.ps1</TT></TD><TD>13/13, failed 0</TD></TR>
+<TR><TD><TT>test_basic.ps1</TT></TD><TD>12/12</TD></TR>
+<TR><TD><TT>test_cross3.ps1</TT></TD><TD>0 differences</TD></TR>
+<TR><TD><TT>test_volumes.ps1</TT></TD><TD>0 / 24</TD></TR>
+<TR><TD><TT>test_features.ps1</TT></TD><TD>PASS</TD></TR>
+<TR><TD><TT>test_newfunc.ps1</TT></TD><TD>8/8</TD></TR>
+<TR><TD><TT>smoke_password.ps1</TT></TD><TD>ALL PASSED</TD></TR>
+<TR><TD><TT>smoke_loader_all.ps1</TT></TD><TD>ALL PASSED</TD></TR>
+<TR><TD><TT>test_masks.ps1</TT></TD><TD>98/98, failed 0 (14 modules x 7)</TD></TR>
+<TR><TD><TT>test-extractonly.ps1</TT></TD><TD>9/9 on LZMA x86, x64 and on LZMA_Dialogs x86</TD></TR>
+</TABLE>
+<P>The <TT>dist_loader_en\</TT> and <TT>dist_loader_ru\</TT> packages hold 14 modules 1.8.0.4001 each. The archives <TT>7zsd_180_4001_loader_en.7z</TT> (874 373) and <TT>7zsd_180_4001_loader_ru.7z</TT> (983 434) were repacked, <TT>7z t</TT> reports "Everything is Ok", and the module from the archive reports version 1.8.0.4001.</P>
+<P>The documents (<TT>README-build.txt</TT>, <TT>README-loader.md</TT>, <TT>README-antivirus*</TT>, <TT>README-newfunc.md</TT>, <TT>README-password.md</TT>, the READMEs in the packages) are updated to 4001. The demo container was not moved into the project - it stays a separate archive, <TT>extractonly-demo.7z</TT>.</P>
+</BODY></HTML>

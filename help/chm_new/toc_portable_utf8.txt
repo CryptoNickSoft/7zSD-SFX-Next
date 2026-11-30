@@ -1,0 +1,2 @@
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Портативный профиль и реестр">
+<param name="Local" value="portable.html"></OBJECT>

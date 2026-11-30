@@ -1,0 +1,145 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML><HEAD><meta http-equiv="Content-Language" content="en">
+<TITLE>The First Steps Towards The Creation Of SFX Archive</TITLE>
+<META http-equiv=Content-Type content="text/html; charset=Windows-1251">
+<LINK href="misc/styles.css" type="text/css" rel=stylesheet>
+</HEAD>
+<BODY>
+
+<H2>The First Steps To Create SFX Archive *</H2>
+	<p>More And More Users Choose To Install Applications, Self-Extracting Archives (The &quot;SFX Archives&quot;) As Well As The Archiver Prefer To Use The Archiver7-Zip. This is a <b> Free Archiver</b> Is Licensed Under The GNU LGPL If You Are Not Familiar With It Then More Detailed Information Can <a class="ext" target="_blank" href="http://www.7-zip.org/">Be Found At 7-zip</a>. It Has a Higher Compression Ratio And With a Modified SFX Modules Are Available Absolutely Invisible (silent) Installation To Extract The Files Into a Specified Folder To Add Shortcuts In The Start menu And Desktop As Well As Many Other Functions.</p>
+	<p>Scope SFX Archives Is Not Limited To Applications Not Requiring The Installation. You Can Easily Pack Application Packed One Of The Common Installers And Configure The SFX Archive In Such a Way That Would Be After Extraction Was Started Installing The Application With The Required Klyuchami.<br>Esche One Advantage SFX Archives is That In Some Cases They Provide An Opportunity Not Just To Automate And Completely Hide The Process And The Course Of The Installation From The End User. For Example, Consider Packing &quot;<b>Adobe Reader 7.0</b>&quot;. Although The Application Can Be Installed With The Appropriate Keys But Only SFX Archive Can Install Completely Unnoticed.</p>
+	<p><font color="#A82323"><b>Preparations For The Creation Of SFX Archive</b></font></p>
+	<p>If You Just Want To Pack a Folder With Files That No Training Is Required. But The Application May Have To Unpack. In The Case Of &quot;Adobe Reader 7&quot; Used &quot;Install Shield&quot; With &quot;Basic MSI&quot;, All Of Which Are Still Packed Into a &quot;FEAD Optimizer&quot;. The Process Of Extracting The Files Is Beyond The Scope Of This Certificate. Just Say That All The Extracted Files Should Be Placed In One Folder.</p>
+<table>
+<TBODY class="form">
+	<TR>
+		<td class="form"><p>Now You Need To Pack The Contents Of This Folder In The 7z Archive. This Can Be Done Through The &quot;7-Zip File Manager&quot;. By Running It, Go To The Folder In This Case The &quot;Archive&quot;, Which Are Prepared Files &quot;Adobe Reader 7&quot;, Select All The Files And Click <b>Add</b> (Icon In The Form Of Large Green Plus Sign).</p></td>
+		<td class="form"><p><IMG alt="7zip Main" src="misc/7zip_main.png"></p></td>
+	</TR>
+</TBODY>
+</table>
+<table>
+<TBODY class="form">
+	<TR>
+		<td class="form"><p><IMG alt="7zip Parameters" src="misc/7zip_parameters.png"></p></td>
+		<td class="form">
+		<p>In The Resulting Window, Type The Name Of The File (Here &quot;Archive.7z&quot;) And Select:</p>
+		<ul>
+			<li>Format Archive: <b>7z</b>
+			<li>The level Of Compression: <b>Ultra</b>
+			<li>Method Of Compression: <b>LZMA</b>
+		</ul>
+		<p>If You Continue To Plan To Change Your SFX Archive (Add/ Replace/ Delete Files) Then Set:</p>
+		<ul>
+			<li>Block Size: <b>The Size Of The File</b>
+		</ul>
+		<p>But The Latter Option Is Somewhat Reduces The Degree Of Compression But Should Pay For Everything. Therefore, If The Size Of The Archive To Your Main, Leave This Option By Default - <b>Continuum</b>.</p>
+		<p>Then Click <b>Ok</b>. As a Result, Get The File &quot;Archive.7z&quot;, From Which We Need To Do SFX Archive.</p></td>
+	</TR>
+</TBODY>
+</table>
+		<p><font color="#A82323"><b>Configuration file</b></font></p>
+		<p>Now You Need To Create a Configuration File For SFX Archive. It Can Be Done In Notepad In Our Case, It Will Look Like:</p>
+<pre class="pre40">;!@Install@!UTF-8!
+RunProgram="Reader7Rus.msi /qn"
+GUIMode="2"
+;!@InstallEnd@!</pre> 
+		<p>It Looks Difficult But Now All Proyasnitsya.<br>Pervaya And Last Lines Simply Indicate The Beginning And End Of The File Konfiguratsii.<br>Vtoraya line - The Command To Be Executed After Unpacking The Archive. The Team Is In Quotation Marks And Placed After The Parameter '<tt>RunProgram</tt>'.<br>The Third Line Completely.<br>Hides The Dialog Box Raspakovki.Sohranite Configuration File (Mandatory In The <b>UTF-8</b>) Under The Name &quot;config.txt&quot; In The Folder Where The &quot;Archive.7z&quot;, And Proceed To Final Stage Of Creating SFX Archive.</p>
+		<p><font color="#A82323"><b>Create SFX archive</b></font></p>
+		<p>Copy the module &quot;7ZSD_LZMA.sfx&quot; in the folder with the files &quot;Archive.7z&quot; and &quot;config.txt&quot; (eg, &quot;C:\7z_test&quot;).</p>
+		<p>Now When aFolder Contains All Three Files (&quot;Archive.7z&quot;, &quot;config.txt&quot; And &quot;7ZSD_LZMA.sfx&quot;), Run From The Command line TheFollowing Command (The Order OfThe Files In The Command Required):</p>
+<pre class="pre40">COPY /b 7ZSD_LZMA.sfx + config.txt + Archive.7z AdobeReader7.exe</pre>
+		<p>A Moment Later, The Folder Will Appear SFX Archive - File &quot;AdobeReader7.exe&quot;. Its Launch Will Make Unpacking The Archive Into a Temporary Folder, Run The Command From The Configuration File And The Installation Is Complete Removal Of The Temporary Folder.</p>
+		<p><font color="#A82323"><b>&nbsp;&nbsp;&nbsp; <A id="rem">Note</A></b></font>: If You Are Not Familiar With The Work In The Console You Should Consider The Following: </p>
+<ul>
+	<li>Team Needs To Execute From a Folder With The Specified Faylami.Dlya.<br>This Press [Win+R], Type <b>cmd /k</b> And Press [Enter].<br>Then In The Console Window <b>cd put_k_papke_s_faylami</b> (eg, <b>cd C:\7z_test</b>) And Press [Enter].<br>And Only Now Enter The Above Command line.
+	<li>If The Path And/Or File Name Has Spaces That Such Names And/Or Puti_imena Must Be Enclosed In Quotes.
+</ul>
+		<p><A id="icon"></A><font color="#A82323"><b>Changing Icons 7z SFX Archive.</b></font></p>
+		<p>The Purpose Of The Replacement Of Icons Is To Have Your Own Icon To Be Displayed In The Dialog Boxes SFX Archive Taskbar As Well As In The Windows Shell. The Following Shows The Mapping File (&quot;Install Total Commander&quot;) With a Modified Icon From The Example Number 6 Of This Reference.</p>
+<table>
+<TBODY class="form">
+	<TR>
+		<td class="form"><p><IMG alt="Veiw TC" src="misc/Example6_BeginPrompt.png"></p></td>
+		<td class="form"><p><IMG alt="Veiw TC" src="misc/Change_icon0.png"></p></td>
+	</TR>
+</TBODY>
+</table>
+		<p><b>IMPORTANT!</b> To Change The Icon Can Only Have Uncompressed UPX Module. Below We Describe The <A href="#upx" class="int">Compression Modulus</A>.</p>
+		<p>In This Short Tutorial, We Use &quot;<a href="http://www.angusj.com/resourcehacker/" target="_blank" class="ext">Resource Hacker</a>&quot; (541 Kb). Its Russian Version Can Be Found On The Internet.</p>
+<table>
+<TBODY class="form">
+	<TR>
+		<td class="form"><p><IMG alt="Change icon 1" src="misc/Change_icon1.png"></p></td>
+		<td class=form><p>Download Unpack Zip Archive And Run The Program &quot;Resource Hacker&quot;. Drag And Release The Module In The Program Window Or Use The Key Combination [<b>CTRL+O</b>], To Select a Module. Expand <b>Icon Group</b>, Then The Node <b>101</b> And Then <b>0</b>, As Shown Below.</p>
+		<p>You Will See Icons That Are In The Module. Now We Replace Them With Your Own Icons. Click The Actions <b>Menu</b>, And Select The <b>Move icon...</b>. Appears Below The Image Window.</p></td>
+	</TR>
+</TBODY>
+</table>
+<table>
+<TBODY class="form">
+	<TR>
+		<td class="form"><p>Click <b>Open a new icon...</b>, Select The Icon You Would Like To See In The Dialog SFX Archive. Left In The Window You See a New Icon On The Right - The Old Replace The Icon In The Module. Click The<b> Move</b>. </p></td>
+		<td class="form"><p><IMG alt="Change icon 2" src="misc/Change_icon2.png"></p></td>
+	</TR>
+</TBODY>
+</table>
+<table>
+<TBODY class="form">
+	<TR>
+		<td class="form"><p><IMG alt="Change icon 3" src="misc/Change_icon3.png"></p></td>
+		<td class="form"><p>Press The Key Combination [<b>CTRL+S</b>], To Save The Module With Changed Icons. By default, The &quot;Resource Hacker&quot; Uses For The New File The Original Name Of The Source File But Renames The Ooriginal File By Adding His Name To &quot;<b>_original</b>&quot;.</p>
+		<p>Note That The New Icon Has Six Instead Of Two Formats In The Source Module. It Is Just a Couple Sizes 16x16 And 32x32, And Even One. Remaining Before The Above Operations To Replace The Icons Can/Should Be Removed By Any Editor Icons.Only Increase The Size Of The Module. This Icon Is Mentioned In the Eexample Number 4 &quot;Media Player Classic&quot; Has Ten Formats, And Its Size Is 139Kb!!! Windows, If Necessary, Their Own &quot;Will&quot; And Displays The Missing Format (eg, 48x48), As Shown InThe <A href="#icon" class="int">Right Figure</A> In The Beginning Of This Section.</p></td>
+	</TR>
+</TBODY>
+</table>
+		<p>Ready! Now all Your SFX Archives Created With The New Module Will Have Your Chosen Icon.</p>
+		<p id="upx"></A><font color="#A82323"><b>Compression Module</b></font></p>
+		<p>To Further Reduce The Size Of SFX Archive Can Compress Module Free Utility <a class="ext" target="_blank" href="http://upx.sourceforge.net/">UPX</a>. However SFX Archives Created With The Help Of Compressed Modules Can Cause False Triggering Of Some Antivirus ProgramsAs You Are Now Warned.</p>
+		<p>If You Decide To Compress The Module, And UPX-Q And Change Its Icon Then Compress The Module Is Necessary Only After The Change Of Icons. The Reverse Sequence Of Operations (First Contraction And Then Change Icons) Can Not Be TK. Lead To The Creation Of Unworkable Module And Based On It To SFX Archives.</p>
+		<p>UPX-Compression Reduces The Size Of The Module Is Approximately Two Times. To Do So, To Advance To Download And Unpack UPX Was In The Same Folder With The Packaging of The Module. From a Command Prompt:</p>
+<pre class="pre40">upx --best 7ZSD_LZMA.sfx</pre>
+		<p>As a Result, You Will Receive a Compressed Module. Enough To Do It Once, And Continue To Use Compressed Modules.</p>
+<p><font color="#A82323"><b>&nbsp;&nbsp;&nbsp; <A id="rem0">Note</A></b></font><A id="rem1">:</a> see. <A href="#rem" class="int">Here</A>.</p>
+<p>&nbsp;</p>
+		<p><A id="repack"></A><font color="#A82323"><b>Changing The Existing SFX Archive</b></font></p>
+		<p>Sometimes There Is a Desire To See HowTo Place a &quot;Stranger&quot; SFX Archive, Or The Need To Alter It To Add New Commands, Or Simply Change The Appearance Of His Dialogs. If You Need Only a Configuration File That Can Be Drawn From The SFX Archive With The Key '<A href="switches.html#sfxconfig" class="int">-sfxconfig</A>'.</p>
+<table>
+<TBODY class="form">
+	<TR>
+		<td class="form"><p>A Versatile Tool Is The &quot;7z SFX Archive splitter&quot; (Link To The <A href="download.html" class="int">Download Page</A>). Drag The Icon &quot;7z SFX Archive Splitter&quot;-a Necessary SFX Archive (For Example, All The Same &quot;AdobeReader7.exe&quot;) Or Select It Using The &quot;Browse Button&quot; (As Indicated By The Cursor On The Picture). Then Check All Components Of SFX Archive (Or Only Necessary) And Click <b>OK</b>. In The Folder With &quot;AdobeReader7.exe&quot; Will Have 3 Files With The Name SFX Archive (AdobeReader7), And Extensions .sfx (SFX Module), .txt (Configuration File), .7z (7z Archive).</p></td>
+		<td class="form"><p><IMG alt="Splitter" src="misc/Splitter.png"></p></td>
+	</TR>
+</TBODY>
+</table>
+		<p>Now You Can Make All the Necessary Modification Of Files.</p>
+		<p>If You Want To Add/ Replace/ Delete Files In The 7z Archive You May Encounter An Error Like &quot;Not supported&quot;. It Occurs If The 7z Archive Is Solid (Continuous) Archive, ieIt was Ceated With The Parameter Block Size Other <b>Other Than By File Size</b> (See. Above). (In Older Versions Of The 7-Zip Archiver, Archive To Create A Separate Solid Option <b>Create Solid Archive</b>.) There Is Only One Way Out - To Remove All The Contents Of The Archive To A Temporary Folder To Make Changes In It And Then Pack Everything Back Into 7z Archive As Described Above.</p>
+		<p>Suppose You Want To Add a Dialog Box With The Message Of The Completion Of Installation And With a Timer For 10 Seconds. The Configuration File Should Look Like:</p>
+<pre class="pre40">;!@Install@!UTF-8!
+RunProgram=&quot;fm10:Reader7Rus.msi /qn&quot;
+GUIMode=&quot;2&quot;
+FinishMessage=&quot;Adobe Reader 7 Installed!&quot;
+;!@InstallEnd@!</pre> 
+		<p>After Making Changes To The Configuration File Could Be Packing All 3 Files Again In SFX Archive But... SFX Archive Can Not Display The Prescribed Message TK. Version Of The Module Used For Packaging Source File May Be Older (Or Even The <i>Original SFX 7-Zip Archiver</i>) And Just Do Not Support The New Features Described In This Paper.</p>
+		<p>It Is Better To Always Use The Latest Version Of The Modified Module In Order To Avoid Similar Mistakes. However, There Are Arguments And &quot;For&quot; The Use Of &quot;Alien&quot; Module:</p>
+<ul>
+	<li>The Module Is Already At The Desired Icon
+	<li>Module Size Is Less Than TK. May Already Compressed UPX-ohm
+	<li>&quot;Copyright&quot; In The Module Resources Are Aligned With The Specific Content Of SFX Archive 
+	<li>Simple Laziness Or Ignorance Of How To Do It All Yourself (Although Much Had Already Been Explained Above) <img src="misc/wink.gif" alt="" class="inlineimg">
+</ul>
+<table>
+<TBODY class="form">
+	<TR>
+		<td class="form"><p><IMG alt="Version" src="misc/Version.png"></p></td>
+		<td class="form"><p>If These Arguments Are Outweighed By At Least Know The Version Of The Module Using The Key '<A href="switches.html#sfxversion" class="int">--sfxversion</A>'.<br>Pay Attention To The Two &quot;dash&quot; In Front Of The Key! In Older Versions Of The Module Is Supported Only Write Key.</p>
+		<p>Now Check The Possibility Of This Version Of The Module In The <A href="history_b.html" class="int">History Of The Changes</A>, You Will See That The Parameter '<tt>FinishMessage</tt>' Appeared Only In The Assembly 457, And The Timer For Him (The Prefix '<tt>fmX</tt>') In General Only In The Assembly 549!</p>
+		<p>Only Then Take a Decision About The Use Of &quot;alien&quot; Module In Your SFX Archive.</p>
+	</TR>
+</TBODY>
+</table>
+<p>Now You Know All About Creating 7z SFX Archives! Well, Or Almost All <img src="misc/smile.gif" alt="" class="inlineimg">.</p>
+<p>* When Writing This Section, Reference Materials Used In The Article &quot;<A href="http://oszone.net/display.php?id=3171#7zip" target="_blank" class="ext">Create SFX Archive</A>&quot; From <A href="http://oszone.net/" target="_blank" class="ext">OSZone</A>, Author Is Vadim Sterkin aka <A href="http://forum.oszone.net/member.php?userid=22202" target="_blank" class="ext">Vadikan</A>, With His Kind Consent.</p>
+<p>&nbsp;</p>
+</BODY></HTML>

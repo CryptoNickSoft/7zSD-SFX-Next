@@ -1,0 +1,524 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML><HEAD><meta http-equiv="Content-Language" content="en">
+<TITLE>Settings Configuration File</TITLE>
+<META http-equiv=Content-Type content="text/html; charset=Windows-1251">
+<LINK href="misc/styles.css" type="text/css" rel=stylesheet>
+</HEAD>
+<BODY>
+
+<H2>Settings Configuration File</H2>
+<ul>
+	<li><p>The Parameter Names Are Case-Sensitive.
+	<li><p>Most Parameters Can Be Used As a Command-line Parameters When Launching SFX Archive. Exceptions Are These Multiple Parameters:<br>
+	<p><tt>AutoInstall<br>AutoInstallX<br>Delete<br>DeleteX<br>RunProgram<br>Shortcut<br>ShortcutX</tt></p>
+	<p>Parameters of The Same Name in The Configuration File When It Will Be Reassigned (The Parameters In The Command line Take Precedence), Missing - Will Be Added. Possible Recording Parameters In The Command line:</p>
+<pre>sfx.exe -InstallPath=&quot;%ProgramFiles%\\IEPro&quot;
+sfx.exe -SetEnvironment=&quot;Var1=E:\\totalcmd&quot; -SetEnvironment=&quot;Var2=%%T\\&quot;
+sfx.exe -FinishMessage=&quot;new_finish_message&quot;
+sfx.exe -InstallPath=&quot;%Path7z%\\7zSFX_Tools&quot; -FinishMessage=&quot;7z SFX Tools Installed!&quot; -ai -gm2 -fm20
+</pre>
+</ul>
+<TABLE><TBODY class="main">
+	<TR>
+		<TH class="main" width="276"><P>Parameter=&quot;Value&quot;</P></TH>
+		<TH class="main"><P>Description Of Parameters And Valid Values</P></TH></TR><TR>
+		<TH class="main" colSpan=2><P>Unpacking / Execution (Command and Path)</P></TH></TR>
+	<TR id="AutoInstall">
+		<TD class="main"><P><B><tt>AutoInstall</tt>=&quot;command_auto_install&quot;</B></P></TD>
+		<TD class="main"><P>Command To Perform (Multiple). There Are Two Modes - Normal Runs Of '<tt>RunProgram</tt>' Or '<tt>ExecuteFile</tt>', And Startup Of '<tt>AutoInstall</tt>'.</P>
+		<P>Unattended Setup Mode Can Be Invoked In Two Ways:</P>
+<UL>
+	<LI>Specified on The Command line Switch <A href="switches.html#ai">'-ai'</A>
+	<LI>By Clicking &quot;Yes/OK&quot; In The Box'<tt>BeginPrompt</tt>' (If Any Shown) Together With [Shift]
+</UL>
+		<P>Without The Above Manipulation '<tt>RunProgram</tt>' Or '<tt>ExecuteFile</tt>'.</P>
+		<P>Possible <A href="configinfo.html#vars" class="int">Variables</A>, Processed By The Module as Well as <A href="configinfo.html#paths" class="int">Relative</A> Paths. Writing Like '<tt>RunProgram'</tt></P></TD></TR>
+	<TR id="AutoInstallX">
+		<TD class="main"><P><B><tt>AutoInstallX</tt>=&quot;command_auto_install&quot;</B></P></TD>
+		<TD class="main"><P>Where X - Letter Variants. As The Letters X Allowed [0...9], [A...Z], [a...z]. Command To Perform (Multiple).<br>You Can Specify In The Configuration File Options For Up To 62 Automatic Settings That You Can Choose From a Command line Specifying The Key <A href="switches.html#aiX">'-aiX'</A>.</P>
+		<P>If You Plan To Use Several Versions Unattend Letters '<tt>AutoInstallX</tt>'-ax Can Assign Any Oven Order. In This Case Each Of '<tt>AutoInstallX</tt>' Multiple. For Example, '<tt>AutoInstall3</tt>' Can Be Any Number Like '<tt>AutoInstall7</tt>' Or '<tt>AutoInstall0</tt>'.</P>
+		<P>Possible <A href="configinfo.html#vars" class="int">Variables</A>, Processed By The Module as Well as <A href="configinfo.html#paths" class="int">Relative</A> Paths. Writing Like '<tt>RunProgram'</tt></P></TD></TR>
+<TR id="Delete">
+		<TD class="main"><P><B><tt>Delete</tt>=&quot;file_or_folder_name&quot;</B></P></TD>
+		<TD class="main"><P>The Command Deletes The Specified File Or Folder After Installation (Multiple).<BR>If This Name Is a Folder Then It Will Be Removed Along With All Its Contents.</P>
+		<p>Attention! Be Careful Not To Specify Something Like &quot;C:\Windows&quot; <img src="misc/wink.gif" alt="" class="inlineimg">.</p>
+		<P>Possible <A href="configinfo.html#vars" class="int">Variables</A>, Processed By The Module as Well as <A href="configinfo.html#paths" class="int">Relative</A> Paths. The Current Folder When You Run Commands '<tt>Delete</tt>' Is The Folder Is Located In SFX Archive.</P>
+		<p>Executing The Parameter '<tt>Delete</tt>' Can Be Changed By The Prefix <A href="prefixes.html#delX">'delX'</A>.
+		</TD></TR>
+	<TR id="DeleteX">
+		<TD class="main"><P><B><tt>DeleteX</tt>=&quot;file_or_folder_name&quot;</B></P></TD>
+		<TD class="main"><P>Where X - Lit Automatically Install The Appropriate Version ('<tt>AutoInstallX</tt>'). As The Letters X Allowed [0...9], [A...Z], [a...z]. The Command Deletes The Specified File Or Folder After Installation (Multiple).</P>
+		<P>If This Name Is a Folder Then It Will Be Removed Along With All Its Contents.</P>
+		<P>Possible <A href="configinfo.html#vars" class="int">Variables</A>, Processed By The Module as Well as <A href="configinfo.html#paths" class="int">Relative</A> Paths. The Current Folder When You Run Commands '<tt>DeleteX</tt>' Is The Folder Is Located In SFX Archive.</P>
+		<P>The Syntax Is Similar To The Command '<tt>Delete</tt>'.</P>
+		<P>If Automatic Installation Does Not Specify a Remote Will Be Used By The Default Option That Is, '<tt>Delete</tt>'. For Example Created SFX Archive With The Configuration File Contains The Following Entries:</P>
+<pre class="pre40">RunProgram=&quot;setup.exe&quot;
+AutoInstall=&quot;setup.exe /S&quot;
+AutoInstall1=&quot;setup1.exe /S&quot;
+AutoInstall2=&quot;setup2.exe /S&quot;
+AutoInstall3=&quot;setup3.exe /S&quot;
+Delete=&quot;%%T\\Help_en.chm&quot;
+Delete1=&quot;%%T\\Help_ru.chm&quot;
+Delete2=&quot;%%T\\Help_ua.chm&quot;</pre>
+		<P>After Running This SFX Archive:</P>
+<UL>
+	<LI>Without Keys - Work Setting '<tt>Delete</tt>'
+	<LI>No Keys To Holding Down [Shift] - Work Setting '<tt>Delete</tt>'
+	<LI>With The Key '<tt>-ai1</tt>' - Work Setting '<tt>Delete1</tt>'
+	<LI>With The Key '<tt>-ai2</tt>' - Work Setting '<tt>Delete2</tt>'
+	<LI>With The Key '<tt>-ai3</tt>' - Work Setting '<tt>Delete</tt>'
+	<LI>With The Key '<tt>-ai12</tt>' - Will Work Options '<tt>Delete1</tt>' And '<tt>Delete2</tt>'
+	<LI>With The Key '<tt>-ai13</tt>' - Work Setting '<tt>Delete1</tt>'
+	<LI>With The Key '<tt>-ai123</tt>' - Will Work Options '<tt>Delete1</tt>' Or '<tt>Delete2</tt>'
+</UL>
+		<p>Implementation Of The Parameter '<tt>DeleteX</tt>' Can Be Changed By The Prefix <A href="prefixes.html#delX">'delX'</A>.
+		</TD></TR>
+	<TR id="Directory">
+		<TD class="main"><P><B><tt>Directory</tt>=&quot;path_to_command&quot;</B></P></TD>
+		<TD class="main"><P>The Path To The Folder Command Execution '<tt>RunProgram</tt>' (Not To Be Confused With The Current Folder). <i>Parameter Of The Original SFX Module Archiver 7-Zip.</i></P>
+		<P>Can Be Used Only For The First '<tt>RunProgram</tt>'. Possible <A href="configinfo.html#vars" class="int">Variables</A>, Processed By The Module as Well as <A href="configinfo.html#paths" class="int">Relative</A> Paths. Parameter Is Optional T K. Path And The Command Can Be Specified Directly In The '<tt>RunProgram</tt>'. Example:</P>
+<pre class="pre40">RunProgram=&quot;notepad.exe&quot;
+Directory=&quot;C:\\Windows\\system32\\&quot;</pre>
+		<p>Amount</p>
+<pre class="pre40">RunProgram=&quot;C:\\Windows\\system32\\notepad.exe&quot;</pre>
+</TD></TR>
+		<TR id="ExecuteOnLoad">
+		<TD class="main"><P><B><tt>ExecuteOnLoad</tt>=&quot;command_for_executing&quot;</B></P></TD>
+		<TD class="main"><P>Command To Run (Multiple). It Is Executed Right After The SFX Starts, Both In The Normal Mode ('<tt>RunProgram</tt>' Or '<tt>ExecuteFile</tt>') And In The Automatic Mode ('<tt>AutoInstall</tt>'). Module Variables And <A href="configinfo.html#paths" class="int">Relative</A> Paths Are Allowed. The Syntax Is The Same As For '<tt>RunProgram</tt>'.</P></TD></TR>
+	<TR id="PreExtract">
+		<TD class="main"><P><B><tt>PreExtract</tt>=&quot;command_for_executing&quot;</B></P></TD>
+		<TD class="main"><P>Command To Run (Multiple). It Is Executed After The '<tt>BeginPrompt</tt>' Dialog Is Shown, But Before The Archive Is Extracted. Not Executed In The Literal (Automatic) Mode. Module Variables And <A href="configinfo.html#paths" class="int">Relative</A> Paths Are Allowed. The Syntax Is The Same As For '<tt>RunProgram</tt>'.</P></TD></TR>
+<TR id="ExecuteFile">
+		<TD class="main"><P><B><tt>ExecuteFile</tt>=&quot;command_for_executing&quot;</B></P></TD>
+		<TD class="main"><P>Command For Execution. <i>Parameter Of The Original SFX Module Archiver 7-Zip.</i></P>
+		<P>Possible <A href="configinfo.html#vars" class="int">Variables</A>, Processed By The Module as Well as <A href="configinfo.html#paths" class="int">Relative</A> Paths. Writing Like '<tt>RunProgram</tt>' Except The Keys For The Executable File Which It Can Not Be. If Necessary, The Keys For The Executable File Are Substituted Into The '<tt>ExecuteParameters</tt>'.</P></TD></TR>
+	<TR id="ExecuteParameters">
+		<TD class="main"><P><B><tt>ExecuteParameters</tt>=&quot;keys_command&quot;</B></P></TD>
+		<TD class="main"><P>Keys To The Team Performance '<tt>ExecuteFile</tt>'. <i>Parameter Of The Original SFX Module Archiver 7-Zip.</i></P>
+		<P>Parameter '<tt>ExecuteParameters</tt>' Is Optional, He Needed Only In Case If You Want To Send Something In The Command line For '<tt>ExecuteFile</tt>'.</P></TD></TR>
+	<TR id="InstallPath">
+		<TD class="main"><P><B><tt>InstallPath</tt>=&quot;path_to_extract&quot;</B></P></TD>
+		<TD class="main"><P>Specifies The Path To Use To Unpack. If '<tt>InstallPath</tt>' It (Referring To The Lack Of The Parameter '<tt>InstallPath</tt>' In The Configuration File Or InstallPath=&quot;&quot;, Or Erase The Path In The Box After You Start Editing The File), Then Unpacking Is a Temporary Location Which Will Be Removed After Extraction And Perform All The Installation Instructions.</P>
+		<P>Possible <A href="configinfo.html#vars" class="int">Variables</A>, Processed By The Module (Except For %%T, And The Variables Defined Parameters '<tt>SetEnvironment</tt>', If They Use %%T). You Must Use Double Backslashes In The Paths. Example:</P>
+<pre class="pre40">InstallPath=&quot;C:\\Windows\\system32\\test&quot;
+InstallPath=&quot;%PROGRAMFILES%\\test&quot;</pre>
+		<P>Feasible With <A href="configinfo.html#paths" class="int">With Respect To The</A> Path. Current Folder, The Folder From Which The Program Was Launched SFX Archive. Example:</P>
+<pre class="pre40">InstallPath=&quot;test&quot;</pre>
+		<p>Create a Folder Named &quot;test&quot; In The Program Folder From Which You Launched SFX Archive And Unpacking It Happen,</p>
+<pre class="pre40">InstallPath=&quot;.&quot;</pre>
+		<p>Make Unpacking Directly Into The Folder From Which The Program Was Launched SFX Archive And
+<pre class="pre40">InstallPath="%%S"</pre>
+		<p>Make Unpacking Directly Into The Folder Where The SFX Archive.</p>
+		<p>If You Create a Folder, Or Unzip The Archive To Storage Media (eg CD-ROM) Can Not -You'll See An Error.</p>
+		<P>If You Just Need To Unzip The Archive, '<tt>InstallPath</tt>' Must Be Present In The Configuration File. This And '<tt>RunProgram</tt>', And '<tt>ExecuteFile</tt>' Should Be Absent And '<tt>AutoInstall</tt>' And '<tt>AutoInstallX</tt>' Either Absent Or Present But Should Not Be Running ([Shift]-Ohm Or From The Command line). Otherwise, It Will Run An Executable File From '<tt>RunProgram</tt>', '<tt>ExecuteFile</tt>', '<tt>AutoInstall</tt>' Or '<tt>AutoInstallX</tt>'. Installation Folder With The Unpacked Data In Any Case, DO NOT REMOVE.</P></TD></TR>
+	<TR id="OverwriteMode">
+		<TD class="main"><P><B><tt>OverwriteMode</tt>=&quot;x&quot;</B></P></TD>
+		<TD class="main"><P>A Set Of Flags Defining The Mode Overwrite Files Where &quot;x&quot; Number Is The Sum Of Numerical Values Of Flags Or The Expression &quot;2+8&quot;. The Order Of Numerical Values In The Expression Can Be Any (Always In quotes).</P>
+<UL>
+	<LI>0 - Overwrite All Files (Default)
+	<LI>1 - Do Not Overwrite Existing Files
+	<LI>2 - Overwrite Only The Files That Are Older Than The Archive/Install<br>&nbsp;
+	<LI>8 - To Skip The File Is Locked System
+</UL>
+		<P>From The Values 0, 1, 2 Only Use One But It Can Be Combined With The Flag Of 8 On The Same Principle As In <A href="#GUIFlags">'GUIFlags'</A>.</P>
+		<P>This Option Can Be Overridden From The Command Line Switch <A href="switches.html#omX">'-omX'</A>.</P></TD></TR>
+	<TR id="PasswordTitle">
+		<TD class="main"><P><B><tt>PasswordTitle</tt>=&quot;new_title&quot;<br>&nbsp;</B></P></TD>
+		<TD class="main"><P>Changes The Title Of The Password Dialog. By Default The Name Of The SFX Archive Without An Extension Is Used.</P>
+		<P>The Dialog Is Always Shown When The Source 7z Archive Is Encrypted.</P>
+		<P>The Window Can Be Suppressed From The Command Line Only With The Switch <A href="switches.html" class="int">'-pX'</A>.</P></TD></TR>
+	<TR id="PasswordText">
+		<TD class="main"><P><B><tt>PasswordText</tt>=&quot;text&quot;</B></P></TD>
+		<TD class="main"><P>Shows The Text Above The Password Edit Box (Default &quot;Enter Password&quot;).</P></TD></TR>
+<TR id="RunProgram">
+		<TD class="main"><P><B><tt>RunProgram</tt>=&quot;command_executing&quot;</B></P></TD>
+		<TD class="main"><P>Command To Perform (Multiple). <i>Parameter Of The Original SFX Module Archiver 7-Zip.</i></P>
+		<P>Contains The Name Of The Executable File. Optionally Contains The Path To The Executable File (Possible <A href="configinfo.html#vars" class="int">Variables</A>, Processed Module And <A href="configinfo.html#paths" class="int">Relative</A> Path), Prefixes And Keys For The Executable.<br>Fayla.Naprimer:</P>
+<pre class="pre40">RunProgram=&quot;notepad.exe&quot;
+RunProgram=&quot;C:\\Windows\\system32\\notepad.exe&quot;
+RunProgram=&quot;fm0:nowait:7z_RU.chm&quot;
+RunProgram=&quot;\&quot;%%T\\Reader7Rus.msi\&quot; /qn&quot;
+RunProgram=&quot;hidcon:fm0:\&quot;%%S\\install.cmd\&quot; /Q&quot;</pre>
+		<P>In Two Recent Cases In The Presence Of Keys For The Executable, <b>File Path And Name Of The Executable Program</b> Are Additional Quotes. Prefixes And The Keys To The Executable File While In An Additional quotes Are Not Included.</P></TD></TR>
+	<TR id="SelfDelete">
+		<TD class="main"><P><B><tt>SelfDelete</tt>=&quot;1&quot;</B></P></TD>
+		<TD class="main"><P>Removes SFX Archive At The End Protsessa.<BR> Configuration File Only Valid Value &quot;1&quot;, Others Are Ignored. This Option Works Only In Case If You Run SFX File Was Produced From The Hard Disk. For Other Devices (CD-ROM Diskette Flash Network Drives, etc.) - Ignored.</P>
+		<P>This Option Can Be Overridden From The Command line Switch <A href="switches.html#sdX">'-sdX'</A>.</P></TD></TR>
+	<TR id="SetEnvironment">
+		<TD class="main"><P><B><tt>SetEnvironment</tt>=&quot;<tt>variable</tt>=<tt>string</tt>&quot;</B></P></TD>
+		<TD class="main"><P>Equip Variable (Multiple).</P>
+		<P><B>'<tt>variable</tt>'</B> - The Variable Name Which Must Not Coincide With The Names Of <A href="configinfo.html#vars" class="int">Variables</A>, Processed By. Variables Module Is Not Case Sensitive.</P>
+		<P><B>'<tt>string</tt>'</B> - Variable. Possible <A href="configinfo.html#vars" class="int">Variables</A>, Handled By a Module That Can Be Part Of a '<tt>string</tt>'.</P>
+		<P>Examples Writing:</P>
+<pre class="pre40">SetEnvironment=&quot;Var1=E:\\totalcmd&quot;
+SetEnvironment=&quot;Var2=E:\\totalcmd\\&quot;
+SetEnvironment=&quot;Var3=\&quot;E:\\totalcmd\&quot;&quot;
+SetEnvironment=&quot;Var4=\&quot;E:\\totalcmd\\\&quot;&quot;
+SetEnvironment=&quot;TC=\&quot;%ProgramFiles%\\totalcmd\&quot;&quot;
+SetEnvironment=&quot;Var5=%%S\\TOOLS\\Total Commander&quot;
+SetEnvironment=&quot;PathTC=%ProgramFiles%\\totalcmd&quot;
+SetEnvironment=&quot;Var7=%PathTC%\\&quot;
+SetEnvironment=&quot;Var8=\&quot;%PathTC%\&quot;&quot;
+SetEnvironment=&quot;Timer=30&quot;</pre>
+		<P>After Creating a Variable It Can Be Used as Such:</P>
+<pre class="pre40">AutoInstall=&quot;hidcon:cmd /c copy rdm.txt %Var2%DOC&quot;
+RunProgram=&quot;cmd /c xcopy \&quot;%%T\&quot; %TC% /s /e /i /y&quot;
+RunProgram=&quot;fm%timer%:hidcon:cmd /c echo&quot;
+AutoInstall2=&quot;cmd /c xcopy Lang \&quot;%Var8%Lang\&quot; /s&quot;
+AutoInstall2=&quot;hidcon:cmd /c copy ReadMe.txt %Var8%&quot;
+AutoInstall2=&quot;hidcon:cmd /c copy Hist.txt %VAR8%&quot;
+AutoInstall2=&quot;hidcon:cmd /c copy Keyb.txt %var8%&quot;</pre>
+		<P>Created Variables Can Be Used As Parameters Of The Module And In Other Programs (. Cmd. Bat Files) Running From The Module.</P></TD></TR>
+<TR id="Shortcut">
+		<TD class="main"><P><B><tt>Shortcut</tt>=&quot;<tt>type</tt>,{<tt>src_file_path</tt>},<br>{<tt>command_line_for_file</tt>},<br>{<tt>folder_for_shortcut</tt>},{<tt>decription</tt>},<br>{<tt>shortcut_name</tt>},{<tt>working_directory</tt>},<br>{<tt>icon_file</tt>},{<tt>icon_index</tt>}&quot;</B></P></TD>
+		<TD class="main"><P>Team Create a Shortcut For (Multiple).</P>
+		<P>Each Parameter Except For '<tt>type</tt>', Must Be Enclosed In Braces Parameters Separated By Commas. Required Parameters Are Only The '<tt>type</tt>' And '<tt>src_file_path</tt>'. If a Parameter Is a Label Does Not Need - Use Empty Curly Brackets '{}'. Unused Parameters After Last Used May Be Omitted.</P>
+		<p>Only Variables Of Module %CommonDesktop%, %CommonDocuments%, %MyDocuments%, %MyDocs%, %UserDesktop%, %%M, %%S And %%T, As Well As User-Defined Variables In The Parameters '<tt>SetEnvironment</tt>', Disassembled And Substituted (To Be Substituting The Value Of These Variables) In All Command Parameters '<tt>Shortcut</tt>'. But In Reality They Can/Should Be Used Only Three Parameters: '<tt>src_file_path</tt>', '<tt>working_directory</tt>' And '<tt>icon_file</tt>'.</p>
+		<P>Ways In The Parameters In Quotation Marks Are Not Necessary But Do Not Forget About The Double Backslashes.</P>
+		<P>If You Need To Specify Somewhere Brace (Such as '<tt>decription</tt>') Use a Double ie. {&quot;This Is a Description Of The {{Brackets}}&quot;} Gives The Result &quot;This Is a Description Of The {Brackets}&quot;.</P>
+		<P><B>'<tt>type</tt>'</B> One Or Two-Character Field That Can Take The Following Values:</P>
+<UL>
+	<LI>D - Creates Shortcut On The Desktop
+	<LI>S - Creates Shortcut In The &quot;Start&quot; Menu
+	<LI>P - Create a Shortcut In The &quot;Start Menu-&gt;Programs&quot;
+	<LI>T - Creates Shortcut In The &quot;Startup&quot; Folder
+</UL>
+		<P>Labels Are Created For All Users. To Create a Shortcut For The Current User To The Specified Character Should Add 'u' ie. Shortcut=&quot;Du,{cmd.exe}&quot; Will Create a Shortcut On The Desktop Of The Current User.</P>
+		<P><B>'<tt>src_file_path</tt>'</B> - The Name (Or Path And File Name) File For Which You Need To Create a Shortcut.</P>
+		<P><B>'<tt>command_line_for_file</tt>'</B> - Command-line Switches To Run This File.</P>
+		<P><B>'<tt>folder_for_shortcut</tt>'</B> - The Folder Where The Shortcut Will Be Created, Ie. Shortcut=&quot;Pu,{cmd.exe},{/?},{test}&quot; Will Create In The &quot;Start Menu -&gt; Programs&quot; Folder Of The Current User &quot;test&quot;, and In It a Label With The Name &quot;cmd.lnk&quot; And Startup Options &quot;cmd.exe /?&quot;.</P>
+		<P><B>'<tt>description</tt>'</B> - Description Tag.</P>
+		<P><B>'<tt>shortcut_name</tt>'</B> - The Label Name WITHOUT EXPANSION. If Not Specified - Using The Source File Name To Which Is Added.Lnk. Te. Shortcut=&quot;P,{cmd.exe},{/?},{test},{Run cmd},{Run Command Line Help}&quot; Will Create In The &quot;Start Menu -&gt; Programs&quot; Folder For All Users &quot;test&quot;, And In Her Label With The Name &quot;Run Command Line Help.lnk&quot; And Startup Options &quot;cmd.exe /?&quot;</P>
+		<P><B>'<tt>working_directory</tt>'</B> - Working Folder Program (I.?. Current To It During Startup). In The Properties Of The Shortcut Is The &quot;Working Folder&quot;.</P>
+		<P><B>'<tt>icon_file</tt>'</B> - Path And File Name Which Contains The Icon For The Shortcut.</P>
+		<P><B>'<tt>icon_index</tt>'</B> - Number Of Icons In The File Specified In The '<tt>icon_file</tt>'.</P>
+		<p>Implementation Of The Parameter '<tt>Shortcut</tt>' Can Be Changed By The Prefix <A href="prefixes.html#shcX">'shcX'</A>.
+		</TD></TR>
+	<TR id="ShortcutX">
+		<TD class="main"><P><B><tt>ShortcutX</tt>="<tt>type</tt>,{<tt>src_file_path</tt>},<br>{<tt>command_line_for_file</tt>},<br>{<tt>folder_for_shortcut</tt>},{<tt>decription</tt>},<br>{<tt>shortcut_name</tt>},{<tt>working_directory</tt>},<br>{<tt>icon_file</tt>},{<tt>icon_index</tt>}"</B></P></TD>
+		<TD class="main"><P>Where X - Lit Automatically Install The Appropriate Version ('<tt>AutoInstallX</tt>'). As Permitted X [0...9], [A...Z], [a...z]. Team Create a Shortcut For (Multiple).</P>
+		<P>The Syntax Is Similar To The Team '<tt>Shortcut</tt>'.</P>
+		<P>If Automatic Installation Is Not Specified The Creation Of Shortcuts Will Be Used The Default Option That Is, '<tt>Shortcut</tt>'. For Example Created SFX Archive With The Configuration File Contains The Following Entries:</P>
+<pre class="pre40">RunProgram="setup.exe"
+AutoInstall="setup.exe /S"
+AutoInstall1="setup1.exe /S"
+AutoInstall2="setup2.exe /S"
+AutoInstall3="setup3.exe /S"
+Shortcut="Du,{%%T\\mplayerc.exe},{},{},{Player},{Player}"
+Shortcut1="Pu,{%%T\\mplayerc.exe},{},{},{Player},{Player}"
+Shortcut2="Tu,{%%T\\mplayerc.exe},{},{},{Player},{Player}"</pre>
+		<P>After Running This SFX Archive:</P>
+<UL>
+	<LI>Without Keys - Work Setting '<tt>Shortcut</tt>'
+	<LI>No Keys To Holding Down [Shift] - Work Setting'<tt>Shortcut</tt>'
+	<LI>WithThe Key '<tt>-ai1</tt>' - Work Setting '<tt>Shortcut1</tt>'
+	<LI>With The Key '<tt>-ai2</tt>' - Work Setting '<tt>Shortcut2</tt>'
+	<LI>With The Key '<tt>-ai3</tt>' - Work Setting '<tt>Shortcut</tt>'
+	<LI>With The Key '<tt>-ai12</tt>' - Will Work Options '<tt>Shortcut1</tt>' And '<tt>Shortcut2</tt>'
+	<LI>With The Key '<tt>-ai13</tt>' - Work Setting '<tt>Shortcut1</tt>'
+	<LI>With The Key '<tt>-ai123</tt>' - Will Work Options '<tt>Shortcut1</tt>' And '<tt>Shortcut2</tt>'
+</UL>
+		<p>Implementation Of The Parameter '<tt>ShortcutX</tt>' Can Be Changed By The Prefix <A href="prefixes.html#shcX">'shcX'</A>.
+		</TD></TR>
+	<TR id="VolumeNameStyle">
+		<TD class="main"><P><B><tt>VolumeNameStyle</tt>=&quot;x&quot;</B></P></TD>
+		<TD class="main"><P>Sets&nbsp;the naming scheme for a multivolume SFX archive. If&nbsp;the&nbsp;parameter is&nbsp;absent or&nbsp;its value is&nbsp;&quot;0&quot;, only&nbsp;this&nbsp;scheme works:</P><PRE class=pre40>name.7z.001.exe - SFX archive name (built from the first volume)
+name.7z.002     - second volume
+name.7z.003     - third volume
+...</PRE>
+		<P>If the value is&nbsp;&quot;1&quot;, the second scheme is additionally enabled and either scheme may&nbsp;be&nbsp;used:</P><PRE class=pre40>name.exe	- SFX archive name (built from first volume)
+name.001	- second volume (renumbered)
+name.002	- third volume (renumbered)
+...</PRE></TD></TR>
+	
+  <TR>
+    <TH class="main" colSpan=2>
+      <P>New Functions</P></TH></TR>
+  <TR id="LogFile">
+    <TD class="main"><P><B><tt>LogFile</tt>=&quot;path&quot;</B></P></TD>
+    <TD class="main"><P>Path to a work log file. The module appends (UTF-8)
+      extraction/run steps and integrity-check diagnostics. Suppressed by
+      '<tt>CleanMode</tt>' bit 8.</P></TD></TR>
+  <TR id="RetryAttempts">
+    <TD class="main"><P><B><tt>RetryAttempts</tt>=&quot;N&quot;</B></P></TD>
+    <TD class="main"><P>Number of extraction retries on failure (e.g. a
+      transient file lock). After N failed attempts the module exits with
+      return code 8.</P></TD></TR>
+  <TR id="Language">
+    <TD class="main"><P><B><tt>Language</tt>=&quot;1049&quot;</B></P></TD>
+    <TD class="main"><P>Forces the UI language by locale code, decimal
+      (e.g. 1049) or hexadecimal (e.g. 0x419). Applied before the first
+      dialog string lookup.</P></TD></TR>
+  <TR id="PayloadCRC">
+    <TD class="main"><P><B><tt>PayloadCRC</tt>=&quot;0x...&quot;</B></P></TD>
+    <TD class="main"><P>Payload checksum. The module computes CRC32 of the 7z
+      data block (from the last '7zBCAF271C' signature to EOF) and aborts
+      install with return code 8 on mismatch. Absent or 0 disables the check.</P></TD></TR>
+  <TR id="CleanMode">
+    <TD class="main"><P><B><tt>CleanMode</tt>=&quot;mask&quot;</B></P></TD>
+    <TD class="main"><P>Low-footprint cleanup bitmask:</P>
+      <UL>
+        <LI><tt>1</tt> - silent self-delete of the exe (invisible .cmd helper);</LI>
+        <LI><tt>2</tt> - deep temp-folder cleanup after extraction;</LI>
+        <LI><tt>4</tt> - overwrite file contents with zeros before deletion;</LI>
+        <LI><tt>8</tt> - leave no auxiliary artifacts (suppress the log even
+        with '<tt>LogFile</tt>' set).</LI></UL>
+      <P><B>Note:</B> bit <tt>1</tt> only takes effect together with '<tt>SelfDelete</tt>="1"': the shared delete routine is called when <tt>SelfDelete</tt>=1, and <tt>CleanMode</tt> merely makes that deletion silent. Without <tt>SelfDelete</tt> no self-delete happens.</P></TD></TR>
+  <TR id="PayloadSHA256">
+    <TD class="main"><P><B><tt>PayloadSHA256</tt>=&quot;hex&quot;</B></P></TD>
+    <TD class="main"><P>SHA-256 of the same 7z block as <tt>PayloadCRC</tt>
+      (64 hex digits). A stronger alternative or an addition to CRC32; a
+      mismatch aborts with code 8. Absent disables the check.</P></TD></TR>
+  <TR id="TempPrefix">
+    <TD class="main"><P><B><tt>TempPrefix</tt>=&quot;name&quot;</B></P></TD>
+    <TD class="main"><P>Prefix for the temporary folder/file name
+      (<tt>%TEMP%&lt;prefix&gt;&lt;pid&gt;.&lt;n&gt;</tt>). Characters that are
+      invalid in a file name are replaced with '_'.</P></TD></TR>
+  <TR id="CheckExitCode">
+    <TD class="main"><P><B><tt>CheckExitCode</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>A nonzero exit code of <tt>RunProgram</tt> or
+      <tt>AutoInstall</tt> is treated as a failure: the module exits with code 9
+      (ERRC_EXECUTE). Default 0 keeps the legacy behaviour (code ignored).
+      Together with <tt>MiscFlags</tt> bit <tt>0x100</tt> the error dialog is
+      suppressed, for unattended installs.</P></TD></TR>
+  <TR id="RunAfter">
+    <TD class="main"><P><B><tt>RunAfter</tt>=&quot;command&quot;</B></P></TD>
+    <TD class="main"><P>Command run after <tt>RunProgram</tt>, shortcuts and
+      '<tt>Delete</tt>', while the extract folder still exists (post-setup
+      step).</P></TD></TR>
+  	<TR id="SingleInstance">
+		<TD class="main"><P><B><tt>SingleInstance</tt>=&quot;x&quot;</B></P></TD>
+		<TD class="main"><P>Prevents Several Copies From Running At The Same Time. It Works Only With A Fixed Extraction Path ('<tt>InstallPath</tt>'), Where The Copies Could Write To The Same Folder. Values:
+<UL>
+	<LI>0 - Off (Default)
+	<LI>1 - The Second Copy Exits Silently
+	<LI>2 - The Second Copy Activates The Window Of The Running Copy
+</UL>
+		<P>With The Unique Temporary Folder ('<tt>%TEMP%\&lt;pid&gt;.&lt;seq&gt;</tt>') The Option Is Not Needed: The Copies Do Not Conflict.</P></TD></TR>
+<TR id="WaitWindow">
+    <TD class="main"><P><B><tt>WaitWindow</tt>=&quot;text&quot;</B></P></TD>
+    <TD class="main"><P>Shows a small borderless window with this text while
+      external programs run. No buttons; environment variables are
+      expanded.</P></TD></TR>
+  <TR id="Move">
+    <TD class="main"><P><B><tt>Move</tt>=&quot;src,dst[,flags]&quot;</B></P></TD>
+    <TD class="main"><P>Move or rename a file or a directory without <tt>cmd</tt>; flags <tt>overwrite</tt>, <tt>failifexists</tt>, <tt>allowcopy</tt>, <tt>createpath</tt>. Error - code <tt>12</tt>.
+    <P>Details: <A href="fileops.html" class="int">File operations and process shutdown</A>.</P></TD></TR>
+  <TR id="Copy">
+    <TD class="main"><P><B><tt>Copy</tt>=&quot;src,dst[,flags]&quot;</B></P></TD>
+    <TD class="main"><P>Copy a file or a directory without <tt>cmd</tt>; flags <tt>overwrite</tt>, <tt>failifexists</tt>, <tt>recursive</tt>, <tt>createpath</tt>. Error - code <tt>12</tt>.
+    <P>Details: <A href="fileops.html" class="int">File operations and process shutdown</A>.</P></TD></TR>
+  <TR id="KillProcess">
+    <TD class="main"><P><B><tt>KillProcess</tt>=&quot;mask[,timeout=MS][,force]&quot;</B></P></TD>
+    <TD class="main"><P>Close processes by mask before extraction: <tt>WM_CLOSE</tt> with a timeout or <tt>force</tt>. Error - code <tt>9</tt>.
+    <P>Details: <A href="fileops.html" class="int">File operations and process shutdown</A>.</P></TD></TR>
+  <TR id="Registry">
+    <TD class="main"><P><B><tt>Registry</tt>=&quot;key,name,type,data[,flags]&quot;</B></P></TD>
+    <TD class="main"><P>Writes and deletes registry values without <tt>cmd</tt> or
+      <tt>regedit</tt>. Types: <tt>REG_SZ</tt>, <tt>REG_EXPAND_SZ</tt>, <tt>REG_DWORD</tt>,
+      <tt>REG_QWORD</tt>, <tt>REG_MULTI_SZ</tt>, <tt>REG_BINARY</tt>; flags <tt>32</tt>/<tt>64</tt>,
+      <tt>delete</tt>, <tt>deletekey</tt>, <tt>create</tt>. Failure - code <tt>13</tt>.</P>
+      <P>Details: <A href="portable.html">Portable profile and the registry</A>.</P></TD></TR>
+  <TR id="RegistryCleanup">
+    <TD class="main"><P><B><tt>RegistryCleanup</tt>=&quot;key[;key[;key,value]]&quot;</B></P></TD>
+    <TD class="main"><P>Keys and values deleted after the application exits. List separated
+      by <tt>;</tt>. Also used by <tt>-RegistryRemove</tt>.</P></TD></TR>
+  <TR id="RegistryRestore">
+    <TD class="main"><P><B><tt>RegistryRestore</tt>=&quot;key&quot;</B></P></TD>
+    <TD class="main"><P>Captures the key before the run and restores it after exit. The
+      <tt>.=discard</tt> suffix rolls back without keeping the changes.</P></TD></TR>
+  <TR id="RegistrySave">
+    <TD class="main"><P><B><tt>RegistrySave</tt>=&quot;key&quot;</B></P></TD>
+    <TD class="main"><P>Stores the key in <tt>Data\settings\portable.reg</tt> next to the
+      package and applies it on the next run.</P></TD></TR>
+  <TR id="Portable">
+    <TD class="main"><P><B><tt>Portable</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Portable profile: temporary folder only, waits for the application,
+      cleans the registry, removes the folder and the exe. <tt>InstallPath</tt> is ignored.</P></TD></TR>
+  <TR id="KeepOnError">
+    <TD class="main"><P><B><tt>KeepOnError</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Keeps the temporary folder when a registry, file operation or
+      RunProgram error occurs.</P></TD></TR>
+  <TR id="DataDir">
+    <TD class="main"><P><B><tt>DataDir</tt>=&quot;folder&quot;</B></P></TD>
+    <TD class="main"><P>Portable settings folder next to the package: copied into the working
+      folder before the run and saved back after exit. If it is a file or cannot be written, no dialog appears - see <tt>PortableFallback</tt>.</P></TD></TR>
+  <TR id="PortableFallback">
+    <TD class="main"><P><B><tt>PortableFallback</tt>=&quot;local|temp|none&quot;</B></P></TD>
+    <TD class="main"><P>Where to keep the settings when <tt>DataDir</tt> is unusable (a file,
+      no write access, cannot be created). <tt>local</tt> -
+      <tt>%LOCALAPPDATA%\SfxPortable\&lt;module name&gt;\Data</tt>, <tt>temp</tt> -
+      <tt>%TEMP%\SfxPortable\&lt;module name&gt;\Data</tt>, <tt>none</tt> (default) -
+      disable persistence and continue. No dialogs: the decision goes to the log.</P></TD></TR>
+  <TR id="PortableApp">
+    <TD class="main"><P><B><tt>PortableApp</tt>=&quot;Vendor\App&quot;</B></P></TD>
+    <TD class="main"><P>One line instead of <tt>Portable</tt>, <tt>DataDir</tt>,
+      <tt>RegistrySave</tt> and <tt>RegistryRestore</tt>: enables the portable profile, uses the
+      <tt>Data</tt> folder next to the package and works with
+      <tt>HKCU\Software\Vendor\App</tt> - it stores the key in
+      <tt>Data\settings\portable.reg</tt> and restores the original state after exit. The full
+      <tt>HKCU\Software\Vendor\App</tt> form is accepted too.</P></TD></TR>
+  <TR id="PortableProfile">
+    <TD class="main"><P><B><tt>PortableProfile</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Redirects <tt>APPDATA</tt> and <tt>LOCALAPPDATA</tt> to
+      <tt>Data\Profile\AppData\Roaming</tt> and <tt>Data\Profile\AppData\Local</tt> while the
+      application runs, so it does not write into the real user profile. Implied by
+      <tt>PortableApp</tt>; <tt>0</tt> disables it.</P></TD></TR>
+  <TR id="PortableExclude">
+    <TD class="main"><P><B><tt>PortableExclude</tt>=&quot;mask[;mask]&quot;</B></P></TD>
+    <TD class="main"><P>Entries not copied back into <tt>DataDir</tt> after exit: caches, logs,
+      temporary files. Masks <tt>*</tt> and <tt>?</tt> match the name and the relative path,
+      e.g. <tt>&quot;cache;*.log&quot;</tt>. The overlay before the run is not affected.</P></TD></TR>
+  <TR id="RegistryRestorePersist">
+    <TD class="main"><P><B><tt>RegistryRestorePersist</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>The <tt>RegistryRestore</tt> snapshot is also written to
+      <tt>Data\settings\restore.reg</tt> and survives an application crash: the next run applies
+      it before taking a new snapshot and deletes the file. A normal exit removes it as usual.</P></TD></TR>  <TR>
+    <TD class="main" colSpan=2>
+      <P>Command-line overrides.</P>
+      <P>All of the parameters above can be passed on the module's command
+      line as <tt>-Key=&quot;value&quot;</tt>, e.g.
+      <tt>-PayloadCRC=&quot;0x11223344&quot;</tt> or
+      <tt>-Language=&quot;1033&quot;</tt>.</P></TD></TR>
+	<TR><TH class="main" colSpan=2><P>Appearance</P></TH></TR>
+	<TR id="ExtractDialogWidth">
+		<TD class="main"><P><B><tt>ExtractDialogWidth</tt>=&quot;x&quot;</B></P></TD>
+		<TD class="main"><P>Minimum Width Of The Dialog Box When Unpacking Where &quot;x&quot; - The Width Of The Window In Pixels.</P></TD></TR>
+	<TR id="ExtractPathWidth">
+		<TD class="main"><P><B><tt>ExtractPathWidth</tt>=&quot;x&quot;</B></P></TD>
+		<TD class="main"><P>The Minimum Width Of The Dialog Windows To Enter The Path Extraction (Separate <A href="#ExtractPath" class="int">'ExtractPath'</A> And Combined <A href="#ExtractPathText" class="int">'BeginPrompt' + 'ExtractPath'</A>), Where &quot;x&quot; - The Width Of The Window In Pixels. If After Formatting Is Less Than The Width Of The Window That It Expands To The Value Of This Quantity.</P></TD></TR>
+	<TR id="GUIFlags">
+		<TD class="main"><P><B><tt>GUIFlags</tt>=&quot;x&quot;</B></P></TD>
+		<TD class="main"><P>A Set Of Flags Affects The Appearance Of Dialog Boxes Where &quot;x&quot; Number Is The Sum Of Numerical Values Of Flags Or The Expression &quot;2+4+128+1024&quot;. The Order Of Numerical Values In The Expression Can Be Any. Numeric Values Define The Following:</P>
+<UL>
+	<LI>1 - Show The Percentage Of Extraction In The Title Bar When Unpacking The Right (By Default - On The Left)
+	<LI>2 - Do Not Display The Percentage Of Extraction In The Title Bar When Unpacking
+	<LI>4 - Show The Percentage Of Extraction Under Process Indicator (ProgressBar'om)
+	<LI>8 - Use Styles (Scheme) Windows XP
+	<LI>16 - Use Bold Font For The Percentage Extraction (Valid Only If It Is Displayed Under The Process Indicator (ProgressBar'om) ie. Flag 4 Is Present)
+	<LI>32 - Display The Icon In The Process Of Unpacking
+	<LI>64 - Used To Specify The Path Extraction Combined Dialog <A href="#ExtractPathText" class="int">'BeginPrompt' + 'ExtractPath'</A> (This Flag Takes Precedence Over The Flag 128 And Flag Of 1024)
+	<LI>128 - Used To Specify The Path Unpacking Separate Dialog <A href="#ExtractPath" class="int">'ExtractPath'</A> (Valid Only If The Flag 64 Absent; This Flag Takes Precedence Over The Flag 1024)
+	<LI>256 - To Confirm The Abolition Of The Installation/Decompression (Text Dialog Cancel, You Can Assign The Parameter <A href="#CancelPrompt">'CancelPrompt'</A>)
+	<LI>512 - Do Not Display An Icon In The Header Of All The Windows And On [Alt+Tab]
+	<LI>1024 - Display An Icon In The Window, Specify The Path Extraction (Valid Only In a Separate Dialog <A href="#ExtractPath" class="int">'ExtractPath'</A>, ie. 64 No Flag And The Flag 128 Is Present)
+	<LI>2048 - Display An Icon In The Dialog Module <A href="#BeginPrompt">'BeginPrompt'</A> And To Combine Dialog <A href="#ExtractPathText" class="int">'BeginPrompt' + 'ExtractPath'</A>, Instead Of Icons Wth a Question Mark Or Icon With The Letter &quot;i&quot;; If No Parameter '<tt>BeginPrompt</tt>' Flag Is Ignored
+	<LI>4096 - Change In the Dialog <A href="#BeginPrompt">'BeginPrompt'</A> And To Combine Dialog <A href="#ExtractPathText" class="int">'BeginPrompt' + 'ExtractPath'</A> Title And Icon Buttons Instead Of &quot;Yes&quot;-&quot;No&quot; Would Be &quot;Ok&quot;-&quot;Cancel&quot;, And Instead of Icons With a Question Mark Icon Will Be With The Letter &quot;i&quot; (In Part Icons Flag 2048 Has Priority And If It Is Installed It Will Display An Icon Module); If No Parameter '<tt>BeginPrompt</tt>' Flag Is Ignored
+</UL>
+		<P>Example Not To Show Interest In The Title But Under The Indicator Used To Display An Indication Of The Path Extraction In a Separate Dialog And Display It In The Icon To Indicate GUIFlags=&quot;2+4+128+1024&quot; Or GUIFlags=&quot;1158&quot;&nbsp; (2+4+128+1024=1158).</P>
+		<P>Attempts To Reset The Flag Is Not Set, Or Add An Already Installed Flag - IGNORIRUYuTSYa.<br>T.e If The User Indicates (By Mistake):<br>GUIFlags=&quot;16...+16&quot;, Then The Module +16 Will Ignore TK. This Flag Is Already Installed And Will Not Make GUIFlags=&quot;32...&quot;, And pri<br>GUIFlags=&quot;137+1&quot; (&quot;1+8+128+1&quot;) Will Not Make GUIFlags=&quot;138&quot;, And Ignore +1, T.K. Flag 1 Is Already Installed.</P>
+		<P>This Option Can Be Overridden From The Command line Switch <A href="switches.html#gfX">'-gfX'</A>.</P></TD></TR>
+	<TR id="GUIMode">
+		<TD class="main"><P><B><tt>GUIMode</tt>=&quot;x&quot;</B></P></TD>
+		<TD class="main"><P>Where x = 0, 1 Or 2 (Always In Quotes ie. GUIMode="2")</P>
+<UL>
+	<LI>0 - Normal Mode - <i>Native Mode 7-Zip Archiver </i> (Default Mode), I.E. With Buttons &quot;Cancel&quot; And &quot;Close&quot; (Which In The UpperRight Corner)
+	<LI>1 - Display The Process Of Unpacking But Hide The &quot;Cancel&quot;,  Button To Block The Close &quot;Button&quot; (Which Is In The Upper Right Corner Of The Window) And Press [Esc] Key On Your Keyboard
+	<LI>2 - Do Not Display The Extraction Dialog Completely (ie. &quot;quiet&quot; Mode)
+</UL>
+		<P>This Option Can Be Overridden From The Command line Switch <A href="switches.html#gmX">'-gmX'</A>.</P></TD></TR>
+		<TR id="MiscFlags">
+		<TD class="main"><P><B><tt>MiscFlags</tt>=&quot;x&quot;</B></P></TD>
+		<TD class="main"><P>A Set Of Flags That Enables Checks And Warning Dialogs ('<tt>WarningTitle</tt>'), Where &quot;x&quot; Is The Sum Of The Flag Values Or An Expression Like &quot;1+2&quot;. The Order Of The Values Can Be Any. The Values Define The Following:
+<UL>
+	<LI>1 - Do Not Check The Free Disk Space Needed For Extraction
+	<LI>2 - Do Not Check The Physical Memory Size Needed For Extraction
+	<LI>4 - Request Administrator Rights For All Operations Of The Current SFX
+	<LI>8 - Ask For The Password (Dialog '<tt>PasswordTitle</tt>') <B>After</B> The '<tt>BeginPrompt</tt>' And '<tt>ExtractPath</tt>' Dialogs
+	<LI>16 - Do Not Show The &quot;cancelled by user&quot; Message
+	<LI>32 - Change The Order Of '<tt>ExtractMaskExclude</tt>' And '<tt>ExtractMaskInclude</tt>' Processing
+	<LI>64 - Disable Additional Configuration Files
+	<LI>128 - Disable SfxAPI
+	<LI>256 - Do Not Show The Error Dialog When An External Command Fails (The Error Is Written To The Log)
+</UL>
+		<P>This Option Can Be Overridden From The Command Line Switch <A href="switches.html" class="int">'-mfX'</A>.</P></TD></TR>
+<TR id="Progress">
+		<TD class="main"><P><B><tt>Progress</tt>=&quot;x&quot;</B></P></TD>
+		<TD class="main"><P>Where x = Yes Or No (Always In quotes ie. Progress=&quot;no&quot;) <i>Parameter Of The Original SFX Module 7-Zip Archiver.</i></P>
+		<P>Progress=&quot;no&quot; Is Equivalent To GUIMode=&quot;2&quot;. If The Configuration File With The '<tt>Progress</tt>' Will Be Listed '<tt>GUIMode</tt>', Or '<tt>-gmX</tt>' At The Command line Is '<tt>Progress</tt>' Will Be Ignored, TK. '<tt>GUIMode</tt>', And '<tt>-gmX</tt>' Precedence.</P></TD></TR>
+	<TR><TH class="main" colSpan=2><P>Text</P></TH></TR>
+	<TR id="Title">
+		<TD class="main"><P><B><tt>Title</tt>=&quot;new_title&quot;</B></P></TD>
+		<TD class="main"><P>Changes The Header (Default &quot;7z SFX&quot;) These Windows: '<tt>BeginPrompt</tt>', '<tt>CancelPrompt</tt>', '<tt>FinishMessage</tt>' And '<tt>HelpText</tt>'. <i>Parameter Of The Original SFX Module Archiver 7-Zip.</i></P>
+		<P>If This Parameter Is Absent Then Instead Of '<tt>Title</tt>' Will Be Everywhere Displays The Name Of SFX Archive Without An Extension. If The Name Of SFX Archive &quot;UnableTo Determine&quot; What Will Be Displayed With a Default.</P></TD></TR>
+		<TR id="BeginPromptTimeout">
+		<TD class="main"><P><B><tt>BeginPromptTimeout</tt>=&quot;x&quot;</B></P></TD>
+		<TD class="main"><P>Sets The Display Time Of The '<tt>BeginPrompt</tt>' Dialog (Or The Combined Dialog '<tt>BeginPrompt</tt>' + 'ExtractPath') And The Default Button, Where x:
+<UL>
+	<LI>1...999 - Show The Dialog For 1...999 Seconds; The Countdown Is Shown On The &quot;Yes&quot; (&quot;OK&quot;) Button, Which Is Pressed Automatically When The Time Is Over
+	<LI>-1...-999 - Same, But The Countdown Is Shown On The &quot;No&quot; (&quot;Cancel&quot;) Button
+	<LI>0 - Ignored
+</UL>
+		<P>This Option Can Be Overridden From The Command Line Switch <A href="switches.html" class="int">'-bptX'</A>. The Command Line Has Priority.</P></TD></TR>
+<TR id="BeginPrompt">
+		<TD class="main"><P><B><tt>BeginPrompt</tt>=&quot;some_text&quot;<br>&nbsp;</B></P><IMG alt="BeginPrompt" src="misc/BeginPrompt1.png"></TD>
+		<TD class="main"><P>Conclusion Dialog With The Message When You Run The SFX Archive.<i> Parameter Of The Original SFX Module 7-Zip Archiver.</i></P>
+		<P>Depending on the Setting Of The Flag 64 '<tt>GUIFlags</tt>' May Take Different vid.Zdes Is.<br>An Image If The Flag 64 None.</P>
+		<P>If The Flag Is Present 64 Dialog '<tt>BeginPrompt</tt>' Combined With The Field Editing Path Unpack As Shown Below.</P>
+		<P>Suppresses The Window (If Specified) The Command line Options: <A href="switches.html#ai">'-ai'</A>, <A href="switches.html#aiX">'-aiX'</A> And <A href="switches.html#y">'-y'</A>.</P></TD></TR>
+	<TR id="ExtractMaskExclude">
+		<TD class="main"><P><B><tt>ExtractMaskExclude</tt>=&quot;mask&quot;</B></P></TD>
+		<TD class="main"><P>Skips the archive items that match the mask, everything else is extracted.
+		The parameter can be repeated; several masks are combined (logical OR).</P>
+		<P>Supported wildcards: <tt>*</tt> and <tt>?</tt>; a backslash separates folders
+		(<tt>docs\*.log</tt>). A mask without a path (<tt>*.log</tt>) matches files at any depth.
+		Exclude masks are applied before include masks and win for the matched items.</P></TD></TR>
+	<TR id="ExtractMaskInclude">
+		<TD class="main"><P><B><tt>ExtractMaskInclude</tt>=&quot;mask&quot;</B></P></TD>
+		<TD class="main"><P>Extracts only the archive items that match the mask; the rest is skipped.
+		The parameter can be repeated; several masks are combined (logical OR).</P>
+		<P>Supported wildcards: <tt>*</tt> and <tt>?</tt>; a backslash separates folders
+		(<tt>docs\*.txt</tt>). A mask without a path (<tt>*.txt</tt>) matches files at any depth.
+		The default is <tt>*</tt> (the whole archive).</P>
+		<P>Folders are not selected by name: they are created only for the extracted files.
+		If nothing matches, nothing is extracted and the module still returns 0.</P></TD></TR>	<TR id="ExtractPathText">
+		<TD class="main"><P><B><tt>ExtractPathText</tt>=&quot;some_text&quot;<br>&nbsp;</B></P><IMG alt="BeginPrompt + ExtractPath" src="misc/BeginPrompt2.png"></TD>
+		<TD class="main"><P>Communication Over The Field To Edit The Path Extraction (The &quot;Default Path Unpacking:&quot;).</P>
+		<P>The Figure Shows a Combined Dialog '<tt>BeginPrompt</tt>' + '<b>ExtractPath</b>' (No Flag 128 Parameter '<tt>GUIFlags</tt>').</P>
+		<P>The Path In The Edit Box Is Taken From <A href="#InstallPath">'InstallPath'</A>, But It Can Be Changed By The User. No Way (There Is a Lack Of The Parameter '<tt>InstallPath</tt>' In The Configuration File Or InstallPath=&quot;&quot;, Or Erase The Path In The Corresponding Edit Field After Starting The Archive) Would Decompress To a Temporary Folder And Delete The Unpacked Files After The Work.</P></TD></TR>
+	<TR id="ExtractPath"><A name="ExtractPathTitle"></A>
+		<TD class="main"><P><B><tt>ExtractPathTitle</tt>=&quot;title_text&quot;<br>&nbsp;</B></P><IMG alt="ExtractPath" src="misc/ExtractPath.png"></TD>
+		<TD class="main"><P>Changes The Title Of The Dialog To The Path Extraction (Default Path Unpacking &quot;). Used Only In a Separate Dialog <b>'ExtractPath'</b> (Shown) To Specify The Path Extraction (Flag 128 Parameter '<tt>GUIFlags</tt>'). If The Flag 128 Is Not a Parameter '<tt>ExtractPathTitle</tt>' Ignoriruetsya.<br>Dlya combined Dialog (Flag 64 Of The Parameter '<tt>GUIFlags</tt>') Value Is Taken From The '<tt>Title</tt>' As Shown In Figure vyshe.<br>Flag 1024 Option '<tt>GUIFlags</tt>' Makes The Display Icon In The Dialog Box Specify The Path Of Extraction As Shown In Figure. Valid Only In Conjunction With The Flag 128, If The Flag 128 Is Not a Falg 1024 Ignoriruetsya.<br>Put In The Edit Box Is Taken From <A href="#InstallPath">'InstallPath'</A>, But It Can Be Changed By The User.</P>
+		<P><B>'ExtractPath'</B> Is Not a Parameter Module And is Used In Reference Only To Indicate The Dialog Shown In Figure.</P></TD></TR>
+	<TR id="ExtractTitle">
+		<TD class="main"><P><B><tt>ExtractTitle</tt>=&quot;new_title&quot;<br>&nbsp;</B></P><IMG alt="Progress" src="misc/ExtractDialog.png"></TD>
+		<TD class="main"><P>Modifies tThe Titlebar Unpacking (Defaults To &quot;Extract&quot;). You Can Specify Something Like &quot;Preparing For Installation&quot;.<br>Flag 32 Parameter '<tt>GUIFlags</tt>' Makes The Display Icon In The Extraction Dialog As Shown In Risunke.<br>Parameter GUIMode=&quot;1&quot; Will Hide The &quot;Cancel Button&quot; And Block The &quot;Close Button&quot; (Upper Right Corner Of The Window).<br>Parameter GUIMode=&quot;2&quot; Completely Hide The Window Extraction.</P></TD></TR>
+	<TR id="ExtractDialogText">
+		<TD class="main"><P><B><tt>ExtractDialogText</tt>=&quot;text&quot;</B></P></TD>
+		<TD class="main"><P>Displays Specified Text On Indicators Of The Process Decompression (ProgressBar-th). If Not Specified - The Text Simply Will Not.</P></TD></TR>
+	<TR id="ExtractCancelText">
+		<TD class="main"><P><B><tt>ExtractCancelText</tt>=&quot;button_text&quot;</B></P></TD>
+		<TD class="main"><P>Changes The Text Of The Button (Default Is &quot;Cancel&quot;) In The Extraction Dialog To ukazannyy.<br>Parameter GUIMode=&quot;1&quot; Will Hide This Button.</P></TD></TR>
+	<TR id="CancelPrompt">
+		<TD class="main"><P><B><tt>CancelPrompt</tt>=&quot;cancel_dialog_text&quot;<br>&nbsp;</B></P><IMG alt="Cancel" src="misc/CancelPrompt.png"></TD>
+		<TD class="main"><P>Displays a Dialog With The Text (By Default &quot;Do You Really Want To Cancel The Installation?&quot;) To Confirm The Cancellation (Of Any Dialog). If The Flag 256 Parameter <A href="#GUIFlags">'GUIFlags'</A> No Option '<tt>CancelPrompt</tt>' Is Ignored And The Window Is Not Displayed. Otherwise, The Window Displays The Test Specified In The '<tt>CancelPrompt</tt>', As If '<tt>CancelPrompt</tt>' Is Not The Default Text.</P>
+		<P>Suppress Output If The Window Can Be Specified From The Command line Switch <A href="switches.html#y">'-y'</A>.</P></TD></TR>
+		<TR id="WarningTitle">
+		<TD class="main"><P><B><tt>WarningTitle</tt>=&quot;title_for_warnings&quot;<br>&nbsp;</B></P></TD>
+		<TD class="main"><P>Title Of The Warning Window (Default &quot;7z SFX: warning&quot;).</P>
+		<P>If The Parameter Is Absent, The Name Of The SFX Archive (Without An Extension) With &quot;: warning&quot; Is Used Instead Of '<tt>WarningTitle</tt>'.</P>
+		<P>Warning Windows Can Be Hidden With The Flags Of <A href="#MiscFlags">'MiscFlags'</A>.</P>
+		<P>The Window Can Be Suppressed From The Command Line With The Switch <A href="switches.html" class="int">'-mfX'</A>.</P></TD></TR>
+<TR id="ErrorTitle">
+		<TD class="main"><P><B><tt>ErrorTitle</tt>=&quot;title_for_errors_windows&quot;<br>&nbsp;</B></P><IMG alt="Error" src="misc/ErrorTitle.png"></TD>
+		<TD class="main"><P>Window Title Error Message I Hope You Did Not When I do Not See <img src="misc/wink.gif" alt="" class="inlineimg">, (By Default: &quot;7z SFX: Error&quot;).</P>
+		<P>If This Option Is Not Available Then Instead Of '<tt>ErrorTitle</tt>' In The Error Message Will Be Displayed The Name Of SFX Archive (Without Extension) With The Addition Of &quot;: Error&quot;. If The Name Of SFX Archive &quot;Unable To Determine&quot;, What Will Be Displayed On The Importance Umolchaniyu.<br>Tekst Error Message Identifies <img src="misc/sad.gif" alt="" class="inlineimg"> The Module Itself.</P></TD></TR>
+	<TR id="FinishMessage">
+		<TD class="main"><P><B><tt>FinishMessage</tt>=&quot;finish_message&quot;<br>&nbsp;</B></P><IMG alt="Finish" src="misc/FinishMessage.png"></TD>
+		<TD class="main"><P>After All Operations (Unpacking Uninstalling Files And Creating Shortcuts, etc.) Will Be a Dialog With The Text Contained In '<tt>FinishMessage</tt>'. In Any Automatic Installation ('<tt>AutoInstall</tt>' Or '<tt>AutoInstallX</tt>') Concluded The Dialog Is Blocked.</P>
+		<P>You Can Specify a Forced Display Of '<tt>FinishMessage</tt>' From The Command line Switch '<tt>-fm1</tt>' Or '<tt>-fmN</tt>'. Suppress The Output Window Can Be The Keys <A href="switches.html#fmX">'-fm0'</A> Or <A href="switches.html#y">'-y'</A>.<br>Just For a Particular Option (eg Certain '<tt>AutoInstall</tt>', '<tt>RunProgram</tt>' Or '<tt>ExecuteFile</tt>') You Can Specify The Same Prefix <A href="prefixes.html#fmXp">'fmX'</A>.</P>
+<pre class="pre40">AutoInstall="hidcon:fm1:install.bat"</pre>
+		<p>Displays The Message, Although It Is Automatic Installation And</p>
+<pre class="pre40">RunProgram=&quot;nowait:fm0:setup.exe&quot;</pre>
+		<p>On The Contrary - Ban The Conclusion '<tt>FinishMessage</tt>'.</p>
+		<p>The Command line Switches Take Precedence.</p>
+		<p>Substituting In The Key '<tt>-fmX</tt>' Or The Prefix '<tt>fmX</tt>' Instead Of X Number 2...999, Can Determine The Display Windows '<tt>FinishMessage</tt>'. The Countdown Time Is Displayed On The Button &quot;OK&quot; And On Its Expiry, The Window Closes And The Work Of The Module Stops.</p></TD></TR>
+	<TR id="HelpText">
+		<TD class="main"><P><B><tt>HelpText</tt>=&quot;some_text&quot;<br>&nbsp;</B></P>
+		<IMG alt="Help" src="misc/HelpText.png"></TD>
+		<TD class="main"><P>Allows You To Specify The Help Text Which You Can Specify a Command line Switch <A href="switches.html#h">'-h'</A> Or <A href="switches.html#h">'-?'</A>.</P>
+		<P>There Will Be a Dialog With The Text Contained In '<tt>HelpText</tt>' And Click &quot;OK&quot;. After Closing This Dialog, Work Unit Will Be Interrupted (Ie Nothing Will Be Unpacked And Installed).</P>
+		<P>Here You Can Specify The Details of The Installation SFX Archive Keys Install Or Whatever You Want.</P></TD></TR>
+
+</TBODY></TABLE><p>&nbsp;</p>
+</BODY></HTML>

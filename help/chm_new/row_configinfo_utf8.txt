@@ -1,0 +1,1 @@
+<LI>Модуль добавляет новые параметры конфигурации <tt>LogFile</tt>, <tt>RetryAttempts</tt>, <tt>Language</tt>, <tt>PayloadCRC</tt> и <tt>CleanMode</tt>, описанные в разделе &quot;Параметры файла конфигурации&quot;.</LI>
