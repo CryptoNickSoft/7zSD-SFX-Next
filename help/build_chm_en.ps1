@@ -264,6 +264,19 @@ $tocScreens = (@(
 ) -join "`r`n")
 Insert-Toc $hhc "Examples" $tocScreens
 
+# license / contents / finish / footer parameter entries (parameters.html anchors)
+foreach ($pname in @("HomePageUrl","HomePageText","RunOnFinishText","RunOnFinish","ContentsText","ContentsTitle","ShowContents","LicenseRequired","LicenseAcceptText","LicenseText","LicenseTitle"))
+{
+    $frag = (@(
+        '<LI><OBJECT type="text/sitemap">',
+        ('<param name="Name" value="' + $pname + '">'),
+        ('<param name="Local" value="parameters.html#' + $pname + '">'),
+        '<param name="ImageNumber" value="11">',
+        '</OBJECT>'
+    ) -join "`r`n")
+    Insert-Toc $hhc "HelpText" $frag
+}
+
 $introAdd = @'
 <HR align=left width="100%">
 <P><B>This Build Adds:</B></P>
