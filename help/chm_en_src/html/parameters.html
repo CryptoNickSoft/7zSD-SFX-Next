@@ -403,7 +403,40 @@ name.002	- third volume (renumbered)
       line as <tt>-Key=&quot;value&quot;</tt>, e.g.
       <tt>-PayloadCRC=&quot;0x11223344&quot;</tt> or
       <tt>-Language=&quot;1033&quot;</tt>.</P></TD></TR>
-	<TR><TH class="main" colSpan=2><P>Appearance</P></TH></TR>
+	<TR id="LicenseTitle">
+    <TD class="main"><P><B><tt>LicenseTitle</tt>=&quot;License agreement&quot;</B></P></TD>
+    <TD class="main"><P>Caption of the license page. When omitted, the module title is used, as in every other dialog.</P></TD></TR>
+<TR id="LicenseText">
+    <TD class="main"><P><B><tt>LicenseText</tt>=&quot;license text&quot;</B></P></TD>
+    <TD class="main"><P>License text shown as its own page after the start prompt and before the extract path page. RTF is recognised by the '<tt>{\rtf</tt>' prefix. For an archive with an encrypted header the page comes after the password prompt.</P></TD></TR>
+<TR id="LicenseAcceptText">
+    <TD class="main"><P><B><tt>LicenseAcceptText</tt>=&quot;I accept the terms&quot;</B></P></TD>
+    <TD class="main"><P>Caption of the acceptance check box. The box sits under the text and the '<tt>Next</tt>' button stays disabled until it is ticked.</P></TD></TR>
+<TR id="LicenseRequired">
+    <TD class="main"><P><B><tt>LicenseRequired</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Acceptance requirement: '<tt>1</tt>' (default) - the installation stops without the check box, '<tt>0</tt>' - the page is read-only. Cancel on the page aborts the installation and no temporary folder is created.</P></TD></TR>
+<TR id="ShowContents">
+    <TD class="main"><P><B><tt>ShowContents</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Show a page with the archive file list before unpacking. The list is built from the archive metadata: folders in square brackets, files as plain lines. With an encrypted header the list is unavailable without the password, so the page goes after the password prompt.</P></TD></TR>
+<TR id="ContentsTitle">
+    <TD class="main"><P><B><tt>ContentsTitle</tt>=&quot;Archive contents&quot;</B></P></TD>
+    <TD class="main"><P>Caption of the archive contents page.</P></TD></TR>
+<TR id="ContentsText">
+    <TD class="main"><P><B><tt>ContentsText</tt>=&quot;The following will be unpacked:&quot;</B></P></TD>
+    <TD class="main"><P>Text above the file list. Like '<tt>LicenseText</tt>' it accepts RTF.</P></TD></TR>
+<TR id="RunOnFinish">
+    <TD class="main"><P><B><tt>RunOnFinish</tt>=&quot;command&quot;</B></P></TD>
+    <TD class="main"><P>Command started by the check box in the finish message, before the message appears. Variables and relative paths are handled exactly as in '<tt>RunProgram</tt>'.</P></TD></TR>
+<TR id="RunOnFinishText">
+    <TD class="main"><P><B><tt>RunOnFinishText</tt>=&quot;Run the program&quot;</B></P></TD>
+    <TD class="main"><P>Caption of the run check box in the finish message. The check box is not shown when '<tt>RunOnFinish</tt>' is missing.</P></TD></TR>
+<TR id="HomePageText">
+    <TD class="main"><P><B><tt>HomePageText</tt>=&quot;http://example.org&quot;</B></P></TD>
+    <TD class="main"><P>Footer link text. The link is drawn in blue, lightens on hover and opens the browser on click. With an RTF footer the link is handled inside the text.</P></TD></TR>
+<TR id="HomePageUrl">
+    <TD class="main"><P><B><tt>HomePageUrl</tt>=&quot;http://example.org&quot;</B></P></TD>
+    <TD class="main"><P>Target address for the link from '<tt>HomePageText</tt>'. When omitted, the address found in the link text itself is opened.</P></TD></TR>
+<TR><TH class="main" colSpan=2><P>Appearance</P></TH></TR>
 	<TR id="ExtractDialogWidth">
 		<TD class="main"><P><B><tt>ExtractDialogWidth</tt>=&quot;x&quot;</B></P></TD>
 		<TD class="main"><P>Minimum Width Of The Dialog Box When Unpacking Where &quot;x&quot; - The Width Of The Window In Pixels.</P></TD></TR>
@@ -536,40 +569,7 @@ name.002	- third volume (renumbered)
 		<p>On The Contrary - Ban The Conclusion '<tt>FinishMessage</tt>'.</p>
 		<p>The Command line Switches Take Precedence.</p>
 		<p>Substituting In The Key '<tt>-fmX</tt>' Or The Prefix '<tt>fmX</tt>' Instead Of X Number 2...999, Can Determine The Display Windows '<tt>FinishMessage</tt>'. The Countdown Time Is Displayed On The Button &quot;OK&quot; And On Its Expiry, The Window Closes And The Work Of The Module Stops.</p></TD></TR>
-	<TR id="LicenseTitle">
-    <TD class="main"><P><B><tt>LicenseTitle</tt>=&quot;License agreement&quot;</B></P></TD>
-    <TD class="main"><P>Caption of the license page. When omitted, the module title is used, as in every other dialog.</P></TD></TR>
-<TR id="LicenseText">
-    <TD class="main"><P><B><tt>LicenseText</tt>=&quot;license text&quot;</B></P></TD>
-    <TD class="main"><P>License text shown as its own page after the start prompt and before the extract path page. RTF is recognised by the '<tt>{\rtf</tt>' prefix. For an archive with an encrypted header the page comes after the password prompt.</P></TD></TR>
-<TR id="LicenseAcceptText">
-    <TD class="main"><P><B><tt>LicenseAcceptText</tt>=&quot;I accept the terms&quot;</B></P></TD>
-    <TD class="main"><P>Caption of the acceptance check box. The box sits under the text and the '<tt>Next</tt>' button stays disabled until it is ticked.</P></TD></TR>
-<TR id="LicenseRequired">
-    <TD class="main"><P><B><tt>LicenseRequired</tt>=&quot;1&quot;</B></P></TD>
-    <TD class="main"><P>Acceptance requirement: '<tt>1</tt>' (default) - the installation stops without the check box, '<tt>0</tt>' - the page is read-only. Cancel on the page aborts the installation and no temporary folder is created.</P></TD></TR>
-<TR id="ShowContents">
-    <TD class="main"><P><B><tt>ShowContents</tt>=&quot;1&quot;</B></P></TD>
-    <TD class="main"><P>Show a page with the archive file list before unpacking. The list is built from the archive metadata: folders in square brackets, files as plain lines. With an encrypted header the list is unavailable without the password, so the page goes after the password prompt.</P></TD></TR>
-<TR id="ContentsTitle">
-    <TD class="main"><P><B><tt>ContentsTitle</tt>=&quot;Archive contents&quot;</B></P></TD>
-    <TD class="main"><P>Caption of the archive contents page.</P></TD></TR>
-<TR id="ContentsText">
-    <TD class="main"><P><B><tt>ContentsText</tt>=&quot;The following will be unpacked:&quot;</B></P></TD>
-    <TD class="main"><P>Text above the file list. Like '<tt>LicenseText</tt>' it accepts RTF.</P></TD></TR>
-<TR id="RunOnFinish">
-    <TD class="main"><P><B><tt>RunOnFinish</tt>=&quot;command&quot;</B></P></TD>
-    <TD class="main"><P>Command started by the check box in the finish message, before the message appears. Variables and relative paths are handled exactly as in '<tt>RunProgram</tt>'.</P></TD></TR>
-<TR id="RunOnFinishText">
-    <TD class="main"><P><B><tt>RunOnFinishText</tt>=&quot;Run the program&quot;</B></P></TD>
-    <TD class="main"><P>Caption of the run check box in the finish message. The check box is not shown when '<tt>RunOnFinish</tt>' is missing.</P></TD></TR>
-<TR id="HomePageText">
-    <TD class="main"><P><B><tt>HomePageText</tt>=&quot;http://example.org&quot;</B></P></TD>
-    <TD class="main"><P>Footer link text. The link is drawn in blue, lightens on hover and opens the browser on click. With an RTF footer the link is handled inside the text.</P></TD></TR>
-<TR id="HomePageUrl">
-    <TD class="main"><P><B><tt>HomePageUrl</tt>=&quot;http://example.org&quot;</B></P></TD>
-    <TD class="main"><P>Target address for the link from '<tt>HomePageText</tt>'. When omitted, the address found in the link text itself is opened.</P></TD></TR>
-<TR id="HelpText">
+	<TR id="HelpText">
 		<TD class="main"><P><B><tt>HelpText</tt>=&quot;some_text&quot;<br>&nbsp;</B></P>
 		<IMG alt="Help" src="misc/HelpText.png"></TD>
 		<TD class="main"><P>Allows You To Specify The Help Text Which You Can Specify a Command line Switch <A href="switches.html#h">'-h'</A> Or <A href="switches.html#h">'-?'</A>.</P>

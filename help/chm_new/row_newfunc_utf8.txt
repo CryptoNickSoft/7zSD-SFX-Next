@@ -334,6 +334,78 @@
       <P>Сколько миллисекунд ждать освобождения '<TT>DataDir</TT>', занятого
       другим экземпляром. По истечении сохранение и откат пропускаются
       (режим только чтения), запись в журнал: '<TT>another instance is running</TT>'.</P></TD></TR>
+<TR id=LicenseTitle>
+    <TD class=main>
+      <P><B><TT>LicenseTitle</TT>="Заголовок лицензии"</B></P></TD>
+    <TD class=main>
+      <P>Заголовок окна лицензионного соглашения. Если параметр не задан,
+      используется заголовок модуля (как у остальных диалогов).</P></TD></TR>
+<TR id=LicenseText>
+    <TD class=main>
+      <P><B><TT>LicenseText</TT>="текст лицензии"</B></P></TD>
+    <TD class=main>
+      <P>Текст лицензионного соглашения. Понимает RTF (по префиксу
+      '<TT>{\rtf</TT>'), показывается отдельной страницей после стартового
+      вопроса и до страницы пути распаковки. Для архива с шифрованным
+      заголовком страница идёт после ввода пароля.</P></TD></TR>
+<TR id=LicenseAcceptText>
+    <TD class=main>
+      <P><B><TT>LicenseAcceptText</TT>="Я принимаю условия"</B></P></TD>
+    <TD class=main>
+      <P>Подпись флажка принятия лицензии. Флажок стоит под текстом,
+      кнопка '<TT>Далее</TT>' неактивна, пока он не отмечен.</P></TD></TR>
+<TR id=LicenseRequired>
+    <TD class=main>
+      <P><B><TT>LicenseRequired</TT>="1"</B></P></TD>
+    <TD class=main>
+      <P>Обязательность принятия: '<TT>1</TT>' (по умолчанию) - без флажка
+      установка не продолжится, '<TT>0</TT>' - страница только для чтения.
+      Отмена на странице прерывает установку, временная папка не создаётся.</P></TD></TR>
+<TR id=ShowContents>
+    <TD class=main>
+      <P><B><TT>ShowContents</TT>="1"</B></P></TD>
+    <TD class=main>
+      <P>Показать страницу со списком файлов архива до распаковки. Список
+      строится по метаданным архива: папки в квадратных скобках, файлы
+      строками. Для архива с шифрованным заголовком страница недоступна
+      без пароля, поэтому идёт после его ввода.</P></TD></TR>
+<TR id=ContentsTitle>
+    <TD class=main>
+      <P><B><TT>ContentsTitle</TT>="Состав архива"</B></P></TD>
+    <TD class=main>
+      <P>Заголовок страницы содержимого архива.</P></TD></TR>
+<TR id=ContentsText>
+    <TD class=main>
+      <P><B><TT>ContentsText</TT>="Будет распаковано:"</B></P></TD>
+    <TD class=main>
+      <P>Поясняющий текст над списком файлов. Как и '<TT>LicenseText</TT>',
+      понимает RTF.</P></TD></TR>
+<TR id=RunOnFinish>
+    <TD class=main>
+      <P><B><TT>RunOnFinish</TT>="command"</B></P></TD>
+    <TD class=main>
+      <P>Команда, которая запускается по флажку в финальном сообщении, до
+      показа самого окна. Переменные и относительные пути обрабатываются
+      так же, как у '<TT>RunProgram</TT>'.</P></TD></TR>
+<TR id=RunOnFinishText>
+    <TD class=main>
+      <P><B><TT>RunOnFinishText</TT>="Запустить программу"</B></P></TD>
+    <TD class=main>
+      <P>Подпись флажка запуска в финальном сообщении. Если
+      '<TT>RunOnFinish</TT>' не задан, флажок не показывается.</P></TD></TR>
+<TR id=HomePageText>
+    <TD class=main>
+      <P><B><TT>HomePageText</TT>="http://example.org"</B></P></TD>
+    <TD class=main>
+      <P>Текст ссылки в футере диалогов. Ссылка выделяется синим, при
+      наведении светлеет, по клику открывается в браузере. Для футера в
+      формате RTF ссылка обрабатывается внутри текста.</P></TD></TR>
+<TR id=HomePageUrl>
+    <TD class=main>
+      <P><B><TT>HomePageUrl</TT>="http://example.org"</B></P></TD>
+    <TD class=main>
+      <P>Адрес для ссылки из '<TT>HomePageText</TT>'. Если не задан,
+      открывается адрес, найденный в самом тексте ссылки.</P></TD></TR>
 <TR id=ScreensAndUninstall>
     <TD class=main colSpan=2>
       <P><B>Экраны установщика и деинсталлятор</B></P>

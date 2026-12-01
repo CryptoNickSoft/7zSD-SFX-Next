@@ -31,17 +31,6 @@ W1251 (Join-Path $w "screens.html") (FixCharset (U8 "screens_page_utf8.html"))
 
 $p = Join-Path $w "parameters.html"
 $t = R1251 $p
-# license / contents / finish / footer parameters: rows in the parameters table
-$scrRows = U8 "row_screens_utf8.txt"
-if ($t.IndexOf("<TR id=LicenseTitle>") -lt 0)
-{
-    $scrAnchor = "<TR id=ExtractDialogWidth>"
-    $scri = $t.IndexOf($scrAnchor)
-    if ($scri -lt 0) { throw "anchor not found: ExtractDialogWidth (screens)" }
-    $scrRow = $t.LastIndexOf("<TR>", $scri)
-    if ($scrRow -lt 0) { $scrRow = $scri }
-    $t = $t.Insert($scrRow, $scrRows + "`r`n")
-}
 foreach ($pair in @(
     @{ anchor = "<TR id=OverwriteMode>"; file = "row_archive_utf8.txt" },
     @{ anchor = "<TR id=RunProgram>"; file = "row_password_utf8.txt" },
