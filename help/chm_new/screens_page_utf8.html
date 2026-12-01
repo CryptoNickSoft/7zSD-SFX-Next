@@ -125,5 +125,32 @@
 лицензии не распаковывает архив вообще. Код возврата при отмене -
 '<TT>2</TT>' (<TT>ERRC_CANCEL</TT>).</P>
 
+<H3>Модули с окнами</H3>
+
+<P>Диалоги модуля есть только в двух сборках:
+<TT>7zsd_LZMA_Dialogs</TT> (x86) и <TT>7zsd_LZMA_Dialogs_x64</TT>. В них
+работают все страницы, описанные на этой странице: стартовый вопрос,
+лицензия, содержимое архива, путь распаковки, прогресс, финальное сообщение
+и окно пароля.</P>
+
+<TABLE><TBODY class=main>
+<TR><TH class=main><P>Сборка</P></TH>
+    <TH class=main><P>Окна модуля</P></TH>
+    <TH class=main><P>Деинсталлятор</P></TH></TR>
+<TR><TD class=main><P><TT>7zsd_LZMA_Dialogs</TT>, <TT>7zsd_LZMA_Dialogs_x64</TT></P></TD>
+    <TD class=main><P>да</P></TD>
+    <TD class=main><P>да, при <TT>Uninstall="1"</TT></P></TD></TR>
+<TR><TD class=main><P><TT>7zsd</TT> и <TT>7zsd_x64</TT> (Base), <TT>LZMA</TT>,
+    <TT>LZMA2</TT>, <TT>Deflate</TT>, <TT>PPMd</TT>, <TT>All</TT> - x86 и x64</P></TD>
+    <TD class=main><P>нет</P></TD>
+    <TD class=main><P>нет</P></TD></TR>
+</TBODY></TABLE>
+
+<P>В сборках без диалогов параметры <TT>LicenseText</TT>, <TT>ShowContents</TT>,
+<TT>GUIMode</TT> и <TT>FinishMessage</TT> ничего не показывают: распаковка
+идёт без окон модуля. Системные окна <TT>MessageBox</TT> при этом остаются -
+ими сообщаются ошибки (неверный пароль, ошибка распаковки, неудачный запуск
+программы).</P>
+
 </BODY>
 </HTML>

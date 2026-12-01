@@ -133,5 +133,23 @@ uninst.exe
 <TT>[uninstall] cannot write the uninstaller</TT> (папка недоступна для
 записи).</P>
 
+<H3>Какие модули поддерживают деинсталлятор</H3>
+
+<P>Ресурс <TT>uninst32.exe</TT>/<TT>uninst64.exe</TT> и запись
+<TT>uninstall.ini</TT> встраиваются только в диалоговые сборки
+<TT>7zsd_LZMA_Dialogs</TT> (x86) и <TT>7zsd_LZMA_Dialogs_x64</TT>. В
+остальных сборках код подготовки деинсталлятора не компилируется, поэтому
+параметр <TT>Uninstall="1"</TT> игнорируется и никаких файлов не создаёт.</P>
+
+<TABLE><TBODY class=main>
+<TR><TH class=main><P>Сборка</P></TH>
+    <TH class=main><P><TT>Uninstall="1"</TT></P></TH></TR>
+<TR><TD class=main><P><TT>7zsd_LZMA_Dialogs</TT>, <TT>7zsd_LZMA_Dialogs_x64</TT></P></TD>
+    <TD class=main><P>создаёт <TT>uninst.exe</TT> и <TT>uninstall.ini</TT></P></TD></TR>
+<TR><TD class=main><P><TT>7zsd</TT>, <TT>7zsd_x64</TT>, <TT>LZMA</TT>,
+    <TT>LZMA2</TT>, <TT>Deflate</TT>, <TT>PPMd</TT>, <TT>All</TT> (x86 и x64)</P></TD>
+    <TD class=main><P>игнорируется</P></TD></TR>
+</TBODY></TABLE>
+
 </BODY>
 </HTML>

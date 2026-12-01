@@ -126,5 +126,31 @@ folder unless <TT>KeepOnError</TT> is set. Cancel on the contents or license
 page unpacks nothing at all. The exit code on cancel is '<tt>2</tt>'
 (<TT>ERRC_CANCEL</TT>).</P>
 
+<H3>Modules with windows</H3>
+
+<P>Module dialogs exist only in two builds: <TT>7zsd_LZMA_Dialogs</TT> (x86)
+and <TT>7zsd_LZMA_Dialogs_x64</TT>. They show every page described here: the
+start prompt, license, archive contents, extract path, progress, finish message
+and the password prompt.</P>
+
+<TABLE><TBODY class=main>
+<TR><TH class=main><P>Build</P></TH>
+    <TH class=main><P>Module windows</P></TH>
+    <TH class=main><P>Uninstaller</P></TH></TR>
+<TR><TD class=main><P><TT>7zsd_LZMA_Dialogs</TT>, <TT>7zsd_LZMA_Dialogs_x64</TT></P></TD>
+    <TD class=main><P>yes</P></TD>
+    <TD class=main><P>yes, with <TT>Uninstall=&quot;1&quot;</TT></P></TD></TR>
+<TR><TD class=main><P><TT>7zsd</TT> and <TT>7zsd_x64</TT> (Base), <TT>LZMA</TT>,
+    <TT>LZMA2</TT>, <TT>Deflate</TT>, <TT>PPMd</TT>, <TT>All</TT> - x86 and x64</P></TD>
+    <TD class=main><P>no</P></TD>
+    <TD class=main><P>no</P></TD></TR>
+</TBODY></TABLE>
+
+<P>In builds without dialogs the parameters <TT>LicenseText</TT>,
+<TT>ShowContents</TT>, <TT>GUIMode</TT> and <TT>FinishMessage</TT> show
+nothing: unpacking runs without module windows. System <TT>MessageBox</TT>
+windows remain - they report errors (wrong password, unpack failure, a program
+that could not be started).</P>
+
 </BODY>
 </HTML>

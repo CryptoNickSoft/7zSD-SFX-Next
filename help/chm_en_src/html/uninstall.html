@@ -133,5 +133,23 @@ resource), <TT>[uninstall] resource is empty</TT>,
 <TT>[uninstall] cannot write the uninstaller</TT> (the folder is not
 writable).</P>
 
+<H3>Which modules support the uninstaller</H3>
+
+<P>The <TT>uninst32.exe</TT>/<TT>uninst64.exe</TT> resource and the
+<TT>uninstall.ini</TT> writer are embedded only in the dialog builds
+<TT>7zsd_LZMA_Dialogs</TT> (x86) and <TT>7zsd_LZMA_Dialogs_x64</TT>. Other
+builds do not compile the preparation code, so <TT>Uninstall=&quot;1&quot;</TT>
+is ignored and creates no files.</P>
+
+<TABLE><TBODY class=main>
+<TR><TH class=main><P>Build</P></TH>
+    <TH class=main><P><TT>Uninstall=&quot;1&quot;</TT></P></TH></TR>
+<TR><TD class=main><P><TT>7zsd_LZMA_Dialogs</TT>, <TT>7zsd_LZMA_Dialogs_x64</TT></P></TD>
+    <TD class=main><P>writes <TT>uninst.exe</TT> and <TT>uninstall.ini</TT></P></TD></TR>
+<TR><TD class=main><P><TT>7zsd</TT>, <TT>7zsd_x64</TT>, <TT>LZMA</TT>,
+    <TT>LZMA2</TT>, <TT>Deflate</TT>, <TT>PPMd</TT>, <TT>All</TT> (x86 and x64)</P></TD>
+    <TD class=main><P>ignored</P></TD></TR>
+</TBODY></TABLE>
+
 </BODY>
 </HTML>
