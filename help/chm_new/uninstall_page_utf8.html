@@ -1,0 +1,99 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Деинсталлятор uninst.exe</TITLE>
+</HEAD>
+<BODY class=main>
+
+<H2>Деинсталлятор: <TT>uninst.exe</TT></H2>
+
+<P>При <TT>Uninstall="1"</TT> модуль кладёт рядом с установленными файлами
+две вещи: сам деинсталлятор <TT>uninst.exe</TT> и манифест
+<TT>uninstall.ini</TT>. Деинсталлятор написан без CRT и без STL, поэтому
+весит 12.8 КБ (x86) и 13.8 КБ (x64) и не тянет за собой библиотеки
+Visual C++.</P>
+
+<H3>Параметры модуля</H3>
+
+<TABLE><TBODY class=main>
+<TR id=Uninstall>
+    <TD class=main><P><B><TT>Uninstall</TT>="1"</B></P></TD>
+    <TD class=main><P>Включить установку деинсталлятора. Без этого параметра
+    ни <TT>uninst.exe</TT>, ни <TT>uninstall.ini</TT> не создаются.</P></TD></TR>
+<TR id=UninstallName>
+    <TD class=main><P><B><TT>UninstallName</TT>="uninst.exe"</B></P></TD>
+    <TD class=main><P>Имя файла деинсталлятора в папке установки. По умолчанию
+    '<TT>uninst.exe</TT>'.</P></TD></TR>
+<TR id=UninstallKeepData>
+    <TD class=main><P><B><TT>UninstallKeepData</TT>="1"</B></P></TD>
+    <TD class=main><P>Значение по умолчанию для строки
+    '<TT>KeepData</TT>' манифеста: '<TT>1</TT>' - папка данных при удалении
+    сохраняется, '<TT>0</TT> - удаляется вместе с программой.</P></TD></TR>
+</TBODY></TABLE>
+
+<H3>Манифест <TT>uninstall.ini</TT></H3>
+
+<P>Файл пишется модулем в папку установки и перечисляет то, что нужно
+удалить. Формат - строки '<TT>Ключ=Значение</TT>', строки с '<TT>#</TT>',
+'<TT>;</TT>' и '<TT>[</TT>' пропускаются:</P>
+
+<PRE class=pre40>
+# 7zsfx uninstall manifest
+InstallDir=C:\Program Files\MyApp
+DataDir=C:\Program Files\MyApp\Data
+KeepData=0
+Process=myapp.exe;myapp64.exe
+</PRE>
+
+<UL>
+<LI><TT>InstallDir</TT> - папка установки, обязательная строка. Её содержимое
+удаляется полностью, включая подкаталоги.
+<LI><TT>DataDir</TT> - папка данных портативного профиля. Удаляется, только
+если <TT>KeepData</TT> не равен '<TT>1</TT>' и путь не совпадает с
+<TT>InstallDir</TT>.
+<LI><TT>KeepData</TT> - '<TT>1</TT>' сохраняет <TT>DataDir</TT>.
+<LI><TT>Process</TT> - имена процессов через '<TT>;</TT>', которые нужно
+закрыть до удаления файлов.
+<LI><TT>Registry</TT> и <TT>Value</TT> - необязательные строки для удаления
+ветвей и значений реестра.
+</UL>
+
+<H3>Ключи командной строки</H3>
+
+<TABLE><TBODY class=main>
+<TR>
+    <TD class=main><P><B><TT>/silent</TT></B></P></TD>
+    <TD class=main><P>Не показывать итоговое сообщение. Удобно для тихого
+    удаления из сценария.</P></TD></TR>
+<TR>
+    <TD class=main><P><B><TT>/keepdata</TT></B></P></TD>
+    <TD class=main><P>Сохранить папку данных, даже если в манифесте
+    <TT>KeepData=0</TT>.</P></TD></TR>
+<TR>
+    <TD class=main><P><B><TT>/cleanup &lt;pid&gt; &lt;exe&gt; &lt;dir&gt;</TT></B></P></TD>
+    <TD class=main><P>Служебный режим: деинсталлятор копирует себя во временную
+    папку, ждёт завершения процесса <TT>pid</TT> и удаляет каталог
+    <TT>dir</TT>. Вызывается автоматически, вручную не нужен.</P></TD></TR>
+</TBODY></TABLE>
+
+<H3>Порядок удаления</H3>
+
+<PRE class=pre40>
+uninst.exe
+  -&gt; читает uninstall.ini
+  -&gt; закрывает процессы из Process
+  -&gt; удаляет значения и ветви реестра
+  -&gt; удаляет DataDir (если KeepData=0)
+  -&gt; копирует себя во TEMP и запускает себя же с /cleanup
+  -&gt; удаляет содержимое InstallDir, кроме запущенного файла
+  -&gt; удаляет uninstall.ini
+  -&gt; итоговое сообщение (кроме /silent)
+</PRE>
+
+<P>Копия в <TT>%TEMP%</TT> дочищает папку установки после выхода основного
+процесса и удаляет сам каталог. Сообщения деинсталлятора выбираются по языку
+системы: русский для русской Windows, английский для остальных.</P>
+
+</BODY>
+</HTML>

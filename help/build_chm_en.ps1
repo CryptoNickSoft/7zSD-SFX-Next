@@ -247,6 +247,14 @@ $tocPorting = @'
 
 $tocDocs = $tocFileOps + "`r`n" + $tocPortable + "`r`n" + $tocPorting
 Insert-Toc $hhc "Examples" $tocDocs
+$tocUninstall = (@(
+'<LI><OBJECT type="text/sitemap">',
+'<param name="Name" value="Uninstaller">',
+'<param name="Local" value="uninstall.html">',
+'<param name="ImageNumber" value="1">',
+'</OBJECT>'
+) -join "`r`n")
+Insert-Toc $hhc "Examples" $tocUninstall
 
 $introAdd = @'
 <HR align=left width="100%">
@@ -383,4 +391,6 @@ if ($dstDupParams.Count -eq 0 -and $dstDupHhc.Count -eq 0) { "help-en: дубл�
 "hhc_exit=$code"
 $out | Select-Object -Last 15
 if (Test-Path $chm) { "chm: $((Get-Item $chm).Length) bytes"
-Copy-Item $chm (Join-Path $projRoot "dist_loader_en\7zSD_EN_plus.chm") -Force } else { "CHM NOT CREATED" }
+$distEn = Join-Path $projRoot "dist_loader_en"
+New-Item -ItemType Directory $distEn -Force | Out-Null
+Copy-Item $chm (Join-Path $distEn "7zSD_EN_plus.chm") -Force } else { "CHM NOT CREATED" }

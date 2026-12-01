@@ -1,0 +1,98 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=windows-1251">
+<TITLE>Uninstaller uninst.exe</TITLE>
+</HEAD>
+<BODY class=main>
+
+<H2>Uninstaller: <TT>uninst.exe</TT></H2>
+
+<P>With <TT>Uninstall="1"</TT> the module puts two files next to the installed
+program: the uninstaller <TT>uninst.exe</TT> itself and the manifest
+<TT>uninstall.ini</TT>. The uninstaller is written without CRT and STL, so it
+takes 12.8 KB (x86) and 13.8 KB (x64) and pulls no Visual C++ runtime.</P>
+
+<H3>Module parameters</H3>
+
+<TABLE><TBODY class=main>
+<TR id="Uninstall">
+    <TD class="main"><P><B><tt>Uninstall</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Install the uninstaller. Without this parameter neither
+    <tt>uninst.exe</tt> nor <tt>uninstall.ini</tt> is created.</P></TD></TR>
+<TR id="UninstallName">
+    <TD class="main"><P><B><tt>UninstallName</tt>=&quot;uninst.exe&quot;</B></P></TD>
+    <TD class="main"><P>File name of the uninstaller in the installation folder.
+    Default is '<tt>uninst.exe</tt>'.</P></TD></TR>
+<TR id="UninstallKeepData">
+    <TD class="main"><P><B><tt>UninstallKeepData</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Default for the '<tt>KeepData</tt>' line of the manifest:
+    '<tt>1</tt>' keeps the data folder on removal, '<tt>0</tt>' deletes it with
+    the program.</P></TD></TR>
+</TBODY></TABLE>
+
+<H3>Manifest <TT>uninstall.ini</TT></H3>
+
+<P>The file is written by the module into the installation folder and lists what
+has to be removed. Format is '<TT>Key=Value</TT>' lines; lines starting with
+'<TT>#</TT>', '<TT>;</TT>' and '<TT>[</TT>' are skipped:</P>
+
+<PRE class=pre40>
+# 7zsfx uninstall manifest
+InstallDir=C:\Program Files\MyApp
+DataDir=C:\Program Files\MyApp\Data
+KeepData=0
+Process=myapp.exe;myapp64.exe
+</PRE>
+
+<UL>
+<LI><TT>InstallDir</TT> - installation folder, required. Its content is removed
+completely, subfolders included.
+<LI><TT>DataDir</TT> - portable profile data folder. Removed only when
+<TT>KeepData</TT> is not '<TT>1</TT>' and the path differs from
+<TT>InstallDir</TT>.
+<LI><TT>KeepData</TT> - '<TT>1</TT>' keeps <TT>DataDir</TT>.
+<LI><TT>Process</TT> - process names separated by '<TT>;</TT>' to close before
+files are deleted.
+<LI><TT>Registry</TT> and <TT>Value</TT> - optional lines that remove registry
+keys and values.
+</UL>
+
+<H3>Command line switches</H3>
+
+<TABLE><TBODY class=main>
+<TR>
+    <TD class="main"><P><B><tt>/silent</tt></B></P></TD>
+    <TD class="main"><P>Do not show the final message. Useful for silent removal
+    from a script.</P></TD></TR>
+<TR>
+    <TD class="main"><P><B><tt>/keepdata</tt></B></P></TD>
+    <TD class="main"><P>Keep the data folder even when the manifest has
+    <tt>KeepData=0</tt>.</P></TD></TR>
+<TR>
+    <TD class="main"><P><B><tt>/cleanup &lt;pid&gt; &lt;exe&gt; &lt;dir&gt;</tt></B></P></TD>
+    <TD class="main"><P>Internal mode: the uninstaller copies itself to the
+    temporary folder, waits for the process <tt>pid</tt> to exit and removes the
+    <tt>dir</tt> tree. Started automatically, never needed by hand.</P></TD></TR>
+</TBODY></TABLE>
+
+<H3>Removal order</H3>
+
+<PRE class=pre40>
+uninst.exe
+  -&gt; reads uninstall.ini
+  -&gt; closes the processes from Process
+  -&gt; deletes registry values and keys
+  -&gt; deletes DataDir (when KeepData=0)
+  -&gt; copies itself to TEMP and starts itself with /cleanup
+  -&gt; deletes the content of InstallDir except the running file
+  -&gt; deletes uninstall.ini
+  -&gt; final message (unless /silent)
+</PRE>
+
+<P>The copy in <TT>%TEMP%</TT> removes what is left in the installation folder
+after the main process exits and then deletes the folder itself. Messages follow
+the system language: Russian for Russian Windows, English otherwise.</P>
+
+</BODY>
+</HTML>

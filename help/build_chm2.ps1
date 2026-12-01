@@ -26,9 +26,21 @@ W1251 (Join-Path $w "antivirus.html") (FixCharset (U8 "antivirus_page_utf8.html"
 W1251 (Join-Path $w "fileops.html") (FixCharset (U8 "fileops_page_utf8.html"))
 W1251 (Join-Path $w "portable.html") (FixCharset (U8 "portable_page_utf8.html"))
 W1251 (Join-Path $w "porting.html") (FixCharset (U8 "porting_page_utf8.html"))
+W1251 (Join-Path $w "uninstall.html") (FixCharset (U8 "uninstall_page_utf8.html"))
 
 $p = Join-Path $w "parameters.html"
 $t = R1251 $p
+# license / contents / finish / footer parameters: rows in the parameters table
+$scrRows = U8 "row_screens_utf8.txt"
+if ($t.IndexOf("<TR id=LicenseTitle>") -lt 0)
+{
+    $scrAnchor = "<TR id=ExtractDialogWidth>"
+    $scri = $t.IndexOf($scrAnchor)
+    if ($scri -lt 0) { throw "anchor not found: ExtractDialogWidth (screens)" }
+    $scrRow = $t.LastIndexOf("<TR>", $scri)
+    if ($scrRow -lt 0) { $scrRow = $scri }
+    $t = $t.Insert($scrRow, $scrRows + "`r`n")
+}
 foreach ($pair in @(
     @{ anchor = "<TR id=OverwriteMode>"; file = "row_archive_utf8.txt" },
     @{ anchor = "<TR id=RunProgram>"; file = "row_password_utf8.txt" },
@@ -172,6 +184,7 @@ $h = InsertAfterLocal $h "extractonly.html" (U8 "toc_antivirus_utf8.txt")
 $h = InsertAfterLocal $h "antivirus.html" (U8 "toc_fileops_utf8.txt")
 $h = InsertAfterLocal $h "fileops.html" (U8 "toc_portable_utf8.txt")
 $h = InsertAfterLocal $h "portable.html" (U8 "toc_porting_utf8.txt")
+$h = InsertAfterLocal $h "porting.html" (U8 "toc_uninstall_utf8.txt")
 # --- TOC entries for the new functions (inserted into the parameters book) ---
 function New-TocEntry([string]$name)
 {
@@ -214,7 +227,11 @@ $h = Add-TocBeforeName $h "ExtractOnlyList" "SingleInstance"
 $h = Add-TocBeforeName $h "Move"        "ExtractOnly"
 $h = Add-TocBeforeName $h "Copy"        "Move"
 $h = Add-TocBeforeName $h "KillProcess" "Copy"
-W1251 $hhcFile $h
+# --- TOC entries for license / contents / finish / footer parameters ---
+foreach ($scrName in @("HomePageUrl","HomePageText","RunOnFinishText","RunOnFinish","ContentsText","ContentsTitle","ShowContents","LicenseRequired","LicenseAcceptText","LicenseText","LicenseTitle"))
+{
+    $h = Add-TocBeforeName $h $scrName "HelpText"
+}W1251 $hhcFile $h
 
 $fts = $false
 $dll = Join-Path $env:SystemRoot "SysWOW64\itircl.dll"
@@ -263,7 +280,9 @@ $log | ForEach-Object { $_.ToString() } | Select-Object -First 12
 
 if (-not (Test-Path $chm)) { throw "CHM not created" }
 "CHM size=$((Get-Item $chm).Length)"
-Copy-Item $chm (Join-Path $projRoot "dist_loader_ru\7zSD_RU_plus.chm") -Force
+$distRu = Join-Path $projRoot "dist_loader_ru"
+New-Item -ItemType Directory $distRu -Force | Out-Null
+Copy-Item $chm (Join-Path $distRu "7zSD_RU_plus.chm") -Force
 
 $lst = & $seven l $chm
 $hasFts = ($lst | Select-String -SimpleMatch '$FIftiMain').Count -gt 0
