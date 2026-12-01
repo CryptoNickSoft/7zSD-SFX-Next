@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-. (Join-Path $PSScriptRoot "..\..\tools\sfx-common.ps1")
+. (Join-Path $PSScriptRoot "..\tools\sfx-common.ps1")
 $projRoot = Get-SfxProjectRoot -StartPath $PSScriptRoot
 $outRoot = New-SfxWorkDir "port_features"
 $modDir = Join-Path $projRoot "output"

@@ -70,6 +70,9 @@ if errorlevel 1 (
 rem afxres.h: MFC-????????? ??? ? Build Tools, ????? ???????? ?? shim
 if exist "%ROOT%shim\afxres.h" set "INCLUDE=%ROOT%shim;%INCLUDE%"
 
+rem 7zSfxMod.rc2 embeds res\uninst32.exe and res\uninst64.exe:
+rem build them first, each in its own process so vcvars of this shell stays intact
+if /I "%SUB%"=="Dialogs" call :build_uninst
 cd /d "%ROOT%7zSfxMod" || (
     echo [build] ?? ??????? ??????? ? "%ROOT%7zSfxMod"
     exit /b 1
@@ -77,3 +80,13 @@ cd /d "%ROOT%7zSfxMod" || (
 
 nmake -nologo SFX_CRYPTO=1 SFX_VOLUMES=1 _SFX_MAINTAINER=1 CPU=%CPU% %SUBSET% %METHODS% %TOOLS% build
 exit /b %ERRORLEVEL%
+
+
+goto :eof
+
+:build_uninst
+cmd /c call "%ROOT%7zSfxMod\sources\build_uninst.cmd" x86
+if errorlevel 1 (echo [build] uninst x86 failed & exit /b 1)
+cmd /c call "%ROOT%7zSfxMod\sources\build_uninst.cmd" x64
+if errorlevel 1 (echo [build] uninst x64 failed & exit /b 1)
+goto :eof

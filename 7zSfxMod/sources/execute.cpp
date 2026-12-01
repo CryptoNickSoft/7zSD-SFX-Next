@@ -353,7 +353,13 @@ BOOL ExecuteConfigProgram( CSfxStringU& ustrConfigString, LPCWSTR lpwszCurrentFo
 			strCandidate += L'\\';
 			strCandidate += strProgram;
 			if( ::GetFileAttributesW( (LPCWSTR)strCandidate ) != (DWORD)-1 )
-				strProgram = strCandidate;
+			{
+				// quote the resolved path: it may contain spaces and
+				// LoadQuotedString would cut it at the first one
+				strProgram = L"\"";
+				strProgram += strCandidate;
+				strProgram += L"\"";
+			}
 		}
 		ustrRunProgram = ustrDirPrefix; ustrRunProgram += strProgram;
 	}

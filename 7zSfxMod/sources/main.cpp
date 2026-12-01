@@ -1350,6 +1350,24 @@ SfxLogInit();
         fExternalArchive = true;
     }
 
+#ifdef _SFX_USE_ELEVATION
+    // Elevate before the archive is opened. An archive with an encrypted
+    // header asks for the password inside Open(), and the elevated restart
+    // starts a fresh process that would ask for it a second time.
+    if( fInElevation == false && (MiscFlags&MISCFLAGS_ELEVATE) != 0 && IsRunAsAdmin() == FALSE )
+    {
+        SfxLogAppend( L"[elev] restart as administrator before opening the archive" );
+        CSfxStringU sfxPath;
+        CSfxStringU executeString;
+        CSfxStringU strCmdLine = LoadQuotedString( ::GetCommandLine(), sfxPath );
+        executeString = L"\"" + sfxPath + L"\" -" + CMDLINE_SFXELEVATION + L' ' + strCmdLine;
+        ::SetProcessWorkingSetSize( ::GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1 );
+        if( SfxExecute( executeString, SFXEXEC_RUNAS, NULL ) == FALSE )
+            return ERRC_ELEVATE;
+        return ERRC_NONE;
+    }
+#endif // _SFX_USE_ELEVATION
+
     if( gSfxArchive.Open() == false )
     {
         // report the missing volume instead of failing silently at extraction
@@ -1494,6 +1512,7 @@ SfxLogInit();
 		return SfxDoRegistryRemove( (LPCWSTR)strRegistryRemoveList );
 	}
 
+
 	if( gSfxArchive.GetShowHelp() != false )
 	{
 		if( (lpwszValue = GetTextConfigValue(CFG_HELP_TEXT)) == NULL )
@@ -1609,6 +1628,22 @@ Loc_BeginPrompt:
 		}
 	}
 
+	// License= : optional agreement/description page before the extraction
+	if( gSfxArchive.GetAssumeYes() == false &&
+			(lpwszValue = GetTextConfigValue( CFG_LICENSETEXT )) != NULL &&
+			lpwszValue[ 0 ] != L'\0' )
+	{
+		if( SfxLicenseDialog( lpwszValue ) == FALSE )
+			return ERRC_CANCELED;
+	}
+	// ShowContents=1 : list what is inside the archive before the extraction
+	if( gSfxArchive.GetAssumeYes() == false &&
+			(lpwszValue = GetTextConfigValue( CFG_SHOWCONTENTS )) != NULL &&
+			lpwszValue[ 0 ] == L'1' )
+	{
+		if( SfxContentsDialog() == FALSE )
+			return ERRC_CANCELED;
+	}
 	// check autoinstall
 	CSfxStringU	executeName;
 	if( gSfxArchive.GetAutoInstall() != false )
@@ -1764,6 +1799,9 @@ Loc_BeginPrompt:
 		SfxApplyLinkDir();
 		SfxApplyPathRestoreCapture();
 		SfxApplyIniWrite();
+#ifdef _SFXTOOLS
+	SfxUninstallPrepare();
+#endif
 	}
 
 	//
@@ -1782,14 +1820,14 @@ Loc_BeginPrompt:
 		}
 	}
 
-		// Env=/EnvUnset=/TempDir= ; registry and path features need a finished program
+	// Env=/EnvUnset=/TempDir= ; registry and path features need a finished program
 	SfxApplyEnvironment();
 	gSfxForceWait = ( GetTextConfigValue( CFG_REGISTRYSAVE ) != NULL ||
 			GetTextConfigValue( CFG_REGISTRYRESTORE ) != NULL ||
 			GetTextConfigValue( CFG_REGISTRYCLEANUP ) != NULL ||
 			GetTextConfigValue( CFG_PATHRESTORE ) != NULL ||
 			GetTextConfigValue( CFG_REGISTRYDELTA ) != NULL );
-// WaitWindow= : small message while external programs run
+	// WaitWindow= : small message while external programs run
 	bool fWaitWindow = false;
 	if( (lpwszValue = GetTextConfigValue( CFG_WAITWINDOW )) != NULL && lpwszValue[0] != L'\0' &&
 			(gSfxArchive.GetNoRun() == false || fUseInstallPath == false) )
@@ -1876,6 +1914,7 @@ Loc_BeginPrompt:
 		if( GetTextConfigValue( CFG_REGISTRYCLEANUP ) != NULL ||
 				GetTextConfigValue( CFG_REGISTRYRESTORE ) != NULL ||
 				GetTextConfigValue( CFG_REGISTRYSAVE ) != NULL ||
+				GetTextConfigValue( CFG_REGISTRYDELTA ) != NULL ||
 				nPortableMode != 0 )
 		{
 			if( gPortableReadOnly == false )
@@ -1889,7 +1928,6 @@ Loc_BeginPrompt:
 			}
 			SfxReleasePortableLock();
 		}
-
 		SfxCleanup();
 #ifdef _SFX_USE_TEST
 		}
@@ -1907,6 +1945,18 @@ Loc_BeginPrompt:
 			FinishMessage = FINISHMESSAGE_MAX_TIMEOUT;
 		CSfxDialog_FinishMessage	dlg;
 		dlg.Show( SD_OK|SD_ICONINFORMATION, lpwszTitle, lpwszValue );
+		::SfxLogAppend( dlg.IsRunOnFinishChecked() != FALSE ? L"[run] on finish: checked" : L"[run] on finish: unchecked" );
+		// RunOnFinish= : independent command, run only if the user kept the checkbox
+		if( dlg.IsRunOnFinishChecked() != FALSE )
+		{
+			lpwszValue = GetTextConfigValue( CFG_RUNONFINISH );
+			if( lpwszValue != NULL && lpwszValue[0] != L'\0' )
+			{
+				CSfxStringU strRunOnFinish = lpwszValue;
+				CSfxStringU ustrNoDirPrefix;
+				ExecuteConfigProgram( strRunOnFinish, extractPath, false, ustrNoDirPrefix, L"" );
+			}
+		}
 	}
 
 	// self delete

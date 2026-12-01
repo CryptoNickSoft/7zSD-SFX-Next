@@ -228,6 +228,64 @@ INT_PTR CSfxDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
 	{
 	case WM_INITDIALOG:
 		return OnInitDialog();
+	case WM_CTLCOLORSTATIC:
+		// HomePageUrl= : paint the footer as a link, with a hover shade
+		if( SfxLinkIsAttached( (HWND)lParam ) != FALSE )
+		{
+			::SetTextColor( (HDC)wParam, SfxLinkColor( (HWND)lParam ) );
+			::SetBkColor( (HDC)wParam, ::GetSysColor( COLOR_3DFACE ) );
+			return (INT_PTR)::GetSysColorBrush( COLOR_3DFACE );
+		}
+		break;
+	case WM_MOUSEMOVE:
+		{
+			// a SS_NOTIFY static passes mouse moves to the dialog
+			HWND hwndHome = GetDlgItem( SDC_HOMEPAGE );
+			if( SfxLinkIsAttached( hwndHome ) != FALSE )
+			{
+				POINT pt;
+				RECT rc;
+				::GetCursorPos( &pt );
+				::GetWindowRect( hwndHome, &rc );
+				if( ::PtInRect( &rc, pt ) != FALSE )
+				{
+					TRACKMOUSEEVENT tme;
+					ZeroMemory( &tme, sizeof(tme) );
+					tme.cbSize = sizeof(tme);
+					tme.dwFlags = TME_LEAVE;
+					tme.hwndTrack = GetHwnd();
+					::TrackMouseEvent( &tme );
+					SfxLinkSetHover( hwndHome, TRUE );
+				}
+				else
+					SfxLinkSetHover( hwndHome, FALSE );
+			}
+		}
+		break;
+	case WM_MOUSELEAVE:
+		{
+			HWND hwndHome = GetDlgItem( SDC_HOMEPAGE );
+			if( SfxLinkIsAttached( hwndHome ) != FALSE )
+				SfxLinkSetHover( hwndHome, FALSE );
+		}
+		break;
+	case WM_SETCURSOR:
+		{
+			HWND hwndHome = GetDlgItem( SDC_HOMEPAGE );
+			if( SfxLinkIsAttached( hwndHome ) != FALSE )
+			{
+				POINT pt;
+				RECT rc;
+				::GetCursorPos( &pt );
+				::GetWindowRect( hwndHome, &rc );
+				if( ::PtInRect( &rc, pt ) != FALSE )
+				{
+					::SetCursor( ::LoadCursor( NULL, IDC_HAND ) );
+					return TRUE;
+				}
+			}
+		}
+		break;
 	case WM_COMMAND:
 		OnCommand( LOWORD(wParam) );
 		break;
@@ -275,6 +333,27 @@ void CSfxDialog::OnCommand( int nControlID )
 	case SDC_BACK:
 		fUseBackward = true;
 		EndDialog(FALSE);
+		break;
+	case SDC_HOMEPAGE:
+		// plain text footer: the static is created with SS_NOTIFY.
+		// the RTF footer becomes a rich edit and opens the link from its own
+		// window procedure - otherwise every EN_* notification would open it again
+		{
+			HWND hwndCtl = GetDlgItem( SDC_HOMEPAGE );
+			char szClassName[64];
+			szClassName[0] = '\0';
+			if( hwndCtl != NULL &&
+					::GetClassNameA( hwndCtl, szClassName, 64 ) != 0 &&
+					lstrcmpiA( szClassName, "STATIC" ) == 0 )
+			{
+				// HomePageUrl= : the target lives in the config, not in the label
+				LPCWSTR lpwszUrl = GetTextConfigValue( CFG_HOMEPAGEURL );
+				if( lpwszUrl != NULL && lpwszUrl[0] != L'\0' )
+					SfxOpenUrl( lpwszUrl );
+				else
+					SfxOpenUrlFromWindow( hwndCtl );
+			}
+		}
 		break;
 	}
 }
@@ -417,6 +496,18 @@ BOOL CSfxDialog::OnInitDialog()
 		break;
 	}
 
+	// HomePageUrl=/HomePageText= : the footer shows a label, the link stays hidden.
+	// It must be done before the RTF conversion below, so the footer stays a static
+	// (a rich edit would allow selecting the text)
+	LPCWSTR lpwszHomeUrl = GetTextConfigValue( CFG_HOMEPAGEURL );
+	if( lpwszHomeUrl != NULL && lpwszHomeUrl[0] != L'\0' )
+	{
+		LPCWSTR lpwszHomeText = GetTextConfigValue( CFG_HOMEPAGETEXT );
+		if( lpwszHomeText == NULL || lpwszHomeText[0] == L'\0' )
+			lpwszHomeText = lpwszHomeUrl;
+		SetDlgItemText( SDC_HOMEPAGE, lpwszHomeText );
+	}
+
 	if( m_uDlgResourceId != 0 )
 	{
 		HWND hwndChild=GetWindow(m_hWnd,GW_CHILD);
@@ -450,6 +541,9 @@ BOOL CSfxDialog::OnInitDialog()
 #endif // _SFX_USE_IMAGES
 		if( (GUIFlags&GUIFLAGS_XPSTYLE) == 0 )
 			DisableXPStyles();
+		// HomePageUrl= : the footer gets the look and the behaviour of a link
+		if( lpwszHomeUrl != NULL && lpwszHomeUrl[0] != L'\0' )
+			SfxLinkAttach( GetDlgItem( SDC_HOMEPAGE ) );
 		SetDialogPos();
 		return FALSE;
 	}
@@ -1021,13 +1115,164 @@ void CSfxDialog_BeginPromptWithExtractPath::ResizeAndPosition()
 BOOL CSfxDialog_FinishMessage::OnInitDialog()
 {
 	CSfxDialog::OnInitDialog();
+	// RunOnFinish= : optional "run the program" checkbox in the finish dialog
+	LPCWSTR lpwszRun = GetTextConfigValue( CFG_RUNONFINISH );
+	if( lpwszRun != NULL && lpwszRun[0] != L'\0' )
+	{
+		LPCWSTR lpwszLabel = GetTextConfigValue( CFG_RUNONFINISHTEXT );
+		if( lpwszLabel == NULL || lpwszLabel[0] == L'\0' )
+			lpwszLabel = GetLanguageString( STR_RUN_ON_FINISH );
+		m_fRunOnFinish = TRUE;
+		SetDlgItemText( SDC_RUNONFINISH, lpwszLabel );
+		ShowControl( SDC_RUNONFINISH, TRUE );
+	}
+	else
+		ShowControl( SDC_RUNONFINISH, FALSE );
 	if( FinishMessage > 1 )
 		SetButtonTimer( FinishMessage );
 	MessageBeep( MB_ICONASTERISK );
 	return FALSE;
 }
 
+void CSfxDialog_FinishMessage::UpdateRunOnFinishState()
+{
+	if( m_fRunOnFinish == FALSE )
+		return;
+	// read it while the control still exists: on WM_DESTROY the children are gone
+	m_fRunOnFinishChecked =
+		( SendDlgItemMessage( SDC_RUNONFINISH, BM_GETCHECK, 0, 0 ) == BST_CHECKED ) ? TRUE : FALSE;
+}
 
+void CSfxDialog_FinishMessage::OnCommand( int nControlID )
+{
+	// the checkbox click arrives here before the dialog is closed
+	UpdateRunOnFinishState();
+	CSfxDialog::OnCommand( nControlID );
+}
+
+void CSfxDialog_FinishMessage::OnOK()
+{
+	UpdateRunOnFinishState();
+	CSfxDialog::OnOK();
+}
+
+
+/*--------------------------------------------------------------------------*/
+// CSfxDialog_License: description/agreement page with the acceptance checkbox
+/*--------------------------------------------------------------------------*/
+BOOL CSfxDialog_License::OnInitDialog()
+{
+	LPCWSTR lpwszAccept;
+	LPCWSTR lpwszRequired;
+	HWND hwndText;
+
+	CSfxDialog::OnInitDialog();
+
+	lpwszAccept = GetTextConfigValue( CFG_LICENSEACCEPTTEXT );
+	if( lpwszAccept == NULL || lpwszAccept[ 0 ] == L'\0' )
+		lpwszAccept = GetLanguageString( STR_LICENSE_ACCEPT );
+	SetDlgItemText( SDC_LICENSEACCEPT, lpwszAccept );
+
+	lpwszRequired = GetTextConfigValue( CFG_LICENSEREQUIRED );
+	m_fRequired = ( lpwszRequired != NULL && lpwszRequired[ 0 ] == L'0' ) ? FALSE : TRUE;
+
+	ShowControl( SDC_BACK, FALSE );
+	if( m_fRequired != FALSE )
+	{
+		SetButtonText( SDC_BUTTON1, GetLanguageString( STR_LICENSE_ACCEPT_BUTTON ) );
+		::EnableWindow( GetDlgItem( SDC_BUTTON1 ), FALSE );
+	}
+
+	// a real license text is longer than the dialog: let it scroll
+	hwndText = GetDlgItem( SDC_TEXT );
+	if( hwndText != NULL )
+	{
+		LONG_PTR style = ::GetWindowLongPtrW( hwndText, GWL_STYLE );
+		::SetWindowLongPtrW( hwndText, GWL_STYLE, style | WS_VSCROLL );
+	}
+	return FALSE;
+}
+
+void CSfxDialog_License::OnCommand( int nControlID )
+{
+	if( nControlID == SDC_LICENSEACCEPT )
+	{
+		if( m_fRequired != FALSE )
+		{
+			BOOL fChecked = ( SendDlgItemMessage( SDC_LICENSEACCEPT, BM_GETCHECK, 0, 0 ) == BST_CHECKED ) ? TRUE : FALSE;
+			::EnableWindow( GetDlgItem( SDC_BUTTON1 ), fChecked );
+		}
+		return;
+	}
+	CSfxDialog::OnCommand( nControlID );
+}
+
+BOOL SfxLicenseDialog( LPCWSTR lpwszText )
+{
+	CSfxDialog_License dlg;
+	LPCWSTR lpwszTitle = GetTextConfigValue( CFG_LICENSETITLE );
+	if( lpwszTitle == NULL || lpwszTitle[ 0 ] == L'\0' )
+		lpwszTitle = GetLanguageString( STR_LICENSE_TITLE );
+	return dlg.Show( SD_OKCANCEL|SD_ICONINFORMATION, lpwszTitle, lpwszText );
+}
+/*--------------------------------------------------------------------------*/
+// CSfxDialog_Contents: what is inside the archive, shown before extraction
+/*--------------------------------------------------------------------------*/
+static void SfxFillContentsList( HWND hwndList )
+{
+	UInt32 num = gSfxArchive.GetItemsCount();
+	for( UInt32 i = 0; i < num; i++ )
+	{
+		NWindows::NCOM::CPropVariant prop;
+		NWindows::NCOM::CPropVariant propDir;
+		BOOL fDir = FALSE;
+		CSfxStringU line;
+
+		if( gSfxArchive.GetProperty( i, kpidPath, &prop ) != S_OK || prop.vt != VT_BSTR )
+			continue;
+		line = prop.bstrVal;
+		if( line.IsEmpty() != false )
+			continue;
+		if( gSfxArchive.GetProperty( i, kpidIsDir, &propDir ) == S_OK && propDir.vt == VT_BOOL )
+			fDir = ( propDir.boolVal != VARIANT_FALSE ) ? TRUE : FALSE;
+		if( fDir != FALSE )
+		{
+			CSfxStringU dir = L"[";
+			dir += line;
+			dir += L"]";
+			line = dir;
+		}
+		::SendMessageW( hwndList, LB_ADDSTRING, 0, (LPARAM)(LPCWSTR)line );
+	}
+}
+
+BOOL CSfxDialog_Contents::OnInitDialog()
+{
+	LPCWSTR lpwszText;
+	HWND hwndList;
+
+	CSfxDialog::OnInitDialog();
+	ShowControl( SDC_BACK, FALSE );
+
+	lpwszText = GetTextConfigValue( CFG_CONTENTSTEXT );
+	if( lpwszText == NULL || lpwszText[ 0 ] == L'\0' )
+		lpwszText = GetLanguageString( STR_CONTENTS_TEXT );
+	SetDlgItemText( SDC_TEXT, lpwszText );
+
+	hwndList = GetDlgItem( SDC_CONTENTSLIST );
+	if( hwndList != NULL )
+		SfxFillContentsList( hwndList );
+	return FALSE;
+}
+
+BOOL SfxContentsDialog()
+{
+	CSfxDialog_Contents dlg;
+	LPCWSTR lpwszTitle = GetTextConfigValue( CFG_CONTENTSTITLE );
+	if( lpwszTitle == NULL || lpwszTitle[ 0 ] == L'\0' )
+		lpwszTitle = GetLanguageString( STR_CONTENTS_TITLE );
+	return dlg.Show( SD_OKCANCEL|SD_ICONINFORMATION, lpwszTitle, L"" );
+}
 /*--------------------------------------------------------------------------*/
 // CSfxDialog_Extract
 /*--------------------------------------------------------------------------*/

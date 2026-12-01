@@ -183,11 +183,38 @@ protected:
 class CSfxDialog_FinishMessage : public CSfxDialog_WithoutCancelPrompt
 {
 public:
-	CSfxDialog_FinishMessage() { m_uDlgResourceId = IDD_FINISHMESSAGE; };
+	CSfxDialog_FinishMessage() { m_uDlgResourceId = IDD_FINISHMESSAGE; m_fRunOnFinish = FALSE; m_fRunOnFinishChecked = FALSE; };
+	BOOL IsRunOnFinishChecked() const { return m_fRunOnFinishChecked; };
 protected:
 	virtual BOOL OnInitDialog();
+	virtual void OnCommand( int nControlID );
+	virtual void OnOK();
+	void UpdateRunOnFinishState();
+	BOOL	m_fRunOnFinish;
+	BOOL	m_fRunOnFinishChecked;
 };
 
+class CSfxDialog_License : public CSfxDialog
+{
+public:
+	CSfxDialog_License() { m_uDlgResourceId = IDD_LICENSE; m_fRequired = TRUE; };
+protected:
+	virtual BOOL	OnInitDialog();
+	virtual void	OnCommand( int nControlID );
+	BOOL	m_fRequired;
+};
+
+BOOL SfxLicenseDialog( LPCWSTR lpwszText );
+
+class CSfxDialog_Contents : public CSfxDialog
+{
+public:
+	CSfxDialog_Contents() { m_uDlgResourceId = IDD_CONTENTS; };
+protected:
+	virtual BOOL	OnInitDialog();
+};
+
+BOOL SfxContentsDialog();
 class CSfxDialog_CancelPrompt : public CSfxDialog_WithoutCancelPrompt
 {
 public:

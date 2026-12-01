@@ -1,5 +1,5 @@
 $ErrorActionPreference = "Stop"
-. (Join-Path $PSScriptRoot "..\..\tools\sfx-common.ps1")
+. (Join-Path $PSScriptRoot "..\tools\sfx-common.ps1")
 $projRoot = Get-SfxProjectRoot -StartPath $PSScriptRoot
 $seven  = Get-Sfx7zPath
 $modDir = Join-Path $projRoot "output"

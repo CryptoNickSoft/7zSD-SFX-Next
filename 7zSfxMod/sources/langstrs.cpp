@@ -179,5 +179,14 @@ LANGSTRING SfxLangStrings[] = {
 #if defined(_SFX_USE_SFXAPI) || defined(_SFX_USE_COMPRESSED_CONFIG)
 	{ STR_SFXAPI_PREPARE,		"Preparing...",	"Подготовка...", NULL },
 #endif // defined(_SFX_USE_SFXAPI) || defined(_SFX_USE_COMPRESSED_CONFIG)
+	{ STR_CONTENTS_TITLE,		"Archive contents",
+								"Содержимое архива", NULL },
+	{ STR_CONTENTS_TEXT,		"The archive will be unpacked into the folder you choose:",
+								"Архив будет распакован в выбранную папку:", NULL },	{ STR_LICENSE_ACCEPT_BUTTON,	"Accept",
+								"Принимаю", NULL },	{ STR_LICENSE_TITLE,		"License agreement",
+								"Лицензионное соглашение", NULL },
+	{ STR_LICENSE_ACCEPT,		"I accept the terms of the license agreement",
+								"Я принимаю условия лицензионного соглашения", NULL },	{ STR_RUN_ON_FINISH,		"Run the program after installation",
+								"Запустить программу после установки", NULL },
 	{ 0, "", "", NULL }
 };

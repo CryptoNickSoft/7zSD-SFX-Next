@@ -1365,11 +1365,165 @@ BOOL ReplaceVariablesInWindow( HWND hwnd )
 {
 	CSfxStringU	ustrText = GetWindowStringU( hwnd );
 	ReplaceVariablesEx( ustrText );
+	// dialog templates carry %sfx_homepage%; configs may define it with
+	// SetEnvironment, otherwise show the project site instead of a raw placeholder
+	if( ustrText.Find( L"%sfx_homepage%" ) >= 0 )
+		ustrText.Replace( L"%sfx_homepage%", L"http://7zsfx.info" );
 	ustrText.Replace( L"%^", L"%" );
 	return ::SetWindowText( hwnd, (LPCWSTR)ustrText );
 }
 
 #ifdef _SFX_USE_RTF_CONTROL
+
+/*--------------------------------------------------------------------------*/
+// Clicking the homepage footer opens the link in the default browser
+/*--------------------------------------------------------------------------*/
+static bool SfxFindUrlInText( LPCWSTR lpwszText, LPCWSTR * lplpwszUrl, int * pnLen )
+{
+	if( lpwszText == NULL )
+		return false;
+	for( LPCWSTR p = lpwszText; *p != L'\0'; p++ )
+	{
+		if( (p[0]|0x20) != L'h' || (p[1]|0x20) != L't' ||
+				(p[2]|0x20) != L't' || (p[3]|0x20) != L'p' )
+			continue;
+		int n = 0;
+		while( p[n] != L'\0' && n < 1024 && p[n] != L' ' && p[n] != L'\t' &&
+				p[n] != L'\r' && p[n] != L'\n' && p[n] != L'}' && p[n] != L'\"' && p[n] != L'\\' )
+			n++;
+		if( n > 7 )
+		{
+			*lplpwszUrl = p;
+			*pnLen = n;
+			return true;
+		}
+	}
+	return false;
+}
+
+BOOL SfxOpenUrl( LPCWSTR lpwszUrl )
+{
+	if( lpwszUrl == NULL || lpwszUrl[0] == L'\0' )
+		return FALSE;
+	CSfxStringU strLog = L"[link] open: ";
+	strLog += lpwszUrl;
+	SfxLogAppend( (LPCWSTR)strLog );
+	::ShellExecuteW( NULL, L"open", lpwszUrl, NULL, NULL, SW_SHOWNORMAL );
+	return TRUE;
+}
+
+BOOL SfxOpenUrlFromWindow( HWND hwnd )
+{
+	WCHAR wszText[2048];
+	::GetWindowTextW( hwnd, wszText, 2048 );
+	LPCWSTR lpwszUrl = NULL;
+	int nLen = 0;
+	if( SfxFindUrlInText( wszText, &lpwszUrl, &nLen ) == false )
+		return FALSE;
+	if( nLen > 1000 )
+		nLen = 1000;
+	WCHAR wszUrl[1024];
+	memcpy( wszUrl, lpwszUrl, nLen * sizeof(WCHAR) );
+	wszUrl[ nLen ] = L'\0';
+	return SfxOpenUrl( wszUrl );
+}
+
+// the footer is a link, not an editor: a click opens it, no selection
+static LRESULT CALLBACK SfxLinkWindowProc( HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam )
+{
+	WNDPROC pfnOld = (WNDPROC)::GetWindowLongPtrW( hwnd, GWLP_USERDATA );
+	switch( uMsg )
+	{
+	case WM_LBUTTONDOWN:
+		return 0;
+	case WM_LBUTTONUP:
+		{
+			// HomePageUrl= : open the configured target, otherwise the URL from the text
+			LPCWSTR lpwszUrl = GetTextConfigValue( CFG_HOMEPAGEURL );
+			if( lpwszUrl != NULL && lpwszUrl[0] != L'\0' )
+				SfxOpenUrl( lpwszUrl );
+			else
+				SfxOpenUrlFromWindow( hwnd );
+		}
+		return 0;
+	case WM_SETCURSOR:
+		::SetCursor( ::LoadCursor( NULL, IDC_HAND ) );
+		return TRUE;
+	}
+	return ::CallWindowProc( pfnOld, hwnd, uMsg, wParam, lParam );
+}
+
+/*--------------------------------------------------------------------------*/
+// HomePageUrl= : the footer is a link - blue text, hand cursor, hover shade
+/*--------------------------------------------------------------------------*/
+#define SFX_LINK_COLOR			RGB( 0x00, 0x66, 0xCC )	// standard hyperlink blue
+#define SFX_LINK_HOVER_COLOR	RGB( 0x33, 0x99, 0xFF )	// the same, a bit lighter
+
+static const WCHAR kSfxLinkOldProc[] = L"sfxLinkOldProc";
+static const WCHAR kSfxLinkHover[] = L"sfxLinkHover";
+
+void SfxLinkSetHover( HWND hwnd, BOOL fHover )
+{
+	if( hwnd == NULL )
+		return;
+	BOOL fWas = ( ::GetPropW( hwnd, kSfxLinkHover ) != NULL ) ? TRUE : FALSE;
+	if( fWas == ( fHover != FALSE ? TRUE : FALSE ) )
+		return;
+	if( fHover != FALSE )
+		::SetPropW( hwnd, kSfxLinkHover, (HANDLE)1 );
+	else
+		::RemovePropW( hwnd, kSfxLinkHover );
+	::InvalidateRect( hwnd, NULL, TRUE );
+}
+
+static LRESULT CALLBACK SfxLinkStaticProc( HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam )
+{
+	WNDPROC pfnOld = (WNDPROC)::GetPropW( hwnd, kSfxLinkOldProc );
+	switch( uMsg )
+	{
+	case WM_MOUSEMOVE:
+		SfxLinkSetHover( hwnd, TRUE );
+		break;
+	case WM_MOUSELEAVE:
+		SfxLinkSetHover( hwnd, FALSE );
+		break;
+	case WM_SETCURSOR:
+		::SetCursor( ::LoadCursor( NULL, IDC_HAND ) );
+		return TRUE;
+	case WM_LBUTTONUP:
+		{
+			LPCWSTR lpwszUrl = GetTextConfigValue( CFG_HOMEPAGEURL );
+			if( lpwszUrl != NULL && lpwszUrl[0] != L'\0' )
+				SfxOpenUrl( lpwszUrl );
+			else
+				SfxOpenUrlFromWindow( hwnd );
+		}
+		return 0;
+	}
+	return ::CallWindowProc( pfnOld, hwnd, uMsg, wParam, lParam );
+}
+
+BOOL SfxLinkAttach( HWND hwnd )
+{
+	if( hwnd == NULL )
+		return FALSE;
+	if( ::GetPropW( hwnd, kSfxLinkOldProc ) != NULL )
+		return TRUE;
+	WNDPROC pfnOld = (WNDPROC)::SetWindowLongPtrW( hwnd, GWLP_WNDPROC, (LONG_PTR)SfxLinkStaticProc );
+	::SetPropW( hwnd, kSfxLinkOldProc, (HANDLE)pfnOld );
+	return TRUE;
+}
+
+BOOL SfxLinkIsAttached( HWND hwnd )
+{
+	return ( hwnd != NULL && ::GetPropW( hwnd, kSfxLinkOldProc ) != NULL ) ? TRUE : FALSE;
+}
+
+COLORREF SfxLinkColor( HWND hwnd )
+{
+	return ( hwnd != NULL && ::GetPropW( hwnd, kSfxLinkHover ) != NULL ) ?
+		SFX_LINK_HOVER_COLOR : SFX_LINK_COLOR;
+}
 
 HWND RecreateAsRichEdit( HWND hwndStatic )
 {
@@ -1404,6 +1558,8 @@ HWND RecreateAsRichEdit( HWND hwndStatic )
 	stex.flags = ST_DEFAULT;
 	CSfxStringA utf8WndText = SfxUnicodeStringToMultiByte( wndText, CP_UTF8 );
 	::SendMessage( hwndRichEdit, EM_SETTEXTEX, (WPARAM)&stex, (LPARAM)((LPCSTR)utf8WndText) );
+	WNDPROC pfnOld = (WNDPROC)::SetWindowLongPtrW( hwndRichEdit, GWLP_WNDPROC, (LONG_PTR)SfxLinkWindowProc );
+	::SetWindowLongPtrW( hwndRichEdit, GWLP_USERDATA, (LONG_PTR)pfnOld );
 	return hwndRichEdit;
 }
 

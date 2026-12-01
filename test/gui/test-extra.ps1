@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\sfx-gui-lib.ps1"
 
-. (Join-Path $PSScriptRoot "..\..\tools\sfx-common.ps1")
+. (Join-Path $PSScriptRoot "..\tools\sfx-common.ps1")
 if (-not $Module) { $Module = Join-Path (Get-SfxProjectRoot -StartPath $PSScriptRoot) 'output\7zsd_LZMA_Dialogs.sfx' }
 $sevenZip = Get-Sfx7zPath
 $json = [IO.File]::ReadAllText("$PSScriptRoot\dlg-text.json", [Text.Encoding]::UTF8) | ConvertFrom-Json

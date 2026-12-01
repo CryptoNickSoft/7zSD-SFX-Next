@@ -102,6 +102,15 @@
 	#define STR_SFXAPI_PREPARE		45
 #endif // defined(_SFX_USE_SFXAPI) || defined(_SFX_USE_COMPRESSED_CONFIG)
 
+#define STR_RUN_ON_FINISH		46
+
+#define STR_LICENSE_TITLE		47
+#define STR_LICENSE_ACCEPT		48
+#define STR_LICENSE_ACCEPT_BUTTON	49
+
+#define STR_CONTENTS_TITLE		50
+#define STR_CONTENTS_TEXT		51
+
 LPCWSTR GetLanguageString( UINT id );
 void FreeLanguageStrings();
 

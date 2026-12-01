@@ -74,6 +74,17 @@
 #define CFG_TEMPPREFIX				_CFG_PARAM_TYPE"TempPrefix"
 #define CFG_CHECKEXITCODE			_CFG_PARAM_TYPE"CheckExitCode"
 #define CFG_RUNAFTER				_CFG_PARAM_TYPE"RunAfter"
+#define CFG_RUNONFINISH				_CFG_PARAM_TYPE"RunOnFinish"
+#define CFG_RUNONFINISHTEXT			_CFG_PARAM_TYPE"RunOnFinishText"
+#define CFG_HOMEPAGETEXT			_CFG_PARAM_TYPE"HomePageText"
+#define CFG_HOMEPAGEURL				_CFG_PARAM_TYPE"HomePageUrl"
+#define CFG_LICENSETEXT				_CFG_PARAM_TYPE"LicenseText"
+#define CFG_LICENSETITLE			_CFG_PARAM_TYPE"LicenseTitle"
+#define CFG_LICENSEACCEPTTEXT		_CFG_PARAM_TYPE"LicenseAcceptText"
+#define CFG_LICENSEREQUIRED			_CFG_PARAM_TYPE"LicenseRequired"
+#define CFG_SHOWCONTENTS			_CFG_PARAM_TYPE"ShowContents"
+#define CFG_CONTENTSTITLE			_CFG_PARAM_TYPE"ContentsTitle"
+#define CFG_CONTENTSTEXT			_CFG_PARAM_TYPE"ContentsText"
 #define CFG_WAITWINDOW				_CFG_PARAM_TYPE"WaitWindow"
 #define CFG_PAYLOADSHA256			_CFG_PARAM_TYPE"PayloadSHA256"
 #ifdef SFX_CRYPTO
@@ -131,6 +142,9 @@
 #define	CFG_TEMPDIR					_CFG_PARAM_TYPE"TempDir"
 #define	CFG_REGISTRYDELTA			_CFG_PARAM_TYPE"RegistryDelta"
 #define	CFG_LOCKTIMEOUT				_CFG_PARAM_TYPE"LockTimeout"
+#define	CFG_UNINSTALL			_CFG_PARAM_TYPE"Uninstall"
+#define	CFG_UNINSTALLKEEPDATA	_CFG_PARAM_TYPE"UninstallKeepData"
+#define	CFG_UNINSTALLNAME		_CFG_PARAM_TYPE"UninstallName"
 
 
 #define GUIMODE_STANDARD				0
@@ -271,6 +285,8 @@
 #define IDD_FINISHMESSAGE               2005
 #define IDD_HELPTEXT                    2006
 #define IDD_PASSWORD                    2007
+#define IDD_LICENSE                     2009
+#define IDD_CONTENTS                    2010
 #if defined(_SFX_USE_SFXAPI) || defined(_SFX_USE_COMPRESSED_CONFIG)
 	#define IDD_SFXAPI_PREPARE			2008
 #endif // defined(_SFX_USE_SFXAPI) || defined(_SFX_USE_COMPRESSED_CONFIG)
@@ -284,11 +300,20 @@
 #define SDC_EXTRACTPATHBROWSE			1207
 #define SDC_PROGRESS					1208
 #define SDC_BACK						1209
+#define SDC_RUNONFINISH					1210
+#define SDC_HOMEPAGE					1211
+#define SDC_LICENSEACCEPT				1212
+#define SDC_CONTENTSLIST				1213
 #define SDC_PASSWORDEDIT				SDC_EXTRACTPATHEDIT
 
 #define IDC_NEXT                        SDC_BUTTON1
 #define IDC_CANCEL						SDC_BUTTON2
 #define IDC_BACK						SDC_BACK
+#define IDC_RUN_ON_FINISH				SDC_RUNONFINISH
+#define IDC_LICENSE_ACCEPT				SDC_LICENSEACCEPT
+#define IDC_CONTENTS_LIST				SDC_CONTENTSLIST
+
+#define IDC_HOMEPAGE					SDC_HOMEPAGE
 #define IDC_MAIN_TEXT					SDC_TEXT
 #define IDC_EXTRA_TEXT					SDC_TEXT2
 #define IDC_EXTRACT_PATH_EDIT			SDC_EXTRACTPATHEDIT

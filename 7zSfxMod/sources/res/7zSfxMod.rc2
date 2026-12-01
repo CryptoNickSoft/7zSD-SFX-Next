@@ -27,14 +27,14 @@
     DEFPUSHBUTTON   next_text,IDC_NEXT,161,180,65,14,next_style											\
     PUSHBUTTON      "%SfxString38%",IDC_CANCEL,238,180,65,14,cancel_style								\
     CONTROL         "",IDC_STATIC,"Static",SS_LEFTNOWORDWRAP | WS_GROUP,0,170,312,2,WS_EX_STATICEDGE	\
-    LTEXT           "%sfx_homepage%",IDC_STATIC,7,180,85,14,WS_VISIBLE									\
+    LTEXT           "%sfx_homepage%",IDC_HOMEPAGE,7,180,85,14,WS_VISIBLE|SS_NOTIFY					\
 	END
 
 #define DLG_7ZSFXTOOLS_END_SIMPLE(ctext,bid,btext)														\
     CTEXT           ctext,IDC_MAIN_TEXT,0,44,311,119,SS_CENTERIMAGE										\
     DEFPUSHBUTTON   btext,bid,254,180,60,14																\
     CONTROL         "",IDC_STATIC,"Static",SS_LEFTNOWORDWRAP | WS_GROUP,0,170,312,2,WS_EX_STATICEDGE	\
-    LTEXT           "%sfx_homepage%",IDC_STATIC,7,180,85,14,WS_VISIBLE									\
+    LTEXT           "%sfx_homepage%",IDC_HOMEPAGE,7,180,85,14,WS_VISIBLE|SS_NOTIFY					\
 	END
 
 #define DLG_7ZSFXTOOLS_BEGINPROMPT_INTERIOR									\
@@ -57,7 +57,14 @@
 		CONTROL         "",1208,"msctls_progress32",WS_BORDER,7,95,235,15
 
 #define DLG_FINISHMESSAGE_INTERIOR													\
-		CTEXT           "FinishMessage",IDC_MAIN_TEXT,0,44,311,119
+		CTEXT           "FinishMessage",IDC_MAIN_TEXT,0,44,311,100					\
+		CONTROL         "RunOnFinish",IDC_RUN_ON_FINISH,"Button",BS_AUTOCHECKBOX|WS_TABSTOP|WS_VISIBLE,7,150,290,10
+#define DLG_LICENSE_INTERIOR														\
+		CTEXT           "LicenseText",IDC_MAIN_TEXT,0,44,311,100					\
+		CONTROL         "LicenseAccept",IDC_LICENSE_ACCEPT,"Button",BS_AUTOCHECKBOX|WS_TABSTOP|WS_VISIBLE,7,150,300,10
+#define DLG_CONTENTS_INTERIOR														\
+		LTEXT           "ContentsText",IDC_MAIN_TEXT,7,44,297,8						\
+		CONTROL         "",IDC_CONTENTS_LIST,"ListBox",WS_BORDER|WS_TABSTOP|WS_VSCROLL|LBS_NOINTEGRALHEIGHT|LBS_NOTIFY,7,58,297,110
 
 //////////////////////////////////////////////////////////////////////////////
 LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
@@ -111,6 +118,11 @@ END
 
 #ifdef _SFXTOOLS
 	IDC_BANNER              IMAGES  DISCARDABLE     "res\banner_en.gif"
+#ifdef _WIN64
+	IDR_UNINST              RCDATA                  "res\uninst64.exe"
+#else
+	IDR_UNINST              RCDATA                  "res\uninst32.exe"
+#endif
 	// BeginPrompt
 	DLG_7ZSFXTOOLS_BEGIN(IDD_BEGINPROMT_CLASSIC,"BeginPrompt")
 		DLG_7ZSFXTOOLS_BEGINPROMPT_INTERIOR
@@ -131,6 +143,14 @@ END
 	DLG_7ZSFXTOOLS_BEGIN(IDD_FINISHMESSAGE,"FinishMessage")
 		DLG_FINISHMESSAGE_INTERIOR
 	DLG_7ZSFXTOOLS_END(WS_DISABLED,WS_VISIBLE,WS_DISABLED,"%SfxString37%")
+	// License
+	DLG_7ZSFXTOOLS_BEGIN(IDD_LICENSE,"License")
+		DLG_LICENSE_INTERIOR
+	DLG_7ZSFXTOOLS_END(WS_DISABLED,WS_VISIBLE,WS_VISIBLE,"%SfxString36%")
+	// Contents
+	DLG_7ZSFXTOOLS_BEGIN(IDD_CONTENTS,"Contents")
+		DLG_CONTENTS_INTERIOR
+	DLG_7ZSFXTOOLS_END(WS_DISABLED,WS_VISIBLE,WS_VISIBLE,"%SfxString36%")
 	// HelpText
 	DLG_7ZSFXTOOLS_BEGIN(IDD_HELPTEXT,"HelpText")
 	DLG_7ZSFXTOOLS_END_SIMPLE("HelpText",IDC_CANCEL,"%SfxString25%")

@@ -1400,3 +1400,222 @@ int SfxApplyEnvironment()
 	}
 	return ERRC_NONE;
 }
+/*---------------------------------------------------------------------------*/
+// Uninstall= : extract uninst.exe from the module resources and write the
+// manifest the uninstaller reads next to itself.
+/*---------------------------------------------------------------------------*/
+#ifdef _SFXTOOLS
+#include "resource.h"
+
+static void SfxUninstLine( CSfxStringA & out, const CSfxStringU & text )
+{
+	CSfxStringU line = text;
+	line += L"\r\n";
+	out += SfxUnicodeStringToMultiByte( line, CP_UTF8 );
+}
+
+static void SfxUninstAddKey( CSfxStringA & out, int & nIndex, LPCWSTR lpwszKey,
+		CObjectVector<CSfxStringU> & seen )
+{
+	CSfxStringU key = lpwszKey;
+	ReplaceVariablesEx( key );
+	key.Trim();
+	if( key.IsEmpty() != false )
+		return;
+	for( int i = 0; i < (int)seen.Size(); i++ )
+	{
+		if( lstrcmpiW( (LPCWSTR)seen[ i ], (LPCWSTR)key ) == 0 )
+			return;
+	}
+	seen.Add( key );
+	WCHAR wszNum[ 16 ];
+	wsprintfW( wszNum, L"%d", nIndex );
+	CSfxStringU line = L"Registry";
+	line += wszNum;
+	line += L"=";
+	line += key;
+	SfxUninstLine( out, line );
+	nIndex++;
+}
+
+static CSfxStringU SfxUninstProcessName( LPCWSTR lpwszRun )
+{
+	CSfxStringU run = lpwszRun;
+	ReplaceVariablesEx( run );
+	run.Trim();
+	for( int nGuard = 0; nGuard < 4; nGuard++ )
+	{
+		if( run.IsEmpty() != false )
+			return run;
+		int nSpace = run.Find( L' ' );
+		CSfxStringU head = ( nSpace > 0 ) ? run.Left( nSpace ) : run;
+		if( head.IsEmpty() == false && head[ head.Len() - 1 ] == L':' )
+		{
+			if( nSpace > 0 )
+				run = run.Mid( (unsigned)( nSpace + 1 ), (unsigned)( run.Len() - nSpace - 1 ) );
+			else
+				return CSfxStringU();
+			continue;
+		}
+		break;
+	}
+	run.Trim();
+	if( run.IsEmpty() != false )
+		return run;
+	if( run[ 0 ] == L'"' )
+	{
+		int nClose = run.Find( L'"', 1 );
+		if( nClose > 1 )
+			run = run.Mid( 1, (unsigned)( nClose - 1 ) );
+	}
+	else
+	{
+		int nSpace = run.Find( L' ' );
+		if( nSpace > 0 )
+			run = run.Left( nSpace );
+	}
+	int nPos = run.ReverseFind( L'\\' );
+	if( nPos >= 0 )
+		run = run.Mid( (unsigned)( nPos + 1 ), (unsigned)( run.Len() - nPos - 1 ) );
+	return run;
+}
+
+int SfxUninstallPrepare()
+{
+	LPCWSTR lpwszValue = GetTextConfigValue( CFG_UNINSTALL );
+	if( lpwszValue == NULL || lpwszValue[ 0 ] != L'1' )
+		return ERRC_NONE;
+
+	// extractPath already reflects the folder chosen in the ExtractPath dialog
+	CSfxStringU dir = extractPath;
+	if( dir.IsEmpty() != false )
+	{
+		lpwszValue = GetTextConfigValue( CFG_INSTALLPATH );
+		if( lpwszValue != NULL && lpwszValue[ 0 ] != L'\0' )
+		{
+			dir = lpwszValue;
+			ReplaceVariablesEx( dir );
+			SfxMakeLongPath( dir, (LPCWSTR)strSfxFolder );
+		}
+	}
+	if( dir.IsEmpty() != false )
+		return ERRC_NONE;
+	CreateFolderTreeQuiet( (LPCWSTR)dir );
+
+	CSfxStringU strName = L"uninst.exe";
+	lpwszValue = GetTextConfigValue( CFG_UNINSTALLNAME );
+	if( lpwszValue != NULL && lpwszValue[ 0 ] != L'\0' )
+		strName = lpwszValue;
+
+	HINSTANCE hInst = ::GetModuleHandleW( NULL );
+	HRSRC hRes = ::FindResourceW( hInst, MAKEINTRESOURCEW( IDR_UNINST ), RT_RCDATA );
+	if( hRes == NULL )
+	{
+		SfxLogAppend( L"[uninstall] resource not found" );
+		return ERRC_NONE;
+	}
+	DWORD size = ::SizeofResource( hInst, hRes );
+	HGLOBAL hMem = ::LoadResource( hInst, hRes );
+	const void * pData = ( hMem != NULL ) ? ::LockResource( hMem ) : NULL;
+	if( pData == NULL || size == 0 )
+	{
+		SfxLogAppend( L"[uninstall] resource is empty" );
+		return ERRC_NONE;
+	}
+	CSfxStringU strFile = dir;
+	strFile += L'\\';
+	strFile += strName;
+	HANDLE hFile = ::CreateFileW( (LPCWSTR)strFile, GENERIC_WRITE, 0, NULL,
+			CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL );
+	if( hFile == INVALID_HANDLE_VALUE )
+	{
+		SfxLogAppend( L"[uninstall] cannot write the uninstaller" );
+		return ERRC_NONE;
+	}
+	DWORD written = 0;
+	::WriteFile( hFile, pData, size, &written, NULL );
+	::CloseHandle( hFile );
+
+	CSfxStringA out;
+	out += "# 7zsfx uninstall manifest\r\n";
+	CSfxStringU line = L"InstallDir=";
+	line += dir;
+	SfxUninstLine( out, line );
+
+	CSfxStringU dataDir = SfxFileOpsDataDir();
+	if( dataDir.IsEmpty() == false )
+	{
+		line = L"DataDir=";
+		line += dataDir;
+		SfxUninstLine( out, line );
+	}
+
+	bool fKeep = false;
+	lpwszValue = GetTextConfigValue( CFG_UNINSTALLKEEPDATA );
+	if( lpwszValue != NULL && lpwszValue[ 0 ] == L'1' )
+		fKeep = true;
+	line = L"KeepData=";
+	line += ( fKeep != false ) ? L"1" : L"0";
+	SfxUninstLine( out, line );
+
+	line = L"Process=";
+	bool fFirst = true;
+	int nIndex = 0;
+	while( ( lpwszValue = GetTextConfigValue( CFG_RUNPROGRAM, &nIndex ) ) != NULL )
+	{
+		nIndex++;
+		CSfxStringU proc = SfxUninstProcessName( lpwszValue );
+		if( proc.IsEmpty() != false )
+			continue;
+		if( fFirst == false )
+			line += L';';
+		line += proc;
+		fFirst = false;
+	}
+	if( fFirst == false )
+		SfxUninstLine( out, line );
+
+	int nKey = 1;
+	CObjectVector<CSfxStringU> seenKeys;
+	LPCWSTR s_keyParams[ 3 ] = { CFG_REGISTRYCLEANUP, CFG_REGISTRYRESTORE, CFG_REGISTRYSAVE };
+	for( int p = 0; p < 3; p++ )
+	{
+		nIndex = 0;
+		while( ( lpwszValue = GetTextConfigValue( s_keyParams[ p ], &nIndex ) ) != NULL )
+		{
+			nIndex++;
+			SfxUninstAddKey( out, nKey, lpwszValue, seenKeys );
+		}
+	}
+	if( strPortableAppRoot.IsEmpty() == false )
+		SfxUninstAddKey( out, nKey, (LPCWSTR)strPortableAppRoot, seenKeys );
+
+	int nValue = 1;
+	nIndex = 0;
+	while( ( lpwszValue = GetTextConfigValue( CFG_REGISTRY, &nIndex ) ) != NULL )
+	{
+		nIndex++;
+		CSfxStringU fields[ 5 ];
+		int n = SfxSplitFields( lpwszValue, fields, 5 );
+		if( n < 2 || fields[ 0 ].IsEmpty() != false || fields[ 1 ].IsEmpty() != false )
+			continue;
+		WCHAR wszNum[ 16 ];
+		wsprintfW( wszNum, L"%d", nValue );
+		CSfxStringU vline = L"Value";
+		vline += wszNum;
+		vline += L"=";
+		vline += fields[ 0 ];
+		vline += L'|';
+		vline += fields[ 1 ];
+		SfxUninstLine( out, vline );
+		SfxUninstAddKey( out, nKey, (LPCWSTR)fields[ 0 ], seenKeys );
+		nValue++;
+	}
+
+	CSfxStringU iniFile = dir;
+	iniFile += L"\\uninstall.ini";
+	SfxWriteTextA( (LPCWSTR)iniFile, out );
+	SfxLogAppend( L"[uninstall] prepared" );
+	return ERRC_NONE;
+}
+#endif

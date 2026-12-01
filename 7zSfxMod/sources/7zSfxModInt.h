@@ -178,7 +178,8 @@ int		SfxLockPortableData();			// DataDir lock and read-only fallback
 void	SfxReleasePortableLock();		// release the DataDir lock
 int		SfxApplyPathRestoreRecover();	// PathRestore= : finish a crashed run
 int		SfxRegDeltaCapture();			// RegistryDelta= : snapshot before the run
-int		SfxRegDeltaApply();			// RegistryDelta= : diff, save and roll back
+int		SfxRegDeltaApply();
+int		SfxUninstallPrepare();		// Uninstall= : extract uninst.exe and write the manifest			// RegistryDelta= : diff, save and roll back
 extern bool gPortableReadOnly;
 extern bool gSfxForceWait;		// registry/path features force RunProgram to wait		// another instance owns DataDir
 extern bool gSfxExitRequested;			// a requirement asked to stop the module
@@ -227,6 +228,12 @@ BOOL	GetChildRect( HWND hwnd, LPRECT rc );
 void	ReplaceHexChars( CSfxStringU& str );
 #ifdef _SFX_USE_RTF_CONTROL
 	HWND RecreateAsRichEdit( HWND hwndStatic );
+BOOL SfxOpenUrlFromWindow( HWND hwnd );
+BOOL SfxOpenUrl( LPCWSTR lpwszUrl );
+BOOL SfxLinkAttach( HWND hwnd );
+BOOL SfxLinkIsAttached( HWND hwnd );
+COLORREF SfxLinkColor( HWND hwnd );
+void SfxLinkSetHover( HWND hwnd, BOOL fHover );
 #endif // _SFX_USE_RTF_CONTROL
 #ifdef _SFX_USE_IMAGES
 	BOOL SetDlgControlImage( HWND hwndControl );

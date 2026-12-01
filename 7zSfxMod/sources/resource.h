@@ -3,6 +3,8 @@
 // Used by 7zSfxMod.rc
 //
 #define IDI_7ZSFX                       101
+#define IDR_UNINST                      200
+#define IDI_UNINST                      102
 
 // Next default values for new objects
 // 
