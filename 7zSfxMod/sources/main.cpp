@@ -1494,8 +1494,6 @@ SfxLogInit();
 		return SfxDoRegistryRemove( (LPCWSTR)strRegistryRemoveList );
 	}
 
-		GUIFlags = 0;
-
 	if( gSfxArchive.GetShowHelp() != false )
 	{
 		if( (lpwszValue = GetTextConfigValue(CFG_HELP_TEXT)) == NULL )
