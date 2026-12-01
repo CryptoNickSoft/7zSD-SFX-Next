@@ -94,5 +94,44 @@ uninst.exe
 after the main process exits and then deletes the folder itself. Messages follow
 the system language: Russian for Russian Windows, English otherwise.</P>
 
+<H3>Complete manifest</H3>
+
+<P>Besides the lines above the module adds registry entries to
+<TT>uninstall.ini</TT> when the matching configuration parameters are set:</P>
+
+<UL>
+<LI><TT>RegistryN=&lt;key&gt;</TT> - keys from <TT>RegistryCleanup</TT>,
+<TT>RegistryRestore</TT>, <TT>RegistrySave</TT> and the
+<TT>PortableApp</TT> root. Duplicates are collapsed, numbering starts at 1.
+<LI><TT>ValueN=&lt;key&gt;|&lt;name&gt;</TT> - values from the
+<TT>Registry</TT> parameter: the first field is the key, the second one is the
+value name.
+</UL>
+
+<P>Variables in paths are expanded while the manifest is written, so
+<TT>%ProgramFiles%</TT> and paths like <TT>%P%\...</TT> are stored already
+resolved.</P>
+
+<H3>Exit codes</H3>
+
+<TABLE><TBODY class=main>
+<TR><TD class="main"><P><B><tt>0</tt></B></P></TD>
+    <TD class="main"><P>Removal finished without errors.</P></TD></TR>
+<TR><TD class="main"><P><B><tt>2</tt></B></P></TD>
+    <TD class="main"><P>The own file path could not be obtained.</P></TD></TR>
+<TR><TD class="main"><P><B><tt>3</tt></B></P></TD>
+    <TD class="main"><P>No <tt>uninstall.ini</tt> next to the program, or the
+    file has no <tt>InstallDir</tt> line.</P></TD></TR>
+</TBODY></TABLE>
+
+<H3>Preparation log</H3>
+
+<P>After the files are written the module logs
+<TT>[uninstall] prepared</TT>. Preparation errors go there as well:
+<TT>[uninstall] resource not found</TT> (the module has no uninstaller
+resource), <TT>[uninstall] resource is empty</TT>,
+<TT>[uninstall] cannot write the uninstaller</TT> (the folder is not
+writable).</P>
+
 </BODY>
 </HTML>

@@ -1,0 +1,5 @@
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="Экраны установщика">
+<param name="Local" value="screens.html">
+<param name="ImageNumber" value="1">
+</OBJECT>

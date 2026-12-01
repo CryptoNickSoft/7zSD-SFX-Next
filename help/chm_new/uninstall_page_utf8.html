@@ -95,5 +95,43 @@ uninst.exe
 процесса и удаляет сам каталог. Сообщения деинсталлятора выбираются по языку
 системы: русский для русской Windows, английский для остальных.</P>
 
+<H3>Полный манифест</H3>
+
+<P>Кроме перечисленных строк модуль добавляет в <TT>uninstall.ini</TT>
+записи реестра, если в конфиге есть соответствующие параметры:</P>
+
+<UL>
+<LI><TT>RegistryN=&lt;ветвь&gt;</TT> - ветви из <TT>RegistryCleanup</TT>,
+<TT>RegistryRestore</TT>, <TT>RegistrySave</TT> и корень <TT>PortableApp</TT>.
+Дубликаты схлопываются, нумерация начинается с 1.
+<LI><TT>ValueN=&lt;ветвь&gt;|&lt;имя&gt;</TT> - значения из параметра
+<TT>Registry</TT>: первое поле - ветвь, второе - имя значения.
+</UL>
+
+<P>Переменные в путях подставляются при записи манифеста, поэтому
+<TT>%ProgramFiles%</TT> и пути вида <TT>%P%\...</TT> попадают в файл уже
+развёрнутыми.</P>
+
+<H3>Коды возврата</H3>
+
+<TABLE><TBODY class=main>
+<TR><TD class=main><P><B><TT>0</TT></B></P></TD>
+    <TD class=main><P>Удаление выполнено без ошибок.</P></TD></TR>
+<TR><TD class=main><P><B><TT>2</TT></B></P></TD>
+    <TD class=main><P>Не удалось получить путь собственного файла.</P></TD></TR>
+<TR><TD class=main><P><B><TT>3</TT></B></P></TD>
+    <TD class=main><P>Нет <TT>uninstall.ini</TT> рядом с программой или в нём
+    отсутствует строка <TT>InstallDir</TT>.</P></TD></TR>
+</TBODY></TABLE>
+
+<H3>Журнал подготовки</H3>
+
+<P>После записи файлов модуль пишет в журнал строку
+<TT>[uninstall] prepared</TT>. Ошибки подготовки попадают туда же:
+<TT>[uninstall] resource not found</TT> (в модуле нет ресурса
+деинсталлятора), <TT>[uninstall] resource is empty</TT>,
+<TT>[uninstall] cannot write the uninstaller</TT> (папка недоступна для
+записи).</P>
+
 </BODY>
 </HTML>

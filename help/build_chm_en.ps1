@@ -255,6 +255,14 @@ $tocUninstall = (@(
 '</OBJECT>'
 ) -join "`r`n")
 Insert-Toc $hhc "Examples" $tocUninstall
+$tocScreens = (@(
+'<LI><OBJECT type="text/sitemap">',
+'<param name="Name" value="Installer Screens">',
+'<param name="Local" value="screens.html">',
+'<param name="ImageNumber" value="1">',
+'</OBJECT>'
+) -join "`r`n")
+Insert-Toc $hhc "Examples" $tocScreens
 
 $introAdd = @'
 <HR align=left width="100%">

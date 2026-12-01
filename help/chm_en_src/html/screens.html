@@ -1,0 +1,130 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=windows-1251">
+<TITLE>Installer screens</TITLE>
+</HEAD>
+<BODY class=main>
+
+<H2>Installer screens</H2>
+
+<P>The module shows only the screens whose parameters are set. The full order
+for an archive with a password and every page enabled:</P>
+
+<PRE class=pre40>
+start
+  -&gt; UAC (when MiscFlags has 4 and the process is not elevated)
+  -&gt; password prompt (when the archive header is encrypted)
+  -&gt; BeginPrompt
+  -&gt; license (LicenseText)
+  -&gt; archive contents (ShowContents=1)
+  -&gt; extract path (ExtractPath)
+  -&gt; extraction progress
+  -&gt; RunOnFinish (when the check box is ticked)
+  -&gt; FinishMessage
+</PRE>
+
+<H3>Elevation and the password</H3>
+
+<P>With <TT>MiscFlags="4"</TT> the restart with administrator rights happens
+before the archive is opened. The password prompt therefore appears in the
+elevated process: the password is asked once, not before and after UAC. When
+<TT>MiscFlags</TT> comes from a compressed config inside the archive, the
+order is reversed - the archive is opened, the password is asked, and only then
+does the module restart elevated.</P>
+
+<H3>License page</H3>
+
+<TABLE><TBODY class=main>
+<TR>
+    <TD class="main"><P><B><tt>LicenseText</tt></B></P></TD>
+    <TD class="main"><P>Agreement text. RTF is recognised by the
+    '<tt>{\rtf</tt>' prefix, plain text is shown as is. The window scrolls, so
+    long agreements are not cut.</P></TD></TR>
+<TR>
+    <TD class="main"><P><B><tt>LicenseTitle</tt></B></P></TD>
+    <TD class="main"><P>Window caption. Default is the module name, as in every
+    other dialog.</P></TD></TR>
+<TR>
+    <TD class="main"><P><B><tt>LicenseAcceptText</tt></B></P></TD>
+    <TD class="main"><P>Caption of the check box under the text. While the box
+    is not ticked, the '<tt>Next</tt>' button stays disabled.</P></TD></TR>
+<TR>
+    <TD class="main"><P><B><tt>LicenseRequired</tt></B></P></TD>
+    <TD class="main"><P>'<tt>1</tt>' (default) - the installation stops without
+    the check box; '<tt>0</tt>' - the page is read-only and the button is
+    enabled at once.</P></TD></TR>
+</TBODY></TABLE>
+
+<P>Cancel on the license page aborts the installation: no temporary folder is
+created and nothing is unpacked. A '<tt>Back</tt>' button returns to the
+previous screen when there was one.</P>
+
+<H3>Archive contents page</H3>
+
+<TABLE><TBODY class=main>
+<TR>
+    <TD class="main"><P><B><tt>ShowContents</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Shows the file list before unpacking. The list comes
+    from the archive metadata: folders in square brackets, files as lines. With
+    an encrypted header the list is unavailable without the password, so the
+    page goes after the password prompt.</P></TD></TR>
+<TR>
+    <TD class="main"><P><B><tt>ContentsTitle</tt></B></P></TD>
+    <TD class="main"><P>Caption of the list window.</P></TD></TR>
+<TR>
+    <TD class="main"><P><B><tt>ContentsText</tt></B></P></TD>
+    <TD class="main"><P>Text above the list; RTF is supported.</P></TD></TR>
+</TBODY></TABLE>
+
+<H3>Finish message</H3>
+
+<TABLE><TBODY class=main>
+<TR>
+    <TD class="main"><P><B><tt>FinishMessage</tt></B></P></TD>
+    <TD class="main"><P>Text of the window after the installation, RTF is
+    supported. The footer with <TT>HomePageText</TT> is shown on this screen
+    too.</P></TD></TR>
+<TR>
+    <TD class="main"><P><B><tt>RunOnFinish</tt>=&quot;command&quot;</B></P></TD>
+    <TD class="main"><P>Command started by the check box before the window
+    appears. Variables and relative paths are handled as in
+    '<tt>RunProgram</tt>', the working folder is the extract folder.</P></TD></TR>
+<TR>
+    <TD class="main"><P><B><tt>RunOnFinishText</tt></B></P></TD>
+    <TD class="main"><P>Caption of the '<tt>Run the program</tt>' check box. The
+    box is shown only together with <TT>RunOnFinish</TT>.</P></TD></TR>
+</TBODY></TABLE>
+
+<P>The check box state goes to the log as '<tt>[run] on finish: checked</tt>'
+or '<tt>unchecked</tt>'. When the box is not ticked the command does not run at
+all.</P>
+
+<H3>Footer link</H3>
+
+<TABLE><TBODY class=main>
+<TR>
+    <TD class="main"><P><B><tt>HomePageText</tt></B></P></TD>
+    <TD class="main"><P>Text of the link at the bottom of the dialogs: start
+    prompt, license, contents, extract path, finish window. The link is drawn in
+    blue, lightens on hover and the cursor turns into a hand.</P></TD></TR>
+<TR>
+    <TD class="main"><P><B><tt>HomePageUrl</tt></B></P></TD>
+    <TD class="main"><P>Address opened on click. When the parameter is missing,
+    the module looks for an address inside the link text. Without an address and
+    without a link in the text the footer stays a plain label.</P></TD></TR>
+</TBODY></TABLE>
+
+<P>In an RTF footer the link is the text with a '<tt>http://</tt>' or
+'<tt>https://</tt>' address; a click opens the browser. Local file paths are
+not opened.</P>
+
+<H3>Cancel and closing</H3>
+
+<P>Closing the progress window stops the extraction and removes the temporary
+folder unless <TT>KeepOnError</TT> is set. Cancel on the contents or license
+page unpacks nothing at all. The exit code on cancel is '<tt>2</tt>'
+(<TT>ERRC_CANCEL</TT>).</P>
+
+</BODY>
+</HTML>
