@@ -1,0 +1,23 @@
+<TR>
+    <TH class=hist colSpan=2><BR>1.9.0 SCREENS AND UNINSTALLER (сборка 4100) 01.12.2026</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Страница лицензии: <tt>LicenseText</tt>, <tt>LicenseTitle</tt>, <tt>LicenseAcceptText</tt>, <tt>LicenseRequired</tt> - RTF, флажок принятия, отмена прерывает установку</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Страница содержимого архива: <tt>ShowContents</tt>, <tt>ContentsTitle</tt>, <tt>ContentsText</tt> - список файлов по метаданным до распаковки</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметры <tt>RunOnFinish</tt> и <tt>RunOnFinishText</tt> - запуск по флажку в финальном сообщении, состояние флажка пишется в журнал</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметры <tt>HomePageText</tt> и <tt>HomePageUrl</tt> - кликабельная ссылка в футере с подсветкой при наведении</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Деинсталлятор <tt>uninst.exe</tt> без CRT (12.8 КБ x86, 13.8 КБ x64): <tt>Uninstall</tt>, <tt>UninstallName</tt>, <tt>UninstallKeepData</tt>, манифест <tt>uninstall.ini</tt>, ключи <tt>/silent</tt>, <tt>/keepdata</tt>, <tt>/cleanup</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Исправлено: поднятие прав (<tt>MiscFlags=4</tt>) выполняется до открытия архива - пароль к архиву с шифрованным заголовком спрашивается один раз, после UAC</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Справка: страницы '<tt>Экраны установщика</tt>' и '<tt>Деинсталлятор</tt>', строки параметров лицензии, содержимого, <tt>RunOnFinish</tt> и ссылки в футере</TD></TR>

@@ -1,72 +1,50 @@
-<TR>
-    <TD class=main>
-      <P><B><TT>LicenseTitle</TT>="Заголовок лицензии"</B></P></TD>
+<TR id=LicenseTitle>`r`n    <TD class=main>`r`n      <P><B><TT>LicenseTitle</TT>="Заголовок лицензии"</B></P></TD>
     <TD class=main>
       <P>Заголовок окна лицензионного соглашения. Если параметр не задан,
       используется заголовок модуля (как у остальных диалогов).</P></TD></TR>
-<TR>
-    <TD class=main>
-      <P><B><TT>LicenseText</TT>="текст лицензии"</B></P></TD>
+<TR id=LicenseText>`r`n    <TD class=main>`r`n      <P><B><TT>LicenseText</TT>="текст лицензии"</B></P></TD>
     <TD class=main>
       <P>Текст лицензионного соглашения. Понимает RTF (по префиксу
       '<TT>{\rtf</TT>'), показывается отдельной страницей после стартового
       вопроса и до страницы пути распаковки. Для архива с шифрованным
       заголовком страница идёт после ввода пароля.</P></TD></TR>
-<TR>
-    <TD class=main>
-      <P><B><TT>LicenseAcceptText</TT>="Я принимаю условия"</B></P></TD>
+<TR id=LicenseAcceptText>`r`n    <TD class=main>`r`n      <P><B><TT>LicenseAcceptText</TT>="Я принимаю условия"</B></P></TD>
     <TD class=main>
       <P>Подпись флажка принятия лицензии. Флажок стоит под текстом,
       кнопка '<TT>Далее</TT>' неактивна, пока он не отмечен.</P></TD></TR>
-<TR>
-    <TD class=main>
-      <P><B><TT>LicenseRequired</TT>="1"</B></P></TD>
+<TR id=LicenseRequired>`r`n    <TD class=main>`r`n      <P><B><TT>LicenseRequired</TT>="1"</B></P></TD>
     <TD class=main>
       <P>Обязательность принятия: '<TT>1</TT>' (по умолчанию) - без флажка
       установка не продолжится, '<TT>0</TT>' - страница только для чтения.
       Отмена на странице прерывает установку, временная папка не создаётся.</P></TD></TR>
-<TR>
-    <TD class=main>
-      <P><B><TT>ShowContents</TT>="1"</B></P></TD>
+<TR id=ShowContents>`r`n    <TD class=main>`r`n      <P><B><TT>ShowContents</TT>="1"</B></P></TD>
     <TD class=main>
       <P>Показать страницу со списком файлов архива до распаковки. Список
       строится по метаданным архива: папки в квадратных скобках, файлы
       строками. Для архива с шифрованным заголовком страница недоступна
       без пароля, поэтому идёт после его ввода.</P></TD></TR>
-<TR>
-    <TD class=main>
-      <P><B><TT>ContentsTitle</TT>="Состав архива"</B></P></TD>
+<TR id=ContentsTitle>`r`n    <TD class=main>`r`n      <P><B><TT>ContentsTitle</TT>="Состав архива"</B></P></TD>
     <TD class=main>
       <P>Заголовок страницы содержимого архива.</P></TD></TR>
-<TR>
-    <TD class=main>
-      <P><B><TT>ContentsText</TT>="Будет распаковано:"</B></P></TD>
+<TR id=ContentsText>`r`n    <TD class=main>`r`n      <P><B><TT>ContentsText</TT>="Будет распаковано:"</B></P></TD>
     <TD class=main>
       <P>Поясняющий текст над списком файлов. Как и '<TT>LicenseText</TT>',
       понимает RTF.</P></TD></TR>
-<TR>
-    <TD class=main>
-      <P><B><TT>RunOnFinish</TT>="command"</B></P></TD>
+<TR id=RunOnFinish>`r`n    <TD class=main>`r`n      <P><B><TT>RunOnFinish</TT>="command"</B></P></TD>
     <TD class=main>
       <P>Команда, которая запускается по флажку в финальном сообщении, до
       показа самого окна. Переменные и относительные пути обрабатываются
       так же, как у '<TT>RunProgram</TT>'.</P></TD></TR>
-<TR>
-    <TD class=main>
-      <P><B><TT>RunOnFinishText</TT>="Запустить программу"</B></P></TD>
+<TR id=RunOnFinishText>`r`n    <TD class=main>`r`n      <P><B><TT>RunOnFinishText</TT>="Запустить программу"</B></P></TD>
     <TD class=main>
       <P>Подпись флажка запуска в финальном сообщении. Если
       '<TT>RunOnFinish</TT>' не задан, флажок не показывается.</P></TD></TR>
-<TR>
-    <TD class=main>
-      <P><B><TT>HomePageText</TT>="http://example.org"</B></P></TD>
+<TR id=HomePageText>`r`n    <TD class=main>`r`n      <P><B><TT>HomePageText</TT>="http://example.org"</B></P></TD>
     <TD class=main>
       <P>Текст ссылки в футере диалогов. Ссылка выделяется синим, при
       наведении светлеет, по клику открывается в браузере. Для футера в
       формате RTF ссылка обрабатывается внутри текста.</P></TD></TR>
-<TR>
-    <TD class=main>
-      <P><B><TT>HomePageUrl</TT>="http://example.org"</B></P></TD>
+<TR id=HomePageUrl>`r`n    <TD class=main>`r`n      <P><B><TT>HomePageUrl</TT>="http://example.org"</B></P></TD>
     <TD class=main>
       <P>Адрес для ссылки из '<TT>HomePageText</TT>'. Если не задан,
       открывается адрес, найденный в самом тексте ссылки.</P></TD></TR>

@@ -1,0 +1,23 @@
+<TR>
+    <TH class=hist colSpan=2><BR>1.9.0 SCREENS AND UNINSTALLER (Build 4100) 01.12.2026</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>License page: <tt>LicenseText</tt>, <tt>LicenseTitle</tt>, <tt>LicenseAcceptText</tt>, <tt>LicenseRequired</tt> - RTF, acceptance check box, cancel aborts the installation</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Archive contents page: <tt>ShowContents</tt>, <tt>ContentsTitle</tt>, <tt>ContentsText</tt> - file list from the metadata before unpacking</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameters <tt>RunOnFinish</tt> and <tt>RunOnFinishText</tt> - run triggered by the check box in the finish message, the state goes to the log</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameters <tt>HomePageText</tt> and <tt>HomePageUrl</tt> - clickable footer link with hover highlight</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Uninstaller <tt>uninst.exe</tt> without CRT (12.8 KB x86, 13.8 KB x64): <tt>Uninstall</tt>, <tt>UninstallName</tt>, <tt>UninstallKeepData</tt>, manifest <tt>uninstall.ini</tt>, switches <tt>/silent</tt>, <tt>/keepdata</tt>, <tt>/cleanup</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Fixed: elevation (<tt>MiscFlags=4</tt>) now runs before the archive is opened - the password for an encrypted header is asked once, after UAC</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Help: pages '<tt>Installer Screens</tt>' and '<tt>Uninstaller</tt>', rows for the license, contents, <tt>RunOnFinish</tt> and footer link parameters</TD></TR>

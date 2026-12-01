@@ -234,6 +234,23 @@ name.002	- third volume (renumbered)
   <TR>
     <TH class="main" colSpan=2>
       <P>New Functions</P></TH></TR>
+  <TR id="ScreensAndUninstall">
+    <TD class="main" colSpan=2>
+      <P><B>Installer screens and the uninstaller</B></P>
+      <P>The module also has wizard screens: <tt>LicenseText</tt> (license
+      page), <tt>ShowContents</tt> (archive file list), <tt>RunOnFinish</tt>
+      (command started by the check box in the finish message) and
+      <tt>HomePageText</tt>/<tt>HomePageUrl</tt> (footer link). They work only
+      in the dialog builds <tt>7zsd_LZMA_Dialogs</tt> and
+      <tt>7zsd_LZMA_Dialogs_x64</tt>; the screen order is described on
+      <A href="screens.html" class="int">Installer Screens</A>.</P>
+      <P><tt>Uninstall=&quot;1&quot;</tt> drops the uninstaller
+      <tt>uninst.exe</tt> and the manifest <tt>uninstall.ini</tt> next to the
+      installed files. Details:
+      <A href="uninstall.html" class="int">Uninstaller</A>.</P>
+      <P>Elevation (<tt>MiscFlags=&quot;4&quot;</tt>) runs before the archive is
+      opened, so the password for an encrypted header is asked once, already in
+      the elevated process.</P></TD></TR>
   <TR id="LogFile">
     <TD class="main"><P><B><tt>LogFile</tt>=&quot;path&quot;</B></P></TD>
     <TD class="main"><P>Path to a work log file. The module appends (UTF-8)

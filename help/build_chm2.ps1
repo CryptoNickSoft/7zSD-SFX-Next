@@ -131,6 +131,15 @@ if ($lib190 -lt 0)
 {
     $htb = $htb.Insert($lib41, (U8 "row_history_b_1900_utf8.txt") + [Environment]::NewLine)
 }
+# history_b: 1.9.0 screens and uninstaller on top of the portable block
+$libScr = $htb.IndexOf('<TH class=hist colSpan=2><BR>1.9.0 PORTABLE')
+if ($libScr -lt 0) { $libScr = $lib41 }
+if ($htb.IndexOf('<TH class=hist colSpan=2><BR>1.9.0 SCREENS') -lt 0)
+{
+    $rowScr = $htb.LastIndexOf("<TR>", $libScr)
+    if ($rowScr -lt 0) { $rowScr = $libScr }
+    $htb = $htb.Insert($rowScr, (U8 "row_history_b_screens_utf8.txt") + [Environment]::NewLine)
+}
 W1251 $hpb $htb
 
 # configinfo: note the new parameters

@@ -309,6 +309,8 @@ $history4001 = @'
 
 Insert-Before (Join-Path $dst "history_b.html") '<TH class=hist colSpan=2><BR>1.8.0 port + NEW FUNCTIONS (Build 4000)' $history4001
 Insert-Before (Join-Path $dst "history_b.html") '<TH class=hist colSpan=2><BR>1.8.0 port + NEW FUNCTIONS (Build 4001)' $history190
+$historyScreens = (Get-Content (Join-Path $root "en_rows\history_screens.txt") -Raw)
+Insert-Before (Join-Path $dst "history_b.html") '<TH class=hist colSpan=2><BR>1.9.0 PORTABLE PROFILE (Build 4100)' $historyScreens
 
 $loaderPage = @'
 <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
