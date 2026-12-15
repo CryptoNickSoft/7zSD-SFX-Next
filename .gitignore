@@ -13,6 +13,8 @@ output/
 # Рабочие каталоги справки (собранные CHM лежат в релизах)
 help/chm_work/
 help/chm_en_work/
+dist_loader_en/
+dist_loader_ru/
 
 # Готовые пакеты и примеры сборки
 *.sfx
