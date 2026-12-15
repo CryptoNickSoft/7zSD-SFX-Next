@@ -1,0 +1,17 @@
+# Binaries are not committed
+Autoruns.exe
+Autoruns64.exe
+*.sfx
+*.7z
+
+# Built packages
+autoruns-portable.exe
+autoruns-portable-TEST-STUB.exe
+
+# Portable state written next to the exe
+Data/settings/
+Data/*.reg
+*.log
+
+# Build leftovers
+stub/*.obj

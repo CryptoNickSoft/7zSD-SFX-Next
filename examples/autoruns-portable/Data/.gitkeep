@@ -1,0 +1,8 @@
+This folder holds the portable state written next to the package.
+
+The wrapper overlays it into the working folder before the run and saves the
+changes back after the application exits. With RegistryRestorePersist="1" a
+crash-safe registry snapshot is stored in Data\settings\restore.reg.
+
+Keep the folder next to autoruns-portable.exe: it is part of the package, not
+of the archive.
