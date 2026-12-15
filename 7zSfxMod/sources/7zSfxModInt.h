@@ -233,6 +233,12 @@ BOOL SfxOpenUrl( LPCWSTR lpwszUrl );
 BOOL SfxLinkAttach( HWND hwnd );
 BOOL SfxLinkIsAttached( HWND hwnd );
 COLORREF SfxLinkColor( HWND hwnd );
+
+// system theme (dark/light); returns light colors on systems without the setting
+BOOL SfxThemeIsDark();
+COLORREF SfxThemeBg();
+COLORREF SfxThemeText();
+HBRUSH SfxThemeBgBrush();
 void SfxLinkSetHover( HWND hwnd, BOOL fHover );
 #endif // _SFX_USE_RTF_CONTROL
 #ifdef _SFX_USE_IMAGES
@@ -304,7 +310,7 @@ void SfxLogInit();
 void SfxLogAppend( LPCWSTR lpwszLine );
 bool SfxLogReady();
 void SfxOverwriteFileBeforeDelete( LPCWSTR lpwszPathName );
-// Wait window shown while external programs run (WaitWindow=), no buttons
+// Wait window shown while external programs run (WaitWindow=); translucent, movable, closable
 void SfxWaitWindowShow( LPCWSTR lpwszText );
 void SfxWaitWindowHide();
 extern BOOL fSfxWaitWindowActive;

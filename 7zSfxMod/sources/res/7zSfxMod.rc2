@@ -31,8 +31,8 @@
 	END
 
 #define DLG_7ZSFXTOOLS_END_SIMPLE(ctext,bid,btext)														\
-    CTEXT           ctext,IDC_MAIN_TEXT,0,44,311,119,SS_CENTERIMAGE										\
-    DEFPUSHBUTTON   btext,bid,254,180,60,14																\
+    CTEXT           ctext,IDC_MAIN_TEXT,7,44,297,119													\
+    DEFPUSHBUTTON   btext,bid,245,180,60,14																\
     CONTROL         "",IDC_STATIC,"Static",SS_LEFTNOWORDWRAP | WS_GROUP,0,170,312,2,WS_EX_STATICEDGE	\
     LTEXT           "%sfx_homepage%",IDC_HOMEPAGE,7,180,85,14,WS_VISIBLE|SS_NOTIFY					\
 	END

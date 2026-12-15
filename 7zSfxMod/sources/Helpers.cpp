@@ -1260,23 +1260,181 @@ void CreateDummyWindow()
 	}
 }
 
-// WaitWindow= : small borderless window with a text, shown while external
-// programs run. It has no buttons; SfxExecute pumps messages so it stays painted.
+// WaitWindow= : a translucent rounded card with a text, shown while external
+// programs run. The text is drawn directly (word wrap, full height), the card
+// is dragged by any free area and closed by the cross in the top right corner.
 BOOL fSfxWaitWindowActive = FALSE;
 static HWND s_hwndSfxWaitWnd = NULL;
+static HFONT s_hfontSfxWait = NULL;
+static CSfxStringU s_strSfxWaitText;
+static int s_nSfxWaitTextW = 0;
+static int s_nSfxWaitTextTop = 0;
+static int s_nSfxWaitTitleH = 0;
+static RECT s_rcSfxWaitClose;
+static bool s_bSfxWaitCloseDown = false;
+static bool s_bSfxWaitCloseHot = false;
+static bool s_bSfxWaitTracking = false;
+static int s_nSfxWaitTextH = 0;
+
+static HFONT SfxWaitCreateFont()
+{
+	NONCLIENTMETRICSW ncm;
+	memset( &ncm, 0, sizeof( ncm ) );
+	ncm.cbSize = sizeof( ncm );
+	if( ::SystemParametersInfoW( SPI_GETNONCLIENTMETRICS, sizeof( ncm ), &ncm, 0 ) != FALSE )
+		return ::CreateFontIndirectW( &ncm.lfMessageFont );
+	return (HFONT)::GetStockObject( DEFAULT_GUI_FONT );
+}
+
+static void SfxWaitPaint( HWND hwnd, HDC hdc )
+{
+	RECT rc;
+	::GetClientRect( hwnd, &rc );
+	if( rc.right <= 0 || rc.bottom <= 0 )
+		return;
+
+	BOOL fDark = SfxThemeIsDark();
+
+	HBRUSH hbr = ::CreateSolidBrush( fDark != FALSE ? RGB( 32, 32, 32 ) : RGB( 250, 250, 250 ) );
+	::FillRect( hdc, &rc, hbr );
+	::DeleteObject( hbr );
+
+	HPEN hpen = ::CreatePen( PS_SOLID, 1, fDark != FALSE ? RGB( 70, 70, 70 ) : RGB( 214, 214, 214 ) );
+	HGDIOBJ hOldPen = ::SelectObject( hdc, hpen );
+	HGDIOBJ hOldBrush = ::SelectObject( hdc, ::GetStockObject( NULL_BRUSH ) );
+	::RoundRect( hdc, 0, 0, rc.right, rc.bottom, 20, 20 );
+	::SelectObject( hdc, hOldBrush );
+	::SelectObject( hdc, hOldPen );
+	::DeleteObject( hpen );
+
+	HGDIOBJ hOldFont = ::SelectObject( hdc, s_hfontSfxWait != NULL ? s_hfontSfxWait : ::GetStockObject( DEFAULT_GUI_FONT ) );
+	::SetBkMode( hdc, TRANSPARENT );
+
+	if( lpwszTitle != NULL && lpwszTitle[0] != L'\0' )
+	{
+		RECT rt;
+		rt.left = 16; rt.top = 12;
+		rt.right = rc.right - 40;
+		rt.bottom = 12 + s_nSfxWaitTitleH;
+		::SetTextColor( hdc, fDark != FALSE ? RGB( 170, 170, 170 ) : RGB( 120, 120, 120 ) );
+		::DrawTextW( hdc, lpwszTitle, -1, &rt, DT_SINGLELINE | DT_NOPREFIX | DT_LEFT | DT_END_ELLIPSIS );
+	}
+
+	if( s_strSfxWaitText.IsEmpty() == false )
+	{
+		RECT rtt;
+		rtt.left = 16; rtt.top = s_nSfxWaitTextTop;
+		rtt.right = 16 + s_nSfxWaitTextW;
+		rtt.bottom = rtt.top + s_nSfxWaitTextH + 8;
+		if( rtt.bottom > rc.bottom - 8 )
+			rtt.bottom = rc.bottom - 8;
+		::SetTextColor( hdc, fDark != FALSE ? RGB( 240, 240, 240 ) : RGB( 32, 32, 32 ) );
+		::DrawTextW( hdc, (LPCWSTR)s_strSfxWaitText, -1, &rtt, DT_WORDBREAK | DT_NOPREFIX | DT_LEFT );
+	}
+
+	{
+		HPEN hCross = ::CreatePen( PS_SOLID, 1, s_bSfxWaitCloseHot ? RGB( 220, 50, 50 ) :
+				( fDark != FALSE ? RGB( 170, 170, 170 ) : RGB( 110, 110, 110 ) ) );
+		HGDIOBJ hOld = ::SelectObject( hdc, hCross );
+		int cx = ( s_rcSfxWaitClose.left + s_rcSfxWaitClose.right ) / 2;
+		int cy = ( s_rcSfxWaitClose.top + s_rcSfxWaitClose.bottom ) / 2;
+		int d = 4;
+		::MoveToEx( hdc, cx - d, cy - d, NULL );
+		::LineTo( hdc, cx + d + 1, cy + d + 1 );
+		::MoveToEx( hdc, cx + d, cy - d, NULL );
+		::LineTo( hdc, cx - d - 1, cy + d + 1 );
+		::SelectObject( hdc, hOld );
+		::DeleteObject( hCross );
+	}
+
+	::SelectObject( hdc, hOldFont );
+}
 
 static LRESULT CALLBACK SfxWaitWndProc( HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam )
 {
 	switch( uMsg )
 	{
 	case WM_ERASEBKGND:
-		{
-			RECT rc;
-			::GetClientRect( hwnd, &rc );
-			::FillRect( (HDC)wParam, &rc, (HBRUSH)(COLOR_BTNFACE + 1) );
-		}
 		return 1;
+	case WM_PAINT:
+		{
+			PAINTSTRUCT ps;
+			HDC hdc = ::BeginPaint( hwnd, &ps );
+			SfxWaitPaint( hwnd, hdc );
+			::EndPaint( hwnd, &ps );
+		}
+		return 0;
 	case WM_CLOSE:
+		::DestroyWindow( hwnd );
+		return 0;
+	case WM_DESTROY:
+		if( hwnd == s_hwndSfxWaitWnd )
+		{
+			s_hwndSfxWaitWnd = NULL;
+			fSfxWaitWindowActive = FALSE;
+		}
+		if( s_hfontSfxWait != NULL )
+		{
+			::DeleteObject( s_hfontSfxWait );
+			s_hfontSfxWait = NULL;
+		}
+		return 0;
+	case WM_MOUSEMOVE:
+		{
+			POINT pt;
+			pt.x = (short)LOWORD( lParam ); pt.y = (short)HIWORD( lParam );
+			bool bHot = ::PtInRect( &s_rcSfxWaitClose, pt ) != FALSE;
+			if( bHot != s_bSfxWaitCloseHot )
+			{
+				s_bSfxWaitCloseHot = bHot;
+				::InvalidateRect( hwnd, NULL, FALSE );
+			}
+			if( s_bSfxWaitTracking == false )
+			{
+				TRACKMOUSEEVENT tme;
+				tme.cbSize = sizeof( tme );
+				tme.dwFlags = TME_LEAVE;
+				tme.hwndTrack = hwnd;
+				tme.dwHoverTime = HOVER_DEFAULT;
+				::TrackMouseEvent( &tme );
+				s_bSfxWaitTracking = true;
+			}
+		}
+		return 0;
+	case WM_MOUSELEAVE:
+		s_bSfxWaitTracking = false;
+		if( s_bSfxWaitCloseHot != false )
+		{
+			s_bSfxWaitCloseHot = false;
+			::InvalidateRect( hwnd, NULL, FALSE );
+		}
+		return 0;
+	case WM_LBUTTONDOWN:
+		{
+			POINT pt;
+			pt.x = (short)LOWORD( lParam ); pt.y = (short)HIWORD( lParam );
+			if( ::PtInRect( &s_rcSfxWaitClose, pt ) != FALSE )
+			{
+				s_bSfxWaitCloseDown = true;
+				::SetCapture( hwnd );
+			}
+			else
+			{
+				::ReleaseCapture();
+				::SendMessage( hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0 );
+			}
+		}
+		return 0;
+	case WM_LBUTTONUP:
+		if( s_bSfxWaitCloseDown != false )
+		{
+			s_bSfxWaitCloseDown = false;
+			::ReleaseCapture();
+			POINT pt;
+			pt.x = (short)LOWORD( lParam ); pt.y = (short)HIWORD( lParam );
+			if( ::PtInRect( &s_rcSfxWaitClose, pt ) != FALSE )
+				::DestroyWindow( hwnd );
+		}
 		return 0;
 	}
 	return ::DefWindowProc( hwnd, uMsg, wParam, lParam );
@@ -1292,36 +1450,83 @@ void SfxWaitWindowShow( LPCWSTR lpwszText )
 	memset( &wc, 0, sizeof( wc ) );
 	wc.lpfnWndProc = SfxWaitWndProc;
 	wc.hInstance = hInst;
-	wc.hCursor = ::LoadCursor( NULL, IDC_WAIT );
-	wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+	wc.hCursor = ::LoadCursor( NULL, IDC_ARROW );
 	wc.lpszClassName = L"SfxWaitWindow";
 	::RegisterClassW( &wc );
 
+	s_hfontSfxWait = SfxWaitCreateFont();
+	s_strSfxWaitText = lpwszText;
+
+	const int nPad = 16;
+	const int nMaxTextW = 320;
+	const int nBtn = 20;
+
 	HDC hdc = ::GetDC( NULL );
-	HGDIOBJ hOld = ::SelectObject( hdc, ::GetStockObject( DEFAULT_GUI_FONT ) );
+	HGDIOBJ hOld = ::SelectObject( hdc, s_hfontSfxWait );
+
+	// title line (small grey), then the text itself
+	s_nSfxWaitTitleH = 0;
+	if( lpwszTitle != NULL && lpwszTitle[0] != L'\0' )
+	{
+		RECT rt;
+		rt.left = 0; rt.top = 0; rt.right = 0; rt.bottom = 0;
+		::DrawTextW( hdc, lpwszTitle, -1, &rt, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX );
+		s_nSfxWaitTitleH = rt.bottom - rt.top;
+		if( s_nSfxWaitTitleH < 12 ) s_nSfxWaitTitleH = 12;
+	}
+
 	SIZE sz;
-	sz.cx = 240; sz.cy = 16;
+	sz.cx = 0; sz.cy = 0;
 	::GetTextExtentPoint32W( hdc, lpwszText, lstrlenW( lpwszText ), &sz );
+	int nTextW = sz.cx;
+	if( nTextW > nMaxTextW ) nTextW = nMaxTextW;
+	if( nTextW < 120 ) nTextW = 120;
+	RECT rcText;
+	rcText.left = 0; rcText.top = 0; rcText.right = nTextW; rcText.bottom = 0;
+	::DrawTextW( hdc, lpwszText, -1, &rcText, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX );
+	int nTextH = rcText.bottom - rcText.top + 2;
+	if( nTextH < 16 ) nTextH = 16;
 	::SelectObject( hdc, hOld );
 	::ReleaseDC( NULL, hdc );
 
-	int cx = sz.cx + 48;
-	int cy = sz.cy + 32;
-	if( cx < 220 ) cx = 220;
-	if( cy < 70 ) cy = 70;
+	s_nSfxWaitTextW = nTextW;
+	s_nSfxWaitTextH = nTextH;
+	s_nSfxWaitTextTop = 12;
+	if( s_nSfxWaitTitleH > 0 )
+		s_nSfxWaitTextTop += s_nSfxWaitTitleH + 6;
+
+	int cxClient = nTextW + nPad + nBtn + 14 + 8;
+	if( cxClient < 220 ) cxClient = 220;
+	int cyClient = s_nSfxWaitTextTop + nTextH + nPad;
+	if( cyClient < 64 ) cyClient = 64;
 
 	RECT rcWork;
 	::SystemParametersInfo( SPI_GETWORKAREA, 0, &rcWork, 0 );
-	int x = rcWork.left + ((rcWork.right - rcWork.left) - cx) / 2;
-	int y = rcWork.top + ((rcWork.bottom - rcWork.top) - cy) / 2;
+	int nWorkH = rcWork.bottom - rcWork.top;
+	if( nWorkH > 120 && cyClient > nWorkH - 120 )
+		cyClient = nWorkH - 120;
 
-	s_hwndSfxWaitWnd = ::CreateWindowExW( WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"SfxWaitWindow",
-			lpwszTitle, WS_POPUP | WS_BORDER, x, y, cx, cy, NULL, NULL, hInst, NULL );
+	s_rcSfxWaitClose.left = cxClient - 8 - nBtn;
+	s_rcSfxWaitClose.top = 10;
+	s_rcSfxWaitClose.right = s_rcSfxWaitClose.left + nBtn;
+	s_rcSfxWaitClose.bottom = s_rcSfxWaitClose.top + nBtn;
+
+	int x = rcWork.left + ((rcWork.right - rcWork.left) - cxClient) / 2;
+	int y = rcWork.top + ((rcWork.bottom - rcWork.top) - cyClient) / 2;
+	if( y < rcWork.top ) y = rcWork.top;
+
+	s_hwndSfxWaitWnd = ::CreateWindowExW( WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+			L"SfxWaitWindow", lpwszTitle, WS_POPUP,
+			x, y, cxClient, cyClient, NULL, NULL, hInst, NULL );
 	if( s_hwndSfxWaitWnd == NULL )
 		return;
 
-	::CreateWindowExW( 0, L"STATIC", lpwszText, WS_CHILD | WS_VISIBLE | SS_CENTER | SS_CENTERIMAGE,
-			12, 12, cx - 24, cy - 24, s_hwndSfxWaitWnd, NULL, hInst, NULL );
+	HRGN hRgn = ::CreateRoundRectRgn( 0, 0, cxClient + 1, cyClient + 1, 20, 20 );
+	if( hRgn != NULL )
+	{
+		::SetWindowRgn( s_hwndSfxWaitWnd, hRgn, TRUE );
+	}
+	::SetLayeredWindowAttributes( s_hwndSfxWaitWnd, 0, 240, LWA_ALPHA );
 
 	::ShowWindow( s_hwndSfxWaitWnd, SW_SHOWNOACTIVATE );
 	::UpdateWindow( s_hwndSfxWaitWnd );

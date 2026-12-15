@@ -89,7 +89,10 @@ protected:
 	RECT	m_rcText;
 	BOOL	m_fUseIcon;
 	HFONT	m_hFont;
+	HFONT	m_hOwnFont;
 	UINT	m_uDlgResourceId;
+	void	ApplyModernFont();
+	void	ApplyRoundedCorners();
 // Def button timer
 	CSfxStringU	m_strDefButtonText;
 	int		m_nTimer;
@@ -247,8 +250,10 @@ private:
 
 class CSfxDialog_Version: public CSfxDialog_WithoutCancelPrompt
 {
-private:
-	int dummy;
+protected:
+	virtual BOOL	OnInitDialog();
+	virtual void	CalculateDialogSize();
+	virtual INT_PTR	DialogProc( UINT uMsg, WPARAM wParam, LPARAM lParam );
 };
 
 #ifdef SFX_CRYPTO
