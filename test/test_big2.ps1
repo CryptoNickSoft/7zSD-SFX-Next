@@ -51,9 +51,9 @@ function RunSfx($modPath, $arc) {
 
 # LZMA -md=32m доступен всем модулям (все извлекли lzma в кросстесте)
 # LZMA2 -md=32m — только LZMA2/All (узкие остальные LZMA не заданы под lzma2)
-# LZMA-capable modules only: Base/LZMA/LZMA2/All (+ dialogs variant if built).
+# LZMA-capable modules only: LZMA/LZMA2/All (+ dialogs variant if built).
 # Deflate and PPMd have no LZMA decoder by design (see test_cross3 expectations).
-$lzmaMods = @("7zsd.sfx","7zsd_x64.sfx","7zsd_LZMA.sfx","7zsd_LZMA_x64.sfx","7zsd_LZMA2.sfx","7zsd_LZMA2_x64.sfx","7zsd_All.sfx","7zsd_All_x64.sfx")
+$lzmaMods = @("7zsd_LZMA.sfx","7zsd_LZMA_x64.sfx","7zsd_LZMA2.sfx","7zsd_LZMA2_x64.sfx","7zsd_All.sfx","7zsd_All_x64.sfx")
 foreach ($d in @("7zsd_LZMA_Dialogs.sfx","7zsd_LZMA_Dialogs_x64.sfx")) {
     if (Test-Path (Join-Path $modDir $d)) { $lzmaMods += $d }
 }

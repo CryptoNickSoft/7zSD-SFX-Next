@@ -175,6 +175,9 @@ LANGSTRING SfxLangStrings[] = {
 #endif // _SFX_USE_WARNINGS
 #ifdef SFX_CRYPTO
 	{ STR_PASSWORD_TEXT,		"Enter password:", "Введите пароль:", NULL },
+
+	{ STR_PASSWORD_WRONG,		"Wrong password. Enter the password again:",
+								"Неверный пароль. Введите пароль ещё раз:", NULL },
 #endif // SFX_CRYPTO
 #if defined(_SFX_USE_SFXAPI) || defined(_SFX_USE_COMPRESSED_CONFIG)
 	{ STR_SFXAPI_PREPARE,		"Preparing...",	"Подготовка...", NULL },
@@ -188,5 +191,29 @@ LANGSTRING SfxLangStrings[] = {
 	{ STR_LICENSE_ACCEPT,		"I accept the terms of the license agreement",
 								"Я принимаю условия лицензионного соглашения", NULL },	{ STR_RUN_ON_FINISH,		"Run the program after installation",
 								"Запустить программу после установки", NULL },
+	{ STR_COMPONENTS_TITLE,	"Select components",
+								"Выбор компонентов", NULL },
+	{ STR_COMPONENTS_TEXT,	"Choose the optional components to install:",
+								"Выберите дополнительные компоненты для установки:", NULL },
+	{ STR_LANGUAGE_TITLE,	"Choose language",
+								"Выбор языка", NULL },
+	{ STR_LANGUAGE_TEXT,	"Select the installer language:",
+								"Выберите язык установщика:", NULL },
+	{ STR_STARTMENU_TITLE,	"Start Menu folder",
+								"Папка в меню «Пуск»", NULL },
+	{ STR_STARTMENU_TEXT,	"Select the Start Menu folder for the shortcuts:",
+								"Выберите папку в меню «Пуск» для ярлыков:", NULL },
+	{ STR_README,			"Open the readme file",
+								"Открыть файл readme", NULL },
+	{ STR_REBOOT_NOW,		"Restart the computer now",
+								"Перезагрузить компьютер сейчас", NULL },
+	{ STR_REBOOT_CONFIRM,	"Are you sure you want to restart the computer?",
+								"Вы уверены, что хотите перезагрузить компьютер?", NULL },
+	{ STR_DESKTOP_SHORTCUT,	"Create a desktop shortcut",
+								"Создать ярлык на рабочем столе", NULL },
+	{ STR_STARTMENU_CREATE,	"Create a Start Menu folder",
+								"Создать папку в меню «Пуск»", NULL },
+	{ STR_VISIT_SITE,		"Visit the author's website",
+								"Посетить сайт автора", NULL },
 	{ 0, "", "", NULL }
 };

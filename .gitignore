@@ -27,3 +27,9 @@ dist_loader_ru/
 *.suo
 *.user
 .idea/
+
+# Локальные результаты GUI-тестов
+test/gui/results-dialogs-*.json
+test/gui/results-repro-*.json
+test/gui/shots/dialogs-*.png
+test/gui/shots/repro-*.png

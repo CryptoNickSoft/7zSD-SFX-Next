@@ -42,11 +42,9 @@ function Write-Config($path, $dir) {
     [IO.File]::WriteAllText($path, ($cfg -join "`r`n") + "`r`n", [Text.Encoding]::ASCII)
 }
 
-# codec sets follow build_port.cmd: Base/LZMA = LZMA family without LZMA2,
+# codec sets follow build.cmd: LZMA = LZMA family without LZMA2,
 # LZMA2 = LZMA + LZMA2, Deflate = deflate only, PPMd = ppmd only, All = everything
 $mods = @(
-    @{ name="7zsd.sfx";          ok=@("lzma") },
-    @{ name="7zsd_x64.sfx";      ok=@("lzma") },
     @{ name="7zsd_LZMA.sfx";     ok=@("lzma") },
     @{ name="7zsd_LZMA_x64.sfx"; ok=@("lzma") },
     @{ name="7zsd_LZMA2.sfx";    ok=@("lzma","lzma2") },

@@ -69,6 +69,11 @@ LPCWSTR	lpwszExtractDialogText;
 #endif // _SFX_USE_VOLUME_NAME_STYLE
 
 int		GUIMode = 0;
+#ifdef _SFX_NSIS_DEFAULT
+int		UIStyle = UISTYLE_NSIS;
+#else
+int		UIStyle = UISTYLE_CLASSIC;
+#endif
 int		GUIFlags = -1;
 int		MiscFlags = 0;
 int		ExtractDialogWidth = 300;
@@ -105,11 +110,19 @@ int nRetryAttempts = 0;
 unsigned long ulPayloadCRC = 0;
 int nCleanMode = 0;
 CSfxStringU strTempPrefix;
+CSfxStringU strStartMenuFolder;
+bool g_fDesktopShortcutChecked = false;
+bool g_fStartMenuFolderChecked = true;
+bool g_fSfxLangForced = false;
+DWORD g_dwSfxSelectedLanguage = 0;
 int nCheckExitCode = 0;
 int nExecError = 0;
 unsigned char ucPayloadSHA256[32];
 int nPayloadSHA256Set = 0;
 CObjectVector<CTextConfigPair> gConfig;
+#ifdef _SFX_USE_EXTRACT_MASK
+CObjectVector<SfxComponentItem> gSfxComponents;
+#endif // _SFX_USE_EXTRACT_MASK
 
 HMODULE	hKernel32;
 
@@ -120,6 +133,36 @@ typedef struct tagENVALIAS {
 	int		nFolder;
 	LPCWSTR	lpwszName;
 } ENVALIAS, * PENVALIAS;
+
+#ifdef SFX_CRYPTO
+/* Password validators run by CSfxDialog_Password::OnOK while the password
+   window stays open: a wrong password only updates that window's prompt. */
+static bool SfxArchiveOpensWithPassword( LPCWSTR lpwszPassword )
+{
+	CSfxArchive::CPassword::Set( lpwszPassword );
+	gSfxArchive.Close();
+	return gSfxArchive.Open();
+}
+
+static bool SfxValidateOpenPassword( LPCWSTR lpwszPassword )
+{
+	if( lpwszPassword != NULL && lpwszPassword[0] != L'\0' &&
+			SfxArchiveOpensWithPassword( lpwszPassword ) != false )
+		return true;
+	CSfxArchive::CPassword::Clear();
+	return false;
+}
+
+static bool SfxValidateDataPassword( LPCWSTR lpwszPassword )
+{
+	if( lpwszPassword != NULL && lpwszPassword[0] != L'\0' &&
+			SfxArchiveOpensWithPassword( lpwszPassword ) != false &&
+			gSfxArchive.CheckPassword() != false )
+		return true;
+	CSfxArchive::CPassword::Clear();
+	return false;
+}
+#endif // SFX_CRYPTO
 
 #ifndef CSIDL_COMMON_DOCUMENTS
 	#define CSIDL_COMMON_DOCUMENTS          0x002e        // All Users\Documents
@@ -167,6 +210,44 @@ void SfxInit()
 				if( EnvAliases[j].nFolder == i )
 					SfxAddEnvironmentVar( EnvAliases[j].lpwszName, wszPath );
 			}
+		}
+	}
+}
+
+static void SfxRefreshUiLanguage( LANGID idLang )
+{
+	idSfxLang = idLang;
+	// remove the cached SfxStringNN variables of the previous language
+	for( LANGSTRING * p = SfxLangStrings; p->id != 0; p++ )
+	{
+		WCHAR wszVarName[sizeof(SFX_STRING_FORMAT)/sizeof(WCHAR)+32];
+		wsprintf( wszVarName, SFX_STRING_FORMAT, p->id );
+		::SetEnvironmentVariableW( wszVarName, NULL );
+	}
+	FreeLanguageStrings();
+	// compute the strings for the new language and update the variables
+	for( LANGSTRING * p = SfxLangStrings; p->id != 0; p++ )
+	{
+		WCHAR wszVarName[sizeof(SFX_STRING_FORMAT)/sizeof(WCHAR)+32];
+		wsprintf( wszVarName, SFX_STRING_FORMAT, p->id );
+		LPCWSTR lpwszValue = GetLanguageString( p->id );
+		::SetEnvironmentVariableW( wszVarName, lpwszValue );
+		bool fFound = false;
+		for( int i = 0; i < (int)Variables.Size(); i++ )
+		{
+			if( lstrcmpiW( (LPCWSTR)Variables[i].ID, wszVarName ) == 0 )
+			{
+				Variables[i].String = lpwszValue;
+				fFound = true;
+				break;
+			}
+		}
+		if( fFound == false )
+		{
+			CTextConfigPair var;
+			var.ID = wszVarName;
+			var.String = lpwszValue;
+			Variables.Add( var );
 		}
 	}
 }
@@ -494,11 +575,132 @@ void PostExecute_Shortcut( LPCWSTR lpwszValue )
 	CreateShortcut( strShortcut );
 }
 
+#if defined(_SFXTOOLS) || defined(_SFX_USE_UNINSTALL)
+static void SfxCreateUninstallShortcut()
+{
+	LPCWSTR lpwszValue = GetTextConfigValue( CFG_UNINSTALL );
+	if( lpwszValue == NULL || lpwszValue[0] != L'1' )
+		return;
+	if( strStartMenuFolder.IsEmpty() != false || g_fStartMenuFolderChecked == false )
+		return;
+	CSfxStringU dir = extractPath;
+	if( dir.IsEmpty() != false )
+	{
+		lpwszValue = GetTextConfigValue( CFG_INSTALLPATH );
+		if( lpwszValue != NULL && lpwszValue[0] != L'\0' )
+		{
+			dir = lpwszValue;
+			ReplaceVariablesEx( dir );
+			SfxMakeLongPath( dir, (LPCWSTR)strSfxFolder );
+		}
+	}
+	if( dir.IsEmpty() != false )
+		return;
+	CSfxStringU name = L"uninst.exe";
+	lpwszValue = GetTextConfigValue( CFG_UNINSTALLNAME );
+	if( lpwszValue != NULL && lpwszValue[0] != L'\0' )
+		name = lpwszValue;
+	CSfxStringU target = dir;
+	target += L'\\';
+	target += name;
+	if( ::GetFileAttributesW( (LPCWSTR)target ) == (DWORD)-1 )
+		return;
+	bool fCommon = false;
+	int nIndex = 0;
+	while( ( lpwszValue = GetTextConfigValue( CFG_SHORTCUT, &nIndex ) ) != NULL )
+	{
+		nIndex++;
+		if( ( ( lpwszValue[0] | 0x20 ) == L'p' ) && ( ( lpwszValue[1] | 0x20 ) != L'u' ) )
+			fCommon = true;
+	}
+	LANGID lang = ( idSfxLang != 0 ) ? idSfxLang : (LANGID)::GetUserDefaultUILanguage();
+	CSfxStringU leaf = ( PRIMARYLANGID( lang ) == LANG_RUSSIAN ) ?
+			L"\x0423\x0434\x0430\x043b\x0435\x043d\x0438\x0435 " : L"Uninstall ";
+	if( lpwszTitle != NULL )
+		leaf += lpwszTitle;
+	CSfxStringU sc;
+	sc = ( fCommon != false ) ? L"P" : L"Pu";
+	sc += L",{"; sc += target; sc += L"},{},{},{";
+	sc += leaf; sc += L"},{"; sc += leaf; sc += L"},{"; sc += dir; sc += L"}";
+	CreateShortcut( (LPCWSTR)sc );
+}
+#endif // _SFXTOOLS || _SFX_USE_UNINSTALL
+
 void PostExecute_Delete( LPCWSTR lpwszValue )
 {
 	CSfxStringU tmp = lpwszValue;
 	ReplaceVariablesEx( tmp );
 	DeleteFileOrDirectoryAlways( tmp );
+}
+
+BOOL ResolveShortcutPath( LPCWSTR lpszShortcutData, CSfxStringU& outPath )
+{
+	outPath.Empty();
+	if( lpszShortcutData == NULL || lpszShortcutData[0] == L'\0' )
+		return FALSE;
+	int nFolder;
+	if( *lpszShortcutData >= L'0' && *lpszShortcutData <= L'9' )
+		return FALSE;
+	switch( lpszShortcutData[0]|0x20 )
+	{
+	case 'd':
+		if( (lpszShortcutData[1]|0x20) == L'u' )
+			nFolder = CSIDL_DESKTOPDIRECTORY;
+		else
+			nFolder = CSIDL_COMMON_DESKTOPDIRECTORY;
+		break;
+	default:
+		return FALSE;
+	}
+	CSfxStringU str = lpszShortcutData;
+	ReplaceWithExtractPath( str, extractPath );
+	ReplaceWithArchivePath( str, strSfxFolder );
+	ReplaceWithArchiveName( str, strSfxName );
+#ifdef _SFX_USE_PREFIX_PLATFORM
+	ReplaceWithPlatform( str );
+#endif // _SFX_USE_PREFIX_PLATFORM
+	for( int i = 0; i < (int)Variables.Size(); i++ )
+	{
+		CSfxStringU varValue = MyGetEnvironmentVariable( Variables[i].ID );
+		ExpandEnvironmentStrings( varValue );
+		ReplaceVariableInShortcut( str, Variables[i].ID, varValue );
+	}
+	LPCWSTR p = str;
+	while( *p != L',' )
+	{
+		if( *p == L'\0' ) return FALSE;
+		p++;
+	}
+	CSfxStringU srcFile, dstFolder, shortcutName;
+	p = FetchShortcutSubstring( p, srcFile );
+	if( srcFile.IsEmpty() != false )
+		return FALSE;
+	p = FetchShortcutSubstring( p, srcFile ); // commandLine
+	p = FetchShortcutSubstring( p, dstFolder );
+	p = FetchShortcutSubstring( p, srcFile ); // description
+	p = FetchShortcutSubstring( p, shortcutName );
+	if( shortcutName.IsEmpty() != false )
+	{
+		int nPos = GetDirectorySeparatorPos( srcFile );
+		shortcutName = ((LPCTSTR)srcFile)+nPos+1;
+		nPos = shortcutName.ReverseFind( L'.' );
+		if( nPos >= 0 )
+			shortcutName.ReleaseBuffer( nPos );
+	}
+	WCHAR wszPath[MAX_PATH+1];
+	if( ::SHGetSpecialFolderPath(NULL,wszPath,nFolder,FALSE) == FALSE )
+		return FALSE;
+	CSfxStringU path = wszPath;
+	path += L'\\';
+	if( dstFolder.IsEmpty() == false )
+	{
+		path += dstFolder; path += L'\\';
+	}
+	SfxResolveRelativePath( path, strSfxFolder );
+	path += shortcutName;
+	path += L".lnk";
+	outPath = path;
+	return TRUE;
 }
 
 typedef void (* POST_EXECUTE_PROC)( LPCWSTR lpwszParamName );
@@ -559,7 +761,10 @@ void SetConfigVariables()
 			? StringToLong( lpwszValue + 2 ) /* crude hex fallback */
 			: StringToLong( lpwszValue );
 		if( idLang > 0 && idLang <= 0xffff )
+		{
 			idSfxLang = (LANGID)idLang;
+			g_fSfxLangForced = true;
+		}
 	}
 #endif // _SFX_USE_LANG
 
@@ -702,6 +907,20 @@ void SetConfigVariables()
 		if( lpwszValue[0] >= L'0' && lpwszValue[0] <= L'0'+GUIMODE_MAX )
 			GUIMode = lpwszValue[0] - L'0';
 	}
+#ifdef _SFX_NSIS_DEFAULT
+	// UIStyle= is honoured only by the NSIS builds: dialog builds have no
+	// NSIS style and ignore the parameter in either direction
+	if( (lpwszValue = GetTextConfigValue( CFG_UISTYLE )) != NULL )
+	{
+		if( lstrcmpiW( lpwszValue, L"NSIS" ) == 0 || lstrcmpiW( lpwszValue, L"MUI2" ) == 0 ||
+				lstrcmpiW( lpwszValue, L"1" ) == 0 )
+			UIStyle = UISTYLE_NSIS;
+		else if( lstrcmpiW( lpwszValue, L"Classic" ) == 0 || lstrcmpiW( lpwszValue, L"0" ) == 0 )
+			UIStyle = UISTYLE_CLASSIC;
+	}
+#else
+	UIStyle = UISTYLE_CLASSIC;
+#endif // _SFX_NSIS_DEFAULT
 	// Load OverwriteMode
 	if( (lpwszValue = GetTextConfigValue( CFG_OVERWRITE_MODE)) != NULL )
 	{
@@ -1104,7 +1323,10 @@ int APIENTRY WinMain( HINSTANCE hInstance,
 	{
 		long idLang=StringToLong( lpwszValue+1 );
 		if( idLang > 0 && idLang <= 0xffff )
+		{
 			idSfxLang = (LANGID)idLang;
+			g_fSfxLangForced = true;
+		}
 		str++;
 		while( ((unsigned)*str) > L' ' ) str++;
 	}
@@ -1368,49 +1590,72 @@ SfxLogInit();
     }
 #endif // _SFX_USE_ELEVATION
 
-    if( gSfxArchive.Open() == false )
-    {
-        // report the missing volume instead of failing silently at extraction
-        LPCWSTR lpwszErrorName = gSfxArchive.GetVolumeError();
-        if( lpwszErrorName == NULL || lpwszErrorName[0] == L'\0' )
-            lpwszErrorName = (LPCWSTR)strModulePathName;
-        if( GUIMode != GUIMODE_HIDDEN )
-            SfxErrorDialog( FALSE, ERR_OPEN_ARCHIVE, lpwszErrorName );
-        return ERRC_OPEN_ARCHIVE;
-    }
+	// Open the archive. An encrypted header needs the password inside Open();
+	// in the wizard the prompt is deferred until after the start and license
+	// pages, right before the archive contents / destination folder step.
+	bool fArchiveOpenDeferred = false;
+	bool fArchiveOpened = false;
+#ifdef SFX_CRYPTO
+	bool fDeferPasswordPrompt = ( fExtractOnlyList == false &&
+			GetTextConfigValue(CFG_EXTRACTONLYLIST) == NULL ) ? true : false;
+	if( fDeferPasswordPrompt != false )
+		CSfxArchive::CPassword::SetDeferPrompt( true );
+#endif
+	fArchiveOpened = gSfxArchive.Open();
+#ifdef SFX_CRYPTO
+	if( fDeferPasswordPrompt != false )
 	{
-		int nExtractOnlyListResult = DoExtractOnlyList();
-		if( nExtractOnlyListResult != 0 )
-			return (nExtractOnlyListResult > 0) ? ERRC_NONE : ERRC_CONFIG_DATA;
+		CSfxArchive::CPassword::SetDeferPrompt( false );
+		if( fArchiveOpened == false && CSfxArchive::CPassword::WasPromptDeferred() != false )
+			fArchiveOpenDeferred = true;
 	}
-    // Reinit config due possible changes in compressed version
-    if( fExternalArchive == false )
-    {
-        gConfig.Clear();
-        LoadAndParseConfig(gSfxArchive.GetStream(),NULL);
-        SetConfigVariables();
-    }
-	// compressed config
-	if( InitExtractOnlyPrefix() == false )
-		return ERRC_CONFIG_DATA;
-	if( strExtractOnlyPrefix.IsEmpty() == false )
+#endif
+	if( fArchiveOpened == false && fArchiveOpenDeferred == false )
 	{
-		SfxLogAppend( L"[extractonly] prefix:" );
-		SfxLogAppend( (LPCWSTR)strExtractOnlyPrefix );
+		// report the missing volume instead of failing silently at extraction
+		LPCWSTR lpwszErrorName = gSfxArchive.GetVolumeError();
+		if( lpwszErrorName == NULL || lpwszErrorName[0] == L'\0' )
+			lpwszErrorName = (LPCWSTR)strModulePathName;
+		if( GUIMode != GUIMODE_HIDDEN )
+			SfxErrorDialog( FALSE, ERR_OPEN_ARCHIVE, lpwszErrorName );
+		return ERRC_OPEN_ARCHIVE;
 	}
-	gSfxArchive.LoadAndParseCompressedConfig();
-	ParseCommandLineParameters();
-	SetConfigVariables();
+	if( fArchiveOpenDeferred == false )
+	{
+		{
+			int nExtractOnlyListResult = DoExtractOnlyList();
+			if( nExtractOnlyListResult != 0 )
+				return (nExtractOnlyListResult > 0) ? ERRC_NONE : ERRC_CONFIG_DATA;
+		}
+		// Reinit config due possible changes in compressed version
+		if( fExternalArchive == false )
+		{
+			gConfig.Clear();
+			LoadAndParseConfig(gSfxArchive.GetStream(),NULL);
+			SetConfigVariables();
+		}
+		// compressed config
+		if( InitExtractOnlyPrefix() == false )
+			return ERRC_CONFIG_DATA;
+		if( strExtractOnlyPrefix.IsEmpty() == false )
+		{
+			SfxLogAppend( L"[extractonly] prefix:" );
+			SfxLogAppend( (LPCWSTR)strExtractOnlyPrefix );
+		}
+		gSfxArchive.LoadAndParseCompressedConfig();
+		ParseCommandLineParameters();
+		SetConfigVariables();
 #if defined(SFX_VOLUMES) && defined(_SFX_USE_VOLUME_NAME_STYLE)
-	// VolumeNameStyle may come from the compressed config (stored inside the
-	// archive): attach the volumes now and re-open the handler once.
-	if( fExternalArchive == false && nVolumeNameStyle != 0 && gSfxArchive.GetStreamsCount() <= 1 )
-	{
-		gSfxArchive.Close();
-		if( gSfxArchive.Reopen( strModulePathName ) )
-			gSfxArchive.Open();
-	}
+		// VolumeNameStyle may come from the compressed config (stored inside the
+		// archive): attach the volumes now and re-open the handler once.
+		if( fExternalArchive == false && nVolumeNameStyle != 0 && gSfxArchive.GetStreamsCount() <= 1 )
+		{
+			gSfxArchive.Close();
+			if( gSfxArchive.Reopen( strModulePathName ) )
+				gSfxArchive.Open();
+		}
 #endif // SFX_VOLUMES && _SFX_USE_VOLUME_NAME_STYLE
+	}
 
 #ifdef _SFX_USE_ELEVATION
 // Check elevation
@@ -1606,14 +1851,94 @@ SfxLogInit();
 	wsprintfA( msg, "Time: %u msec", dwTime );
 	::MessageBoxA( NULL, msg, "Time", MB_OK );
 #endif // -DEBUG
+	// ShowLanguage=1 : choose the installer UI language before the first page
+	bool fHasLanguagePage = false;
+	if( gSfxArchive.GetAssumeYes() == false && g_fSfxLangForced == false &&
+			(lpwszValue = GetTextConfigValue(CFG_SHOWLANGUAGE)) != NULL && lpwszValue[0] == L'1' )
+		fHasLanguagePage = true;
+Loc_Language:
+	if( fHasLanguagePage != false )
+	{
+		g_fSfxWizardPageBack = FALSE;
+		LPCWSTR lpwszLangTitle = GetTextConfigValue( CFG_LANGUAGETITLE );
+		if( lpwszLangTitle == NULL || lpwszLangTitle[0] == L'\0' )
+			lpwszLangTitle = GetLanguageString( STR_LANGUAGE_TITLE );
+		LPCWSTR lpwszLangText = GetTextConfigValue( CFG_LANGUAGETEXT );
+		if( lpwszLangText == NULL || lpwszLangText[0] == L'\0' )
+			lpwszLangText = GetLanguageString( STR_LANGUAGE_TEXT );
+		if( SfxLanguageDialog( lpwszLangTitle, lpwszLangText ) == FALSE )
+			return ERRC_CANCELED;
+		DWORD dwSelectedLang = g_dwSfxSelectedLanguage;
+		if( dwSelectedLang > 0 && dwSelectedLang <= 0xffff )
+		{
+			SfxRefreshUiLanguage( (LANGID)dwSelectedLang );
+			g_fSfxLangForced = true;
+			lpwszErrorTitle = GetLanguageString( STR_ERROR_TITLE );
+#ifdef _SFX_USE_WARNINGS
+			lpwszWarningTitle = GetLanguageString( STR_WARNING_TITLE );
+#endif
+			lpwszTitle = GetLanguageString( STR_TITLE );
+			lpwszExtractTitle = GetLanguageString( STR_EXTRACT_TITLE );
+			lpwszExtractPathTitle = GetLanguageString( STR_EXTRACT_PATH_TITLE );
+			lpwszExtractPathText = GetLanguageString( STR_EXTRACT_PATH_TEXT );
+			lpwszCancelPrompt = GetLanguageString( STR_CANCEL_PROMPT );
+#ifdef SFX_CRYPTO
+			lpwszPasswordTitle = NULL;
+			lpwszPasswordText = NULL;
+#endif
+			if( fExternalArchive == false )
+			{
+				gConfig.Clear();
+				LoadAndParseConfig( gSfxArchive.GetStream(), NULL );
+				SetConfigVariables();
+				if( fArchiveOpenDeferred == false )
+					gSfxArchive.LoadAndParseCompressedConfig();
+				ParseCommandLineParameters();
+				SetConfigVariables();
+			}
+		}
+	}
+
+	// Which pre-install wizard pages are configured (needed for "Back")
+	bool fHasBeginPage = false;
+	bool fHasLicensePage = false;
+	bool fHasContentsPage = false;
+	bool fHasComponentsPage = false;
+	bool fHasStartMenuPage = false;
+	bool fComponentsLoaded = false;
+	bool fDestinationPageShown = false;
+	bool fRebootRequested = false;
+	{
+		LPCWSTR lpwszCheck;
+		if( (lpwszCheck = GetTextConfigValue(CFG_BEGINPROMPT)) != NULL && lpwszCheck[0] != L'\0' )
+			fHasBeginPage = true;
+		if( (lpwszCheck = GetTextConfigValue(CFG_LICENSETEXT)) != NULL && lpwszCheck[0] != L'\0' )
+			fHasLicensePage = true;
+		if( (lpwszCheck = GetTextConfigValue(CFG_SHOWCONTENTS)) != NULL && lpwszCheck[0] == L'1' )
+			fHasContentsPage = true;
+		if( (lpwszCheck = GetTextConfigValue(CFG_SHOWCOMPONENTS)) != NULL && lpwszCheck[0] == L'1' )
+			fHasComponentsPage = true;
+		if( (lpwszCheck = GetTextConfigValue(CFG_SHOWSTARTMENU)) != NULL && lpwszCheck[0] == L'1' )
+			fHasStartMenuPage = true;
+	}
+#ifdef _SFX_CLASSIC
+	// the classic (7zSFXTools) build has no components/start-menu wizard pages;
+	// the language, welcome, license, password, contents and folder pages are regular dialogs
+	fHasComponentsPage = false;
+	fHasStartMenuPage = false;
+#endif
+
 	// Begin prompt
 Loc_BeginPrompt:
+	g_fSfxWizardPageBack = ( fHasLanguagePage != false ) ? TRUE : FALSE;
 	if( (lpwszValue = GetTextConfigValue(CFG_BEGINPROMPT)) != NULL )
 	{
 		if( gSfxArchive.GetAssumeYes() == false )
 		{
 			if( SfxBeginPrompt( lpwszTitle, lpwszValue ) == FALSE )
 			{
+				if( fUseBackward != false && g_fSfxWizardPageBack != FALSE )
+					goto Loc_Language;
 				return ERRC_CANCELED;
 			}
 			if( GetKeyState(VK_SHIFT)&0x8000 )
@@ -1628,21 +1953,218 @@ Loc_BeginPrompt:
 		}
 	}
 
+Loc_License:
 	// License= : optional agreement/description page before the extraction
 	if( gSfxArchive.GetAssumeYes() == false &&
 			(lpwszValue = GetTextConfigValue( CFG_LICENSETEXT )) != NULL &&
 			lpwszValue[ 0 ] != L'\0' )
 	{
+		g_fSfxWizardPageBack = ( fHasBeginPage != false || fHasLanguagePage != false ) ? TRUE : FALSE;
 		if( SfxLicenseDialog( lpwszValue ) == FALSE )
+		{
+			if( fUseBackward != false && g_fSfxWizardPageBack != FALSE )
+			{
+				if( fHasBeginPage != false )
+					goto Loc_BeginPrompt;
+				if( fHasLanguagePage != false )
+					goto Loc_Language;
+			}
 			return ERRC_CANCELED;
+		}
 	}
+	// Archive with an encrypted header could not be opened before the wizard
+	// pages: ask for the password here, after the start/license pages and
+	// before the archive contents and the destination folder pages.
+	if( fArchiveOpenDeferred != false )
+	{
+		g_fSfxWizardPageBack = ( fHasLicensePage != false || fHasBeginPage != false ||
+				fHasLanguagePage != false ) ? TRUE : FALSE;
+#ifdef SFX_CRYPTO
+		CSfxArchive::CPassword::SetValidateProc( SfxValidateOpenPassword );
+		BOOL fPasswordOk = CSfxArchive::CPassword::ShowDialog();
+		CSfxArchive::CPassword::SetValidateProc( NULL );
+#else
+		BOOL fPasswordOk = FALSE;
+#endif
+		if( fPasswordOk == FALSE )
+		{
+			if( fUseBackward != false && g_fSfxWizardPageBack != FALSE )
+			{
+				if( fHasLicensePage != false )
+					goto Loc_License;
+				if( fHasBeginPage != false )
+					goto Loc_BeginPrompt;
+				if( fHasLanguagePage != false )
+					goto Loc_Language;
+			}
+			return ERRC_CANCELED;
+		}
+		if( gSfxArchive.Open() == false )
+		{
+			LPCWSTR lpwszErrorName = gSfxArchive.GetVolumeError();
+			if( lpwszErrorName == NULL || lpwszErrorName[0] == L'\0' )
+				lpwszErrorName = (LPCWSTR)strModulePathName;
+			if( GUIMode != GUIMODE_HIDDEN )
+				SfxErrorDialog( FALSE, ERR_OPEN_ARCHIVE, lpwszErrorName );
+			return ERRC_OPEN_ARCHIVE;
+		}
+		fArchiveOpenDeferred = false;
+		{
+			int nExtractOnlyListResult = DoExtractOnlyList();
+			if( nExtractOnlyListResult != 0 )
+				return (nExtractOnlyListResult > 0) ? ERRC_NONE : ERRC_CONFIG_DATA;
+		}
+		if( fExternalArchive == false )
+		{
+			gConfig.Clear();
+			LoadAndParseConfig(gSfxArchive.GetStream(),NULL);
+			SetConfigVariables();
+		}
+		if( InitExtractOnlyPrefix() == false )
+			return ERRC_CONFIG_DATA;
+		if( strExtractOnlyPrefix.IsEmpty() == false )
+		{
+			SfxLogAppend( L"[extractonly] prefix:" );
+			SfxLogAppend( (LPCWSTR)strExtractOnlyPrefix );
+		}
+		gSfxArchive.LoadAndParseCompressedConfig();
+		ParseCommandLineParameters();
+		SetConfigVariables();
+#if defined(SFX_VOLUMES) && defined(_SFX_USE_VOLUME_NAME_STYLE)
+		if( fExternalArchive == false && nVolumeNameStyle != 0 && gSfxArchive.GetStreamsCount() <= 1 )
+		{
+			gSfxArchive.Close();
+			if( gSfxArchive.Reopen( strModulePathName ) )
+				gSfxArchive.Open();
+		}
+#endif // SFX_VOLUMES && _SFX_USE_VOLUME_NAME_STYLE
+		// the compressed config may add pages: refresh the wizard page flags
+		{
+			LPCWSTR lpwszCheck;
+			fHasContentsPage = false;
+			if( (lpwszCheck = GetTextConfigValue(CFG_SHOWCONTENTS)) != NULL && lpwszCheck[0] == L'1' )
+				fHasContentsPage = true;
+			fHasComponentsPage = false;
+			if( (lpwszCheck = GetTextConfigValue(CFG_SHOWCOMPONENTS)) != NULL && lpwszCheck[0] == L'1' )
+				fHasComponentsPage = true;
+			fHasStartMenuPage = false;
+			if( (lpwszCheck = GetTextConfigValue(CFG_SHOWSTARTMENU)) != NULL && lpwszCheck[0] == L'1' )
+				fHasStartMenuPage = true;
+#ifdef _SFX_CLASSIC
+			fHasComponentsPage = false;
+			fHasStartMenuPage = false;
+#endif
+			fComponentsLoaded = false;
+		}
+	}
+#ifdef SFX_CRYPTO
+	// Data-encrypted archive (header readable): ask for the password here too,
+	// before the contents / destination pages, so extraction never prompts.
+	if( CSfxArchive::CPassword::IsDefined() == false &&
+			CSfxArchive::CPassword::IsAuthorCodeDefined() == false &&
+			gSfxArchive.IsEncrypted() != false )
+	{
+		g_fSfxWizardPageBack = ( fHasLicensePage != false || fHasBeginPage != false ||
+				fHasLanguagePage != false ) ? TRUE : FALSE;
+		CSfxArchive::CPassword::SetValidateProc( SfxValidateDataPassword );
+		BOOL fPasswordOk = CSfxArchive::CPassword::ShowDialog();
+		CSfxArchive::CPassword::SetValidateProc( NULL );
+		if( fPasswordOk == FALSE )
+		{
+			if( fUseBackward != false && g_fSfxWizardPageBack != FALSE )
+			{
+				if( fHasLicensePage != false )
+					goto Loc_License;
+				if( fHasBeginPage != false )
+					goto Loc_BeginPrompt;
+				if( fHasLanguagePage != false )
+					goto Loc_Language;
+			}
+			return ERRC_CANCELED;
+		}
+	}
+#endif // SFX_CRYPTO
+	// Start Menu folder default (also used by Shortcut entries)
+	strStartMenuFolder.Empty();
+	if( (lpwszValue = GetTextConfigValue( CFG_STARTMENUFOLDER )) != NULL )
+	{
+		strStartMenuFolder = lpwszValue;
+		ReplaceVariablesEx( strStartMenuFolder );
+		strStartMenuFolder.Trim();
+	}
+if( strStartMenuFolder.IsEmpty() != false && lpwszTitle != NULL )
+			strStartMenuFolder = lpwszTitle;
+	// StartMenuFolderChecked=1|0 : the "create a Start Menu folder" check box
+	g_fStartMenuFolderChecked = true;
+	if( (lpwszValue = GetTextConfigValue( CFG_STARTMENUFOLDERCHECKED )) != NULL &&
+			lpwszValue[0] == L'0' )
+		g_fStartMenuFolderChecked = false;
+	// DesktopShortcut=... and DesktopShortcutChecked=1|0
+	g_fDesktopShortcutChecked = true;
+	lpwszValue = GetTextConfigValue( CFG_DESKTOPSHORTCUT );
+	if( lpwszValue == NULL || lpwszValue[0] == L'\0' )
+		g_fDesktopShortcutChecked = false;
+	else if( ( lpwszValue = GetTextConfigValue( CFG_DESKTOPSHORTCUTCHECKED ) ) != NULL &&
+			lpwszValue[0] == L'0' )
+		g_fDesktopShortcutChecked = false;
+Loc_Components:
+	if( fComponentsLoaded == false )
+	{
+#ifdef _SFX_USE_EXTRACT_MASK
+		SfxComponentsLoad();
+#endif // _SFX_USE_EXTRACT_MASK
+		fComponentsLoaded = true;
+	}
+	// ShowComponents=1 : optional components based on ExtractMask
+	if( gSfxArchive.GetAssumeYes() == false && fHasComponentsPage != false &&
+			(lpwszValue = GetTextConfigValue( CFG_SHOWCOMPONENTS )) != NULL &&
+			lpwszValue[ 0 ] == L'1' )
+	{
+		g_fSfxWizardPageBack = ( fHasLicensePage != false || fHasBeginPage != false ||
+				fHasLanguagePage != false ) ? TRUE : FALSE;
+		LPCWSTR lpwszCompTitle = GetTextConfigValue( CFG_COMPONENTSTITLE );
+		if( lpwszCompTitle == NULL || lpwszCompTitle[0] == L'\0' )
+			lpwszCompTitle = GetLanguageString( STR_COMPONENTS_TITLE );
+		LPCWSTR lpwszCompText = GetTextConfigValue( CFG_COMPONENTSTEXT );
+		if( lpwszCompText == NULL || lpwszCompText[0] == L'\0' )
+			lpwszCompText = GetLanguageString( STR_COMPONENTS_TEXT );
+		if( SfxComponentsDialog( lpwszCompTitle, lpwszCompText ) == FALSE )
+		{
+			if( fUseBackward != false && g_fSfxWizardPageBack != FALSE )
+			{
+				if( fHasLicensePage != false )
+					goto Loc_License;
+				if( fHasBeginPage != false )
+					goto Loc_BeginPrompt;
+				if( fHasLanguagePage != false )
+					goto Loc_Language;
+			}
+			return ERRC_CANCELED;
+		}
+	}
+Loc_Contents:
 	// ShowContents=1 : list what is inside the archive before the extraction
 	if( gSfxArchive.GetAssumeYes() == false &&
 			(lpwszValue = GetTextConfigValue( CFG_SHOWCONTENTS )) != NULL &&
 			lpwszValue[ 0 ] == L'1' )
 	{
+		g_fSfxWizardPageBack = ( fHasComponentsPage != false || fHasLicensePage != false ||
+				fHasBeginPage != false || fHasLanguagePage != false ) ? TRUE : FALSE;
 		if( SfxContentsDialog() == FALSE )
+		{
+			if( fUseBackward != false && g_fSfxWizardPageBack != FALSE )
+			{
+				if( fHasComponentsPage != false )
+					goto Loc_Components;
+				if( fHasLicensePage != false )
+					goto Loc_License;
+				if( fHasBeginPage != false )
+					goto Loc_BeginPrompt;
+				if( fHasLanguagePage != false )
+					goto Loc_Language;
+			}
 			return ERRC_CANCELED;
+		}
 	}
 	// check autoinstall
 	CSfxStringU	executeName;
@@ -1677,14 +2199,69 @@ Loc_BeginPrompt:
 		executeName = CFG_RUNPROGRAM;
 
 	// Path to extract
+Loc_Destination:
 	if( gSfxArchive.GetAutoInstall() == false && gSfxArchive.GetAssumeYes() == false &&
-			(GUIFlags&(GUIFLAGS_EXTRACT_PATH2|GUIFLAGS_EXTRACT_PATH1)) == GUIFLAGS_EXTRACT_PATH2 &&
-				SfxExtractPathDialog( lpwszExtractPathTitle, lpwszExtractPathText ) == FALSE )
+			(GUIFlags&(GUIFLAGS_EXTRACT_PATH2|GUIFLAGS_EXTRACT_PATH1)) == GUIFLAGS_EXTRACT_PATH2 )
 	{
-		if( fUseBackward != false )
-			goto Loc_BeginPrompt;
-		return ERRC_CANCELED;
+		fDestinationPageShown = true;
+		g_fSfxWizardPageBack = ( fHasContentsPage != false || fHasComponentsPage != false ||
+				fHasLicensePage != false || fHasBeginPage != false ||
+				fHasLanguagePage != false ) ? TRUE : FALSE;
+		if( SfxExtractPathDialog( lpwszExtractPathTitle, lpwszExtractPathText ) == FALSE )
+		{
+			if( fUseBackward != false && g_fSfxWizardPageBack != FALSE )
+			{
+				if( fHasContentsPage != false )
+					goto Loc_Contents;
+				if( fHasComponentsPage != false )
+					goto Loc_Components;
+				if( fHasLicensePage != false )
+					goto Loc_License;
+				if( fHasBeginPage != false )
+					goto Loc_BeginPrompt;
+				if( fHasLanguagePage != false )
+					goto Loc_Language;
+			}
+			return ERRC_CANCELED;
+		}
 	}
+Loc_StartMenu:
+	if( gSfxArchive.GetAutoInstall() == false && gSfxArchive.GetAssumeYes() == false &&
+			fHasStartMenuPage != false &&
+			(lpwszValue = GetTextConfigValue( CFG_SHOWSTARTMENU )) != NULL &&
+			lpwszValue[ 0 ] == L'1' )
+	{
+		g_fSfxWizardPageBack = ( fDestinationPageShown != false ||
+				fHasContentsPage != false || fHasComponentsPage != false ||
+				fHasLicensePage != false || fHasBeginPage != false ||
+				fHasLanguagePage != false ) ? TRUE : FALSE;
+		LPCWSTR lpwszSMTitle = GetTextConfigValue( CFG_STARTMENUTITLE );
+		if( lpwszSMTitle == NULL || lpwszSMTitle[0] == L'\0' )
+			lpwszSMTitle = GetLanguageString( STR_STARTMENU_TITLE );
+		LPCWSTR lpwszSMText = GetTextConfigValue( CFG_STARTMENUTEXT );
+		if( lpwszSMText == NULL || lpwszSMText[0] == L'\0' )
+			lpwszSMText = GetLanguageString( STR_STARTMENU_TEXT );
+		if( SfxStartMenuDialog( lpwszSMTitle, lpwszSMText ) == FALSE )
+		{
+			if( fUseBackward != false && g_fSfxWizardPageBack != FALSE )
+			{
+				if( fDestinationPageShown != false )
+					goto Loc_Destination;
+				if( fHasContentsPage != false )
+					goto Loc_Contents;
+				if( fHasComponentsPage != false )
+					goto Loc_Components;
+				if( fHasLicensePage != false )
+					goto Loc_License;
+				if( fHasBeginPage != false )
+					goto Loc_BeginPrompt;
+				if( fHasLanguagePage != false )
+					goto Loc_Language;
+			}
+			return ERRC_CANCELED;
+		}
+	}
+	g_fSfxWizardPageBack = FALSE;
 
 	// 
 	if( extractPath.IsEmpty() != false )
@@ -1799,7 +2376,7 @@ Loc_BeginPrompt:
 		SfxApplyLinkDir();
 		SfxApplyPathRestoreCapture();
 		SfxApplyIniWrite();
-#ifdef _SFXTOOLS
+#if defined(_SFXTOOLS) || defined(_SFX_USE_UNINSTALL)
 	SfxUninstallPrepare();
 #endif
 	}
@@ -1895,6 +2472,17 @@ Loc_BeginPrompt:
 		SetEnvironment();
 		ProcessPostExecuteSub( PostExecute_Shortcut, CFG_SHORTCUT, gSfxArchive.GetBatchInstall(), ShortcutDefault );
 
+		// optional desktop shortcut (also registered in the uninstall manifest)
+		if( g_fDesktopShortcutChecked != false )
+		{
+			if( ( lpwszValue = GetTextConfigValue( CFG_DESKTOPSHORTCUT ) ) != NULL &&
+					lpwszValue[0] != L'\0' )
+				PostExecute_Shortcut( lpwszValue );
+		}
+#if defined(_SFXTOOLS) || defined(_SFX_USE_UNINSTALL)
+		SfxCreateUninstallShortcut();
+#endif
+
 		::SetCurrentDirectory( strSfxFolder );
 		ProcessPostExecuteSub( PostExecute_Delete, CFG_DELETE, gSfxArchive.GetBatchInstall(), DeleteDefault );
 
@@ -1946,6 +2534,56 @@ Loc_BeginPrompt:
 		CSfxDialog_FinishMessage	dlg;
 		dlg.Show( SD_OK|SD_ICONINFORMATION, lpwszTitle, lpwszValue );
 		::SfxLogAppend( dlg.IsRunOnFinishChecked() != FALSE ? L"[run] on finish: checked" : L"[run] on finish: unchecked" );
+		if( dlg.IsRebootChecked() != FALSE )
+		{
+			if( SfxConfirmDialog( GetLanguageString( STR_REBOOT_CONFIRM ) ) != FALSE )
+			{
+				fRebootRequested = true;
+				SfxLogAppend( L"[reboot] confirmed" );
+			}
+			else
+				SfxLogAppend( L"[reboot] declined" );
+		}
+		// ReadMe= : open the readme file from the installation folder
+		if( dlg.IsReadMeChecked() != FALSE )
+		{
+			lpwszValue = GetTextConfigValue( CFG_README );
+			if( lpwszValue != NULL && lpwszValue[0] != L'\0' )
+			{
+				CSfxStringU strReadMe = lpwszValue;
+				ReplaceVariablesEx( strReadMe );
+				ExpandEnvironmentStrings( strReadMe );
+				if( strReadMe.Find( L'\\' ) < 0 && strReadMe.Find( L'/' ) < 0 &&
+						strReadMe.Find( L':' ) < 0 && extractPath.IsEmpty() == false )
+				{
+					CSfxStringU strFull = extractPath;
+					strFull += L'\\';
+					strFull += strReadMe;
+					strReadMe = strFull;
+				}
+				CSfxStringU strReadMeCmd = L"\"";
+				strReadMeCmd += strReadMe;
+				strReadMeCmd += L"\"";
+				SfxLogAppend( L"[readme] open" );
+				SfxExecute( (LPCWSTR)strReadMeCmd, SFXEXEC_NOWAIT, extractPath );
+			}
+		}
+		// VisitSiteChecked= : "visit the author's website" checkbox opens HomePageUrl
+		if( dlg.IsVisitSiteChecked() != FALSE )
+		{
+			lpwszValue = GetTextConfigValue( CFG_HOMEPAGEURL );
+			if( lpwszValue != NULL && lpwszValue[0] != L'\0' )
+			{
+				CSfxStringU strUrl = lpwszValue;
+				ReplaceVariablesEx( strUrl );
+				strUrl.Trim();
+				if( strUrl.IsEmpty() == false )
+				{
+					SfxLogAppend( L"[visit] open home page" );
+					SfxOpenUrl( (LPCWSTR)strUrl );
+				}
+			}
+		}
 		// RunOnFinish= : independent command, run only if the user kept the checkbox
 		if( dlg.IsRunOnFinishChecked() != FALSE )
 		{
@@ -1988,6 +2626,11 @@ Loc_BeginPrompt:
 	{
 		if( CSfxArchive::CPassword::WasUsed() == false )
 			SfxLogAppend( L"[password] archive is not encrypted - password not required" );
+	}
+	if( fRebootRequested != false )
+	{
+		SfxLogAppend( L"[reboot] request" );
+		SfxRequestReboot();
 	}
 	SfxLogAppend( L"[done] OK" );
 	return ERRC_NONE;

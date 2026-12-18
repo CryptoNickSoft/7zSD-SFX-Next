@@ -16,6 +16,10 @@
 	int			CSfxArchive::CPassword::m_nAttempts = 0;
 	bool		CSfxArchive::CPassword::m_fAuthorCodeDefined = false;
 	CSfxStringU	CSfxArchive::CPassword::m_strAuthorCode;
+	bool		CSfxArchive::CPassword::m_fDeferPrompt = false;
+	bool		CSfxArchive::CPassword::m_fPromptDeferred = false;
+	bool		CSfxArchive::CPassword::m_fWrongPassword = false;
+	CSfxArchive::CPassword::ValidateProc CSfxArchive::CPassword::m_pfnValidate = NULL;
 
 	STDMETHODIMP CSfxArchive::CPassword::SetTotal(const UInt64 *files, const UInt64 *bytes) { return S_OK; }
 	STDMETHODIMP CSfxArchive::CPassword::SetCompleted(const UInt64 *files, const UInt64 *bytes) { return S_OK; }
@@ -32,6 +36,13 @@
 			m_fPasswordUsed = true;
 			return StringToBstr((LPCWSTR)m_strAuthorCode, password);
 		}
+		if( m_fDeferPrompt != false )
+		{
+			// encrypted header: the prompt is shown later by the wizard,
+			// right before the archive contents / destination folder step
+			m_fPromptDeferred = true;
+			return E_FAIL;
+		}
 		if( ((MiscFlags&MISCFLAGS_LATE_PASSWORD) == 0 && ShowDialog() != FALSE) )
 			return StringToBstr(Get(), password);
 		return E_FAIL;
@@ -39,7 +50,14 @@
 	BOOL CSfxArchive::CPassword::ShowDialog()
 	{
 		CSfxDialog_Password	passwdDialog;
-		LPCWSTR pwd_text = (lpwszPasswordText != NULL) ? lpwszPasswordText : GetLanguageString(STR_PASSWORD_TEXT);
+		LPCWSTR pwd_text;
+		if( m_fWrongPassword != false )
+		{
+			pwd_text = GetLanguageString(STR_PASSWORD_WRONG);
+			m_fWrongPassword = false;
+		}
+		else
+			pwd_text = (lpwszPasswordText != NULL) ? lpwszPasswordText : GetLanguageString(STR_PASSWORD_TEXT);
 		if( passwdDialog.Show( SD_OKCANCEL, lpwszPasswordTitle, pwd_text, hwndExtractDlg ) != FALSE )
 		{
 			Set( passwdDialog.GetPassword() );
@@ -89,6 +107,62 @@ bool CSfxArchive::Reopen( LPCWSTR lpwszFileName )
 		return false;
 	return true;
 }
+
+bool CSfxArchive::IsEncrypted()
+{
+	UInt32 num = GetItemsCount();
+	for( UInt32 i = 0; i < num; i++ )
+	{
+		NWindows::NCOM::CPropVariant prop;
+		if( GetProperty( i, kpidEncrypted, &prop ) == S_OK && prop.vt == VT_BOOL &&
+				prop.boolVal != VARIANT_FALSE )
+			return true;
+	}
+	return false;
+}
+
+#ifdef SFX_CRYPTO
+	STDMETHODIMP CSfxArchive::CPasswordCheck::SetTotal(UInt64 size) { return S_OK; }
+	STDMETHODIMP CSfxArchive::CPasswordCheck::SetCompleted(const UInt64 *completeValue) { return S_OK; }
+	STDMETHODIMP CSfxArchive::CPasswordCheck::GetStream(UInt32 index, ISequentialOutStream **outStream, Int32 askExtractMode)
+	{
+		*outStream = NULL;
+		return S_OK;
+	}
+	STDMETHODIMP CSfxArchive::CPasswordCheck::PrepareOperation(Int32 askExtractMode) { return S_OK; }
+	STDMETHODIMP CSfxArchive::CPasswordCheck::SetOperationResult(Int32 resultEOperationResult)
+	{
+		if( resultEOperationResult != NArchive::NExtract::NOperationResult::kOK )
+			return E_FAIL;
+		return S_OK;
+	}
+
+	// Data-encrypted archive with a readable header: Open() succeeds without a
+	// password, so a wrong password is only noticed at extraction. Decode the
+	// first encrypted file in test mode to validate the password right away.
+	bool CSfxArchive::CheckPassword()
+	{
+		UInt32 testIndex = (UInt32)-1;
+		UInt32 num = GetItemsCount();
+		for( UInt32 i = 0; i < num; i++ )
+		{
+			NWindows::NCOM::CPropVariant prop;
+			if( GetProperty( i, kpidEncrypted, &prop ) != S_OK || prop.vt != VT_BOOL ||
+					prop.boolVal == VARIANT_FALSE )
+				continue;
+			NWindows::NCOM::CPropVariant propIsDir;
+			if( GetProperty( i, kpidIsDir, &propIsDir ) == S_OK && propIsDir.vt == VT_BOOL &&
+					propIsDir.boolVal != VARIANT_FALSE )
+				continue;
+			testIndex = i;
+			break;
+		}
+		if( testIndex == (UInt32)-1 )
+			return true;
+		CMyComPtr<IArchiveExtractCallback> callback = new CPasswordCheck;
+		return m_handler->Extract( &testIndex, 1, true, callback ) == S_OK;
+	}
+#endif // SFX_CRYPTO
 
 bool CSfxArchive::Open()
 {
@@ -148,7 +222,7 @@ bool CSfxArchive::LoadAndParseCompressedConfig()
 	}
 	if( j == 0 )
 	{
-		delete indices;
+		delete [] indices;
 		return false;
 	}
 	CSfxArchive::CCompressedConfig * config = new CSfxArchive::CCompressedConfig;
@@ -156,10 +230,10 @@ bool CSfxArchive::LoadAndParseCompressedConfig()
 	SetOperationBegin();
 	if( m_handler->Extract( indices, j, false, callback ) != S_OK || config->GetSize() == 0 )
 	{
-		delete indices;
+		delete [] indices;
 		return false;
 	}
-	delete indices;
+	delete [] indices;
 	return true;
 }
 #endif // _SFX_USE_COMPRESSED_CONFIG

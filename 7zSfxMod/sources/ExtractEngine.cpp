@@ -217,6 +217,16 @@ HRESULT CSfxExtractEngine::Extract(LPCWSTR lpwszFolderName)
 		::WaitForSingleObject(m_hExtractThread, INFINITE);
 	}
 
+	DWORD dwExitCode = 0;
+	BOOL fThreadOK = FALSE;
+	if( m_hExtractThread != NULL )
+	{
+		if( ::GetExitCodeThread( m_hExtractThread, &dwExitCode ) != FALSE && dwExitCode == S_OK )
+			fThreadOK = TRUE;
+		::CloseHandle( m_hExtractThread );
+		m_hExtractThread = NULL;
+	}
+
 	hwndExtractDlg = NULL;
 	if( m_ErrorCode != NArchive::NExtract::NOperationResult::kOK )
 	{
@@ -244,10 +254,9 @@ HRESULT CSfxExtractEngine::Extract(LPCWSTR lpwszFolderName)
 		return E_FAIL;
 	}
 
-	DWORD dwExitCode = 0;
 	if( fCancelExtract == FALSE )
 	{
-		if( m_hExtractThread == NULL || ::GetExitCodeThread( m_hExtractThread, &dwExitCode ) == FALSE || dwExitCode != S_OK )
+		if( fThreadOK == FALSE )
 		{
 			if( (dwExitCode&((FACILITY_WIN32 << 16) | 0x80000000)) != ((FACILITY_WIN32 << 16) | 0x80000000) )
 				SfxErrorDialog( FALSE, ERR_7Z_EXTRACT_ERROR1, dwExitCode );
@@ -291,7 +300,7 @@ HRESULT WINAPI CSfxExtractEngine::ExtractThread(CSfxExtractEngine *pThis)
 	result = gSfxArchive.GetHandler()->Extract( indices, num_indices, 0, pThis );
 #endif // _SFX_USE_TEST
 	if( GUIMode != GUIMODE_HIDDEN && hwndExtractDlg != NULL )
-		::EndDialog( hwndExtractDlg, 0 );
+		SfxExtractDialogEndPage();
 
 	return result;
 }
@@ -362,6 +371,7 @@ HRESULT ExtractArchive( const CSfxStringU &folderName )
 #endif // _SFX_USE_TEST
 
 	CSfxExtractEngine * extractEngine = new CSfxExtractEngine;
+	CMyComPtr<IArchiveExtractCallback> extractEngineRef( extractEngine );
 
 #ifdef _SFX_USE_EXTRACT_MASK
 	#ifdef _SFX_USE_PREFIX_PLATFORM
@@ -402,6 +412,8 @@ HRESULT ExtractArchive( const CSfxStringU &folderName )
 		}
 		else
 			relPath = pathName;
+		if( SfxComponentsPathSelected( (LPCWSTR)relPath ) == false )
+			continue;
 		LPCWSTR lpwszValue;
 		BOOL mask_founded = FALSE;
 
@@ -435,8 +447,7 @@ HRESULT ExtractArchive( const CSfxStringU &folderName )
 	}
 	if( strExtractOnlyPrefix.IsEmpty() == false && j == 0 )
 	{
-		delete indices;
-		delete extractEngine;
+		delete [] indices;
 		if( GUIMode != GUIMODE_HIDDEN )
 			MessageBoxW( NULL, L"ExtractOnly: nothing found in the selected archive folder.", L"7z SFX", MB_ICONERROR | MB_OK );
 		return E_FAIL;
@@ -444,7 +455,7 @@ HRESULT ExtractArchive( const CSfxStringU &folderName )
 	extractEngine->SetIndices( indices, j );
 	if( j > 0 )
 		hr = extractEngine->Extract( folderName );
-	delete indices;
+	delete [] indices;
 #else
 	hr = extractEngine->Extract( folderName );
 #endif // _SFX_USE_EXTRACT_MASK

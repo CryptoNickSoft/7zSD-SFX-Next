@@ -6,9 +6,9 @@ $modDir = Join-Path $projRoot "output"
 $root = New-SfxWorkDir "test_big"
 if (Test-Path $root) { Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue }
 New-Item -ItemType Directory $root -Force | Out-Null
-$std = @("7zsd.sfx","7zsd_x64.sfx","7zsd_LZMA.sfx","7zsd_LZMA_x64.sfx","7zsd_LZMA2.sfx","7zsd_LZMA2_x64.sfx","7zsd_Deflate.sfx","7zsd_Deflate_x64.sfx","7zsd_PPMd.sfx","7zsd_PPMd_x64.sfx","7zsd_All.sfx","7zsd_All_x64.sfx")
+$std = @("7zsd_LZMA.sfx","7zsd_LZMA_x64.sfx","7zsd_LZMA2.sfx","7zsd_LZMA2_x64.sfx","7zsd_Deflate.sfx","7zsd_Deflate_x64.sfx","7zsd_PPMd.sfx","7zsd_PPMd_x64.sfx","7zsd_All.sfx","7zsd_All_x64.sfx")
 $mods = @(Get-ChildItem $modDir -Filter "*.sfx" | Where-Object { $std -contains $_.Name } | Sort-Object Name)
-if ($mods.Count -ne 12) { throw "ожидалось 12 модулей, нашёл $($mods.Count)" }
+if ($mods.Count -ne 10) { throw "ожидалось 10 модулей, нашёл $($mods.Count)" }
 
 # --- 1. большой несжимаемый payload (80MB) ---
 $payload = Join-Path $root "payload"
@@ -54,7 +54,7 @@ function RunSfx($modPath, $arc) {
 
 # --- 2. тесты: LZMA(-md=32m) и LZMA2(-md=32m) на всех модулях ---
 foreach ($m in @(
-    @{ codec="lzma";  dict="32m";  mods=@("7zsd.sfx","7zsd_x64.sfx","7zsd_LZMA.sfx","7zsd_LZMA_x64.sfx","7zsd_LZMA2.sfx","7zsd_LZMA2_x64.sfx","7zsd_All.sfx","7zsd_All_x64.sfx") },
+    @{ codec="lzma";  dict="32m";  mods=@("7zsd_LZMA.sfx","7zsd_LZMA_x64.sfx","7zsd_LZMA2.sfx","7zsd_LZMA2_x64.sfx","7zsd_All.sfx","7zsd_All_x64.sfx") },
     @{ codec="lzma2"; dict="32m";  mods=@("7zsd_LZMA2.sfx","7zsd_LZMA2_x64.sfx","7zsd_All.sfx","7zsd_All_x64.sfx") }
 )) {
     $arc = BuildArch $m.codec $m.dict

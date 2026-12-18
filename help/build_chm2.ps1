@@ -28,6 +28,7 @@ W1251 (Join-Path $w "portable.html") (FixCharset (U8 "portable_page_utf8.html"))
 W1251 (Join-Path $w "porting.html") (FixCharset (U8 "porting_page_utf8.html"))
 W1251 (Join-Path $w "uninstall.html") (FixCharset (U8 "uninstall_page_utf8.html"))
 W1251 (Join-Path $w "screens.html") (FixCharset (U8 "screens_page_utf8.html"))
+W1251 (Join-Path $w "nsis.html") (FixCharset (U8 "nsis_page_utf8.html"))
 
 $p = Join-Path $w "parameters.html"
 $t = R1251 $p
@@ -55,6 +56,15 @@ if ($mi -lt 0) { throw "anchor not found: InstallPath" }
 $note = U8 "row_extractmask_note_utf8.txt"
 if ($t.IndexOf("<TR><TD class=main colSpan=2>") -lt 0) { }
 $t = $t.Insert($mi, $note + "`r`n")
+
+# NSIS module and build 4111 parameters
+$nsRowAnchor = "<TR id=ExtractDialogWidth>"
+$na = $t.IndexOf($nsRowAnchor)
+if ($na -lt 0) { throw "anchor not found: ExtractDialogWidth for 4111 rows" }
+if ($t.IndexOf("<TR id=UIStyle>") -lt 0)
+{
+    $t = $t.Insert($na, (U8 "row_4111_utf8.txt") + "`r`n")
+}
 
 # extract-only scenario selection: parameter rows (after the masks note, before InstallPath)
 # single instance: new parameter row (before the WaitWindow row)
@@ -129,6 +139,15 @@ if ($htb.IndexOf('<TH class=hist colSpan=2><BR>1.9.0 SCREENS') -lt 0)
     if ($rowScr -lt 0) { $rowScr = $libScr }
     $htb = $htb.Insert($rowScr, (U8 "row_history_b_screens_utf8.txt") + [Environment]::NewLine)
 }
+# history_b: 1.9.0 NSIS module / RTF / beta 4111 on top of the screens block
+$libScr4111 = $htb.IndexOf('<TH class=hist colSpan=2><BR>1.9.0 SCREENS')
+if ($libScr4111 -lt 0) { throw "history_b anchor not found: 1.9.0 SCREENS" }
+if ($htb.IndexOf('<TH class=hist colSpan=2><BR>1.9.0 NSIS') -lt 0)
+{
+    $row4111 = $htb.LastIndexOf("<TR>", $libScr4111)
+    if ($row4111 -lt 0) { $row4111 = $libScr4111 }
+    $htb = $htb.Insert($row4111, (U8 "row_history_b_4111_utf8.txt") + [Environment]::NewLine)
+}
 W1251 $hpb $htb
 
 # configinfo: note the new parameters
@@ -185,6 +204,7 @@ $h = InsertAfterLocal $h "fileops.html" (U8 "toc_portable_utf8.txt")
 $h = InsertAfterLocal $h "portable.html" (U8 "toc_porting_utf8.txt")
 $h = InsertAfterLocal $h "porting.html" (U8 "toc_uninstall_utf8.txt")
 $h = InsertAfterLocal $h "uninstall.html" (U8 "toc_screens_utf8.txt")
+$h = InsertAfterLocal $h "screens.html" (U8 "toc_nsis_utf8.txt")
 # --- TOC entries for the new functions (inserted into the parameters book) ---
 function New-TocEntry([string]$name)
 {

@@ -93,11 +93,56 @@
     <TD class=main><P><B><TT>RunOnFinishText</TT></B></P></TD>
     <TD class=main><P>Подпись флажка '<TT>Запустить программу</TT>'. Флажок
     показывается только вместе с <TT>RunOnFinish</TT>.</P></TD></TR>
+<TR>
+    <TD class=main><P><B><TT>RunOnFinishChecked</TT>="1"</B></P></TD>
+    <TD class=main><P>Флажок '<TT>Запустить программу</TT>' отмечен по
+    умолчанию. Без параметра флажок снят.</P></TD></TR>
+<TR>
+    <TD class=main><P><B><TT>ReadMeChecked</TT>="1"</B></P></TD>
+    <TD class=main><P>Флажок '<TT>Открыть файл readme</TT>' отмечен по
+    умолчанию. Без параметра флажок снят.</P></TD></TR>
+<TR>
+    <TD class=main><P><B><TT>VisitSiteChecked</TT>="1"</B></P></TD>
+    <TD class=main><P>Флажок '<TT>Посетить сайт автора</TT>' в финальном окне
+    отмечен по умолчанию. Без параметра флажок снят. Флажок показывается
+    только при заданном <TT>HomePageUrl</TT>; по нажатию 'Готово' с отмеченным
+    флажком адрес из <TT>HomePageUrl</TT> открывается в браузере.</P></TD></TR>
+<TR>
+    <TD class=main><P><B><TT>VisitSiteText</TT></B></P></TD>
+    <TD class=main><P>Своя подпись флажка вместо
+    '<TT>Посетить сайт автора</TT>'.</P></TD></TR>
+<TR>
+    <TD class=main><P><B><TT>VisitSiteRequired</TT>="1"</B></P></TD>
+    <TD class=main><P>Запрещает снять флажок '<TT>Посетить сайт автора</TT>':
+    флажок принудительно отмечен и заблокирован.</P></TD></TR>
 </TBODY></TABLE>
 
 <P>Состояние флажка попадает в журнал строками
 '<TT>[run] on finish: checked</TT>' или '<TT>unchecked</TT>'. Если флажок не
 отмечен, команда не выполняется вовсе.</P>
+
+<H3>Страница «Папка в меню «Пуск»»</H3>
+
+<TABLE><TBODY class=main>
+<TR>
+    <TD class=main><P><B><TT>ShowStartMenu</TT>="1"</B></P></TD>
+    <TD class=main><P>Показывает страницу выбора папки в меню «Пуск». На
+    странице есть поле названия папки, флажок '<TT>Создать ярлык на рабочем
+    столе</TT>' (если задан <TT>DesktopShortcut</TT>) и флажок
+    '<TT>Создать папку в меню «Пуск»</TT>'. Пока последний отмечен, название
+    папки можно редактировать; если флажок снят, поле заблокировано, ярлыки в
+    меню «Пуск» и ярлык удаления не создаются, а папка не попадает в
+    манифест деинсталлятора.</P></TD></TR>
+<TR>
+    <TD class=main><P><B><TT>StartMenuFolderChecked</TT>="0"</B></P></TD>
+    <TD class=main><P>Начальное состояние флажка '<TT>Создать папку в меню
+    «Пуск»</TT>': '<TT>1</TT>' (по умолчанию) - отмечен, '<TT>0</TT>' -
+    снят.</P></TD></TR>
+<TR>
+    <TD class=main><P><B><TT>StartMenuFolderCheckText</TT></B></P></TD>
+    <TD class=main><P>Своя подпись флажка вместо '<TT>Создать папку в меню
+    «Пуск»</TT>'.</P></TD></TR>
+</TBODY></TABLE>
 
 <H3>Ссылка в футере</H3>
 
@@ -140,7 +185,7 @@
 <TR><TD class=main><P><TT>7zsd_LZMA_Dialogs</TT>, <TT>7zsd_LZMA_Dialogs_x64</TT></P></TD>
     <TD class=main><P>да</P></TD>
     <TD class=main><P>да, при <TT>Uninstall="1"</TT></P></TD></TR>
-<TR><TD class=main><P><TT>7zsd</TT> и <TT>7zsd_x64</TT> (Base), <TT>LZMA</TT>,
+<TR><TD class=main><P><TT>LZMA</TT>,
     <TT>LZMA2</TT>, <TT>Deflate</TT>, <TT>PPMd</TT>, <TT>All</TT> - x86 и x64</P></TD>
     <TD class=main><P>нет</P></TD>
     <TD class=main><P>нет</P></TD></TR>

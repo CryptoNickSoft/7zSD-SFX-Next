@@ -46,7 +46,6 @@ function Run-Test($exe, $arguments, $dir, $expect, $content) {
 }
 
 $mods = @(
-    @{ name = "7zsd.sfx";            method = "LZMA" }, @{ name = "7zsd_x64.sfx";        method = "LZMA" },
     @{ name = "7zsd_LZMA.sfx";       method = "LZMA" }, @{ name = "7zsd_LZMA_x64.sfx";   method = "LZMA" },
     @{ name = "7zsd_LZMA2.sfx";      method = "LZMA2" }, @{ name = "7zsd_LZMA2_x64.sfx"; method = "LZMA2" },
     @{ name = "7zsd_Deflate.sfx";    method = "Deflate" }, @{ name = "7zsd_Deflate_x64.sfx"; method = "Deflate" },

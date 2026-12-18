@@ -1,0 +1,212 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>NSIS-модуль</TITLE>
+<LINK href="misc/styles.css" type="text/css" rel=stylesheet>
+</HEAD>
+<BODY class=main>
+
+<H2>NSIS-модуль</H2>
+
+<P>Модули <TT>7zsd_NSIS.sfx</TT> (x86) и <TT>7zsd_NSIS_x64.sfx</TT> (x64)
+собирают установщик в стиле NSIS: одно окно мастера с шапкой, страницами
+мастера, кнопками &laquo;Назад&raquo;, &laquo;Далее&raquo; и &laquo;Отмена&raquo;,
+ссылкой в футере и финальной страницей. Они поддерживают все методы сжатия
+(включая LZMA2, Deflate и PPMd) и умеют работать как обычный SFX, как лоадер
+и как контейнер сценариев.</P>
+
+<P>Параметр <TT>UIStyle</TT> действует только в NSIS-сборках; диалоговые
+сборки <TT>7zsd_LZMA_Dialogs*</TT> его игнорируют.</P>
+
+<TABLE><TBODY class=main>
+<TR id=UIStyle>
+    <TD class=main><P><B><TT>UIStyle</TT>="NSIS"</B></P></TD>
+    <TD class=main><P>Стиль интерфейса. <TT>NSIS</TT>, <TT>MUI2</TT> или
+    <TT>1</TT> &mdash; мастер в стиле NSIS (значение по умолчанию для
+    <TT>7zsd_NSIS*</TT>). <TT>Classic</TT> или <TT>0</TT> &mdash; классические
+    отдельные диалоговые окна.</P></TD></TR>
+</TBODY></TABLE>
+
+<H3>Порядок страниц мастера</H3>
+
+<PRE class=pre40>
+язык (ShowLanguage=1)
+  -&gt; приветствие (BeginPrompt)
+  -&gt; лицензия (LicenseText)
+  -&gt; пароль (если архив зашифрован и пароль не задан)
+  -&gt; компоненты (ShowComponents=1)
+  -&gt; состав архива (ShowContents=1)
+  -&gt; папка установки (GUIFlags с битом 128)
+  -&gt; папка в меню &laquo;Пуск&raquo; (ShowStartMenu=1)
+  -&gt; распаковка
+  -&gt; финальная страница (FinishMessage и флажки)
+</PRE>
+
+<P>Пустые или не заданные страницы пропускаются. Скрытый режим
+<TT>GUIMode="2"</TT> не показывает страницы мастера.</P>
+
+<H3>Пример конфигурации</H3>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="My Application"
+UIStyle="NSIS"
+GUIMode="0"
+ShowLanguage="1"
+LanguageList="1033:English;1049:Русский"
+BeginPrompt="Добро пожаловать в мастер установки."
+LicenseText="Текст лицензионного соглашения."
+LicenseAcceptText="Я принимаю условия"
+LicenseRequired="1"
+ShowComponents="1"
+Component1="Документация|docs\*|1"
+Component2="Дополнительные файлы|extras\*|0"
+ShowContents="1"
+ShowStartMenu="1"
+StartMenuFolder="My Application"
+DesktopShortcut="Du,{%%T\\app.exe},{},{},{My Application},{My Application},{%%T}"
+FinishMessage="Установка завершена."
+ReadMe="readme.txt"
+ReadMeText="Открыть readme"
+;!@InstallEnd@!
+</PRE>
+
+<H3>Параметры страниц</H3>
+
+<TABLE><TBODY class=main>
+<TR id=ShowLanguage>
+    <TD class=main><P><B><TT>ShowLanguage</TT>="1"</B></P></TD>
+    <TD class=main><P>Показывает первую страницу выбора языка интерфейса.
+    Язык влияет на встроенные строки мастера и на языковую секцию
+    конфигурации.</P></TD></TR>
+<TR id=LanguageTitle>
+    <TD class=main><P><B><TT>LanguageTitle</TT>="Выбор языка"</B></P></TD>
+    <TD class=main><P>Заголовок страницы выбора языка.</P></TD></TR>
+<TR id=LanguageText>
+    <TD class=main><P><B><TT>LanguageText</TT>="Выберите язык:"</B></P></TD>
+    <TD class=main><P>Поясняющий текст на странице выбора языка.</P></TD></TR>
+<TR id=LanguageList>
+    <TD class=main><P><B><TT>LanguageList</TT>="1033:English;1049:Русский"</B></P></TD>
+    <TD class=main><P>Список языков в формате <TT>ID:Название</TT>, элементы
+    разделяются <TT>;</TT> (не более 32). ID задаётся в десятичном виде
+    (<TT>1049</TT>) или с префиксом <TT>0x</TT> (<TT>0x419</TT>). По
+    умолчанию: <TT>1033:English;1049:Русский</TT>.</P></TD></TR>
+<TR id=ShowComponents>
+    <TD class=main><P><B><TT>ShowComponents</TT>="1"</B></P></TD>
+    <TD class=main><P>Показывает страницу выбора компонентов на основе
+    <TT>ExtractMask</TT>. Снятые компоненты не попадают в состав архива и не
+    распаковываются.</P></TD></TR>
+<TR id=ComponentsTitle>
+    <TD class=main><P><B><TT>ComponentsTitle</TT>="Выбор компонентов"</B></P></TD>
+    <TD class=main><P>Заголовок страницы компонентов.</P></TD></TR>
+<TR id=ComponentsText>
+    <TD class=main><P><B><TT>ComponentsText</TT></B></P></TD>
+    <TD class=main><P>Поясняющий текст над списком компонентов.</P></TD></TR>
+<TR id=Component1>
+    <TD class=main><P><B><TT>Component1</TT>="Подпись|маска1;маска2|1"</B></P></TD>
+    <TD class=main><P>Описание компонента: подпись, маски файлов через
+    <TT>;</TT> и начальное состояние (<TT>1</TT> &mdash; отмечен,
+    <TT>0</TT> &mdash; снят). Доступны <TT>Component1</TT>&hellip;<TT>Component10</TT>;
+    нумерация должна идти подряд без пропусков.</P></TD></TR>
+<TR id=ShowStartMenu>
+    <TD class=main><P><B><TT>ShowStartMenu</TT>="1"</B></P></TD>
+    <TD class=main><P>Показывает страницу выбора папки в меню &laquo;Пуск&raquo;.
+    На ней можно изменить имя папки, отключить её создание и управлять
+    ярлыком на рабочем столе (если задан <TT>DesktopShortcut</TT>).</P></TD></TR>
+<TR id=StartMenuTitle>
+    <TD class=main><P><B><TT>StartMenuTitle</TT></B></P></TD>
+    <TD class=main><P>Заголовок страницы меню &laquo;Пуск&raquo;.</P></TD></TR>
+<TR id=StartMenuText>
+    <TD class=main><P><B><TT>StartMenuText</TT></B></P></TD>
+    <TD class=main><P>Поясняющий текст страницы меню &laquo;Пуск&raquo;.</P></TD></TR>
+<TR id=StartMenuFolder>
+    <TD class=main><P><B><TT>StartMenuFolder</TT>="My Application"</B></P></TD>
+    <TD class=main><P>Имя папки в меню &laquo;Пуск&raquo; по умолчанию. При
+    пустом значении используется <TT>Title</TT>. Подставляется в
+    <TT>Shortcut</TT> как <TT>%StartMenuFolder%</TT>.</P></TD></TR>
+<TR id=StartMenuFolderChecked>
+    <TD class=main><P><B><TT>StartMenuFolderChecked</TT>="1"</B></P></TD>
+    <TD class=main><P>Начальное состояние флажка &laquo;Создать папку в меню
+    &laquo;Пуск&raquo;&raquo;. <TT>0</TT> снимает флажок и блокирует поле
+    имени папки.</P></TD></TR>
+<TR id=StartMenuFolderCheckText>
+    <TD class=main><P><B><TT>StartMenuFolderCheckText</TT></B></P></TD>
+    <TD class=main><P>Своя подпись флажка создания папки в меню
+    &laquo;Пуск&raquo;.</P></TD></TR>
+<TR id=DesktopShortcut>
+    <TD class=main><P><B><TT>DesktopShortcut</TT>="..."</B></P></TD>
+    <TD class=main><P>Описание ярлыка на рабочем столе в формате параметра
+    <TT>Shortcut</TT>. Если параметр не задан, флажок ярлыка не
+    показывается.</P></TD></TR>
+<TR id=DesktopShortcutText>
+    <TD class=main><P><B><TT>DesktopShortcutText</TT></B></P></TD>
+    <TD class=main><P>Подпись флажка ярлыка на рабочем столе.</P></TD></TR>
+<TR id=DesktopShortcutChecked>
+    <TD class=main><P><B><TT>DesktopShortcutChecked</TT>="1"</B></P></TD>
+    <TD class=main><P>Начальное состояние флажка ярлыка на рабочем столе.
+    По умолчанию включён, если задан <TT>DesktopShortcut</TT>; <TT>0</TT>
+    снимает флажок.</P></TD></TR>
+<TR id=ReadMe>
+    <TD class=main><P><B><TT>ReadMe</TT>="readme.txt"</B></P></TD>
+    <TD class=main><P>Файл или команда, открываемые по флажку в финальном окне.
+    Без параметра флажок не показывается.</P></TD></TR>
+<TR id=ReadMeText>
+    <TD class=main><P><B><TT>ReadMeText</TT></B></P></TD>
+    <TD class=main><P>Подпись флажка <TT>ReadMe</TT>.</P></TD></TR>
+<TR id=ReadMeChecked>
+    <TD class=main><P><B><TT>ReadMeChecked</TT>="1"</B></P></TD>
+    <TD class=main><P>Флажок <TT>ReadMe</TT> отмечен по умолчанию; без
+    параметра снят.</P></TD></TR>
+<TR id=Reboot>
+    <TD class=main><P><B><TT>Reboot</TT>="1"</B></P></TD>
+    <TD class=main><P>Показывает на финальной странице флажок перезагрузки
+    компьютера. По умолчанию флажок снят.</P></TD></TR>
+<TR id=RebootText>
+    <TD class=main><P><B><TT>RebootText</TT></B></P></TD>
+    <TD class=main><P>Подпись флажка перезагрузки.</P></TD></TR>
+<TR id=VisitSiteChecked>
+    <TD class=main><P><B><TT>VisitSiteChecked</TT>="1"</B></P></TD>
+    <TD class=main><P>Флажок &laquo;Посетить сайт автора&raquo; в финальном
+    окне отмечен по умолчанию. Флажок показывается только при заданном
+    <TT>HomePageUrl</TT>.</P></TD></TR>
+<TR id=VisitSiteText>
+    <TD class=main><P><B><TT>VisitSiteText</TT></B></P></TD>
+    <TD class=main><P>Своя подпись флажка посещения сайта.</P></TD></TR>
+<TR id=VisitSiteRequired>
+    <TD class=main><P><B><TT>VisitSiteRequired</TT>="1"</B></P></TD>
+    <TD class=main><P>Флажок посещения сайта принудительно отмечен и
+    заблокирован.</P></TD></TR>
+<TR id=PasswordWrongText>
+    <TD class=main><P><B><TT>PasswordWrongText</TT></B></P></TD>
+    <TD class=main><P>Текст сообщения о неверном пароле. Если не задан,
+    используется встроенная строка языка. Поддерживается в NSIS- и
+    диалоговых сборках.</P></TD></TR>
+</TBODY></TABLE>
+
+<H3>RTF и темы</H3>
+
+<P>Тексты диалогов и страниц мастера, начинающиеся с <TT>{\rtf</TT>,
+показываются как форматированный текст (полужирный, курсив, подчёркивание,
+цвета, списки и выравнивание). В тёмной теме системы диалоги и
+деинсталлятор используют тёмное оформление; в классическом режиме NSIS
+страница лицензии имеет прокрутку, а её полоса прокрутки следует цвету
+системной темы.</P>
+
+<H3>Отличия сборок</H3>
+
+<TABLE><TBODY class=main>
+<TR><TH class=main><P>Сборка</P></TH>
+    <TH class=main><P>Стиль</P></TH>
+    <TH class=main><P>Страницы мастера</P></TH></TR>
+<TR><TD class=main><P><TT>7zsd_NSIS</TT>, <TT>7zsd_NSIS_x64</TT></P></TD>
+    <TD class=main><P>NSIS (по умолчанию) и Classic (<TT>UIStyle</TT>)</P></TD>
+    <TD class=main><P>все страницы NSIS-мастера; Classic &mdash; классические окна</P></TD></TR>
+<TR><TD class=main><P><TT>7zsd_LZMA_Dialogs</TT>, <TT>7zsd_LZMA_Dialogs_x64</TT></P></TD>
+    <TD class=main><P>только классические диалоги</P></TD>
+    <TD class=main><P>без страниц компонентов и меню &laquo;Пуск&raquo;;
+    <TT>UIStyle</TT> игнорируется</P></TD></TR>
+</TBODY></TABLE>
+
+</BODY>
+</HTML>

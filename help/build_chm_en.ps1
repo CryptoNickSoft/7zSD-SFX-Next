@@ -124,6 +124,10 @@ $extractOnlyListRow = @'
 Insert-Before $params '<TR id="InstallPath">' $extractOnlyRow
 Insert-Before $params '<TR id="InstallPath">' $extractOnlyListRow
 
+# NSIS module / build 4111 parameter rows
+$rows4111 = [IO.File]::ReadAllText((Join-Path $root "en_rows\rows4111.txt"), [Text.Encoding]::UTF8)
+Insert-Before $params '<TR id="HelpText">' $rows4111
+
 $hhc = Join-Path $dst "7zSD_EN.hhc"
 
 $tocFileOps = (@(
@@ -264,6 +268,15 @@ $tocScreens = (@(
 ) -join "`r`n")
 Insert-Toc $hhc "Examples" $tocScreens
 
+$tocNsis = @'
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="NSIS Module">
+<param name="Local" value="nsis.html">
+<param name="ImageNumber" value="1">
+</OBJECT>
+'@
+Insert-Toc $hhc "Examples" $tocNsis
+
 # license / contents / finish / footer parameter entries (parameters.html anchors)
 foreach ($pname in @("HomePageUrl","HomePageText","RunOnFinishText","RunOnFinish","ContentsText","ContentsTitle","ShowContents","LicenseRequired","LicenseAcceptText","LicenseText","LicenseTitle"))
 {
@@ -282,7 +295,8 @@ $introAdd = @'
 <P><B>This Build Adds:</B></P>
 <UL>
 <LI><B>Loader mode</B> - the archive is supplied as a separate file and can be replaced without rebuilding the module. See <A class=int href="loader.html">Loader Mode</A>.
-<LI><B>New parameters</B> - <A class=int href="parameters.html#Archive">Archive</A>, <A class=int href="parameters.html#Password">Password</A> and <A class=int href="parameters.html#SfxAuthor">SfxAuthor</A>.
+<LI><B>NSIS module</B> - <TT>7zsd_NSIS.sfx</TT> and <TT>7zsd_NSIS_x64.sfx</TT> provide the NSIS-style wizard (<TT>UIStyle</TT>) with language, components, Start Menu and finish pages. See <A class=int href="nsis.html">NSIS Module</A>.
+<LI><B>New parameters</B> - <A class=int href="parameters.html#Archive">Archive</A>, <A class=int href="parameters.html#Password">Password</A>, <A class=int href="parameters.html#PasswordWrongText">PasswordWrongText</A>, <A class=int href="parameters.html#SfxAuthor">SfxAuthor</A>, <A class=int href="parameters.html#UIStyle">UIStyle</A> and the NSIS wizard parameters.
 </UL>
 '@
 
@@ -325,6 +339,9 @@ Insert-Before (Join-Path $dst "history_b.html") '<TH class=hist colSpan=2><BR>1.
 $historyScreens = (Get-Content (Join-Path $root "en_rows\history_screens.txt") -Raw)
 Insert-Before (Join-Path $dst "history_b.html") '<TH class=hist colSpan=2><BR>1.9.0 PORTABLE PROFILE (Build 4100)' $historyScreens
 
+$history4111 = [IO.File]::ReadAllText((Join-Path $root "en_rows\history_b_4111.txt"), [Text.Encoding]::UTF8)
+Insert-Before (Join-Path $dst "history_b.html") '<TH class=hist colSpan=2><BR>1.9.0 SCREENS AND UNINSTALLER' $history4111
+
 $loaderPage = @'
 <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
 <HTML><HEAD><meta http-equiv="Content-Language" content="en">
@@ -352,7 +369,7 @@ is not accepted: the loader reports an open error (exit code 2) and, when
 <H3>Building</H3>
 <P>Concatenate the module and the configuration. The archive itself is not embedded:</P>
 <pre class="pre40">copy /b 7zsd_LZMA.sfx + loader.txt loader.exe</pre>
-<P>Use a module that supports the compression method of the archive: the base <tt>7zsd.sfx</tt> handles Copy and LZMA, while LZMA2, Deflate and PPMd need the corresponding module or <tt>7zsd_All.sfx</tt>.</P>
+<P>Use a module that supports the compression method of the archive: <tt>7zsd_LZMA.sfx</tt> handles Copy and LZMA, while LZMA2, Deflate and PPMd need the corresponding module or <tt>7zsd_All.sfx</tt>.</P>
 
 <H3>Configuration</H3>
 <pre class="pre40">;!@Install@!UTF-8!
@@ -386,7 +403,7 @@ $hhp += 'Contents file=7zSD_EN.hhc'
 $hhp += 'Default topic=intro.html'
 $hhp += 'Display compile progress=No'
 $hhp += 'Language=0x409 English (United States)'
-$hhp += 'Title=Modified 7z SFX Module (1.8.0 develop build 4001)'
+$hhp += 'Title=Modified 7z SFX Module (1.9.0 develop build 4111)'
 $hhp += 'Full-text search=No'
 $hhp += ''
 $hhp += '[FILES]'

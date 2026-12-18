@@ -177,7 +177,8 @@ int TestSfxDialogsToStdout()
 		WriteStdoutChar( TSD_WARNING );
 #endif // _SFX_USE_WARNINGS
 #ifdef SFX_CRYPTO
-	if( GetTextConfigValue(CFG_PASSWORD_TITLE) != NULL || GetTextConfigValue(CFG_PASSWORD_TEXT) != NULL )
+	if( GetTextConfigValue(CFG_PASSWORD_TITLE) != NULL || GetTextConfigValue(CFG_PASSWORD_TEXT) != NULL ||
+			GetTextConfigValue(CFG_PASSWORD_WRONG_TEXT) != NULL )
 		WriteStdoutChar( TSD_PASSWORD );
 #endif // SFX_CRYPTO
 	return ERRC_NONE;

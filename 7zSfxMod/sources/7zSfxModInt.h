@@ -78,15 +78,19 @@ extern LPCWSTR	lpwszExtractPathText;
 extern LPCWSTR	lpwszExtractDialogText;
 extern LPCWSTR	lpwszCancelPrompt;
 extern int		GUIMode;
+extern int		UIStyle;
 extern int		GUIFlags;
 extern int		MiscFlags;
 extern LANGID	idSfxLang;
 extern int		ExtractDialogWidth;
 extern int		ExtractPathWidth;
 extern HWND		hwndExtractDlg;
+void			SfxExtractDialogEndPage();
 extern HWND		hwndDummyWnd;
 extern int		FinishMessage;
 extern bool		fUseBackward;
+extern BOOL		g_fSfxWizardPageBack;
+HWND			SfxGetWizardHostWindow();
 #ifdef _SFX_USE_BEGINPROMPTTIMEOUT
 	extern int		BeginPromptTimeout;
 #endif // _SFX_USE_BEGINPROMPTTIMEOUT
@@ -114,6 +118,11 @@ extern int			nRetryAttempts;		// RetryAttempts= config value (extract retries)
 extern unsigned long ulPayloadCRC;		// PayloadCRC= config value (expected CRC32 of 7z block, 0 = disabled)
 extern int nCleanMode;					// CleanMode= config value (bitmask: 1 self-del silent, 2 temp deep-clean, 4 overwrite before delete, 8 no artifacts)
 extern CSfxStringU	strTempPrefix;		// TempPrefix= config value (optional prefix for %TEMP% entries)
+extern CSfxStringU	strStartMenuFolder;	// Start Menu folder chosen on the wizard page
+extern bool			g_fDesktopShortcutChecked;	// DesktopShortcut task check state
+extern bool			g_fStartMenuFolderChecked;	// Start Menu folder task check state
+extern bool			g_fSfxLangForced;	// language fixed by Language= / -sfxlang / user choice
+extern DWORD		g_dwSfxSelectedLanguage;	// language picked on the ShowLanguage page
 extern int			nCheckExitCode;	// CheckExitCode= config value (1 = nonzero RunProgram exit is an error)
 extern int			nExecError;		// set when an external program failed during this run
 extern unsigned char ucPayloadSHA256[32];	// PayloadSHA256= expected digest of the 7z block
@@ -209,6 +218,8 @@ void SfxCleanupFallbackTemp();
 BOOL	CreateFolderTree( LPCWSTR lpwszPath );
 BOOL	CreateFolderTreeQuiet( LPCWSTR lpwszPath );	// no dialog on failure
 BOOL	CreateShortcut( LPCTSTR lpszShortcutData );
+BOOL	ResolveShortcutPath( LPCWSTR lpszShortcutData, CSfxStringU& outPath );	// .lnk path for the uninstall manifest
+LPCTSTR	FetchShortcutSubstring( LPCWSTR src, CSfxStringU& result );
 void	DisableXPStyles( HWND hwnd );
 void	GetDlgItemRect( HWND hwndDlg, int nIDItem, LPRECT rc );
 void	ReplaceWithExtractPath( CSfxStringU& str, CSfxStringU &extractPath );
@@ -220,6 +231,24 @@ bool	GetTextConfig( const CSfxStringA &string, bool fromCmdLine );
 LPCWSTR GetTextConfigValue( LPCWSTR id, int * pFrom = NULL );
 extern "C" void GetSfxAuthorCode( const wchar_t *lpwszAuthor, wchar_t *lpwszCode, int cchCode );
 BOOL	SfxExtractPathDialog( LPCWSTR lpwszTitle, LPCWSTR lpwszText );
+BOOL	SfxComponentsDialog( LPCWSTR lpwszTitle, LPCWSTR lpwszText );
+BOOL	SfxLanguageDialog( LPCWSTR lpwszTitle, LPCWSTR lpwszText );
+BOOL	SfxStartMenuDialog( LPCWSTR lpwszTitle, LPCWSTR lpwszText );
+BOOL	SfxConfirmDialog( LPCWSTR lpwszText );
+BOOL	SfxRequestReboot();
+
+#ifdef _SFX_USE_EXTRACT_MASK
+struct SfxComponentItem
+{
+	CSfxStringU	Label;
+	CSfxStringU	Masks;
+	BOOL		DefaultChecked;
+	BOOL		Checked;
+};
+extern CObjectVector<SfxComponentItem> gSfxComponents;
+int		SfxComponentsLoad();
+bool	SfxComponentsPathSelected( LPCWSTR lpwszRelPath );
+#endif // _SFX_USE_EXTRACT_MASK
 void	ExpandEnvironmentStrings( CSfxStringU & ustr );
 int		GetOverwriteMode( LPCWSTR lpwszPath, FILETIME * fileTime );
 int		MyStrincmp( LPCWSTR str1, LPCWSTR str2, int nLength );

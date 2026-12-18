@@ -73,7 +73,11 @@ uninstall.ini     манифест: InstallDir, KeepData, Process, Registry1, Va
 last-run.txt      след запуска «программы» (появляется, только если отмечена галочка)
 ```
 
-В реестре появится `HKCU\Software\UninstallDemo` со значением `Installed`.
+В реестре появятся `HKCU\Software\UninstallDemo` со значением `Installed`
+и запись в «Панели управления → Удаление программ»
+(`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\7z SFX Uninstall Demo`,
+либо `HKLM\...` при установке с правами администратора). Кнопка «Удалить»
+в Панели управления запускает `uninst.exe`; после удаления запись исчезает.
 
 Важно: `InstallDir` в манифесте берётся из фактического каталога установки,
 то есть учитывает папку, выбранную в диалоге, а не только значение по умолчанию.

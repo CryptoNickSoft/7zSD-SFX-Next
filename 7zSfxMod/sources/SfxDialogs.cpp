@@ -65,8 +65,65 @@
 /*--------------------------------------------------------------------------*/
 static int s_nSfxThemeDark = -1;
 
+static HWND s_hwndNsisHost = NULL;
+static WNDPROC s_pfnNsisBrowseOldProc = NULL;
+static HFONT s_hNsisBodyFont = NULL;
+static HFONT s_hNsisTitleFont = NULL;
+static int s_nNsisHostDpi = 96;
+static BOOL s_fNsisHostReused = FALSE;
+static const UINT SFX_NSIS_PAGE_END_MSG = WM_APP + 77;
+BOOL g_fSfxWizardPageBack = FALSE;
+#ifdef _SFX_CLASSIC
+static HWND s_hwndClassicParked = NULL;
+static const UINT SFX_CLASSIC_MODAL_END_MSG = WM_APP + 78;
+#endif
+HWND SfxGetWizardHostWindow()
+{
+	if( s_hwndNsisHost != NULL && ::IsWindow( s_hwndNsisHost ) != FALSE )
+		return s_hwndNsisHost;
+	return NULL;
+}
+
+static HFONT SfxNsisHostBodyFont()
+{
+	if( s_hNsisBodyFont == NULL )
+	{
+		NONCLIENTMETRICS ncm;
+		::ZeroMemory( &ncm, sizeof( ncm ) );
+		ncm.cbSize = sizeof( ncm );
+		if( ::SystemParametersInfoW( SPI_GETNONCLIENTMETRICS, sizeof( ncm ), &ncm, 0 ) != FALSE )
+			s_hNsisBodyFont = ::CreateFontIndirectW( &ncm.lfMessageFont );
+		if( s_hNsisBodyFont == NULL )
+			s_hNsisBodyFont = (HFONT)::GetStockObject( DEFAULT_GUI_FONT );
+	}
+	return s_hNsisBodyFont;
+}
+
+static HFONT SfxNsisHostTitleFont()
+{
+	if( s_hNsisTitleFont == NULL )
+	{
+		NONCLIENTMETRICS ncm;
+		::ZeroMemory( &ncm, sizeof( ncm ) );
+		ncm.cbSize = sizeof( ncm );
+		if( ::SystemParametersInfoW( SPI_GETNONCLIENTMETRICS, sizeof( ncm ), &ncm, 0 ) != FALSE )
+		{
+			LOGFONT lf = ncm.lfMessageFont;
+			lf.lfHeight = -::MulDiv( 15, s_nNsisHostDpi, 96 );
+			lf.lfWeight = FW_SEMIBOLD;
+			s_hNsisTitleFont = ::CreateFontIndirectW( &lf );
+		}
+	}
+	return s_hNsisTitleFont;
+}
+
 BOOL SfxThemeIsDark()
 {
+#ifdef _SFX_CLASSIC
+	// The classic 7zSFXTools dialog build never follows the Windows theme:
+	// all of its windows stay light in both light and dark Windows themes.
+	return FALSE;
+#else
 	if( s_nSfxThemeDark < 0 )
 	{
 		s_nSfxThemeDark = 0;
@@ -83,6 +140,7 @@ BOOL SfxThemeIsDark()
 		}
 	}
 	return s_nSfxThemeDark != 0;
+#endif
 }
 
 COLORREF SfxThemeBg()
@@ -108,6 +166,53 @@ HBRUSH SfxThemeBgBrush()
 	return (HBRUSH)::GetSysColorBrush( COLOR_WINDOW );
 }
 
+static HBRUSH SfxNsisHeaderBrush()
+{
+	static HBRUSH s_hbrLight = NULL;
+	static HBRUSH s_hbrDark = NULL;
+	if( SfxThemeIsDark() != FALSE )
+	{
+		if( s_hbrDark == NULL )
+			s_hbrDark = ::CreateSolidBrush( RGB( 0x24, 0x24, 0x24 ) );
+		if( s_hbrDark != NULL )
+			return s_hbrDark;
+	}
+	if( s_hbrLight == NULL )
+		s_hbrLight = ::CreateSolidBrush( RGB( 0xFF, 0xFF, 0xFF ) );
+	return s_hbrLight != NULL ? s_hbrLight : SfxThemeBgBrush();
+}
+
+static HBRUSH SfxNsisFooterBrush()
+{
+	static HBRUSH s_hbrLight = NULL;
+	static HBRUSH s_hbrDark = NULL;
+	if( SfxThemeIsDark() != FALSE )
+	{
+		if( s_hbrDark == NULL )
+			s_hbrDark = ::CreateSolidBrush( RGB( 0x2A, 0x2A, 0x2A ) );
+		if( s_hbrDark != NULL )
+			return s_hbrDark;
+	}
+	if( s_hbrLight == NULL )
+		s_hbrLight = ::CreateSolidBrush( RGB( 0xF0, 0xF0, 0xF0 ) );
+	return s_hbrLight != NULL ? s_hbrLight : SfxThemeBgBrush();
+}
+
+static COLORREF SfxNsisFooterBg()
+{
+	return SfxThemeIsDark() != FALSE ? RGB( 0x2A, 0x2A, 0x2A ) : RGB( 0xF0, 0xF0, 0xF0 );
+}
+
+static COLORREF SfxNsisHeaderText()
+{
+	return SfxThemeIsDark() != FALSE ? RGB( 0xF4, 0xF4, 0xF4 ) : RGB( 0x11, 0x11, 0x11 );
+}
+
+static COLORREF SfxNsisSeparator()
+{
+	return SfxThemeIsDark() != FALSE ? RGB( 0x3A, 0x3A, 0x3A ) : RGB( 0xD6, 0xD6, 0xD6 );
+}
+
 typedef int (WINAPI * SfxSetPreferredAppModeProc)( int );
 typedef BOOL (WINAPI * SfxAllowDarkModeForWindowProc)( HWND, BOOL );
 typedef HRESULT (WINAPI * SfxSetWindowThemeProc)( HWND, LPCWSTR, LPCWSTR );
@@ -119,6 +224,11 @@ static SfxSetWindowThemeProc s_pfnSfxSetWindowTheme = NULL;
 // must run before the first dialog is created: turns common controls dark
 static void SfxThemeInit()
 {
+#ifdef _SFX_CLASSIC
+	// No dark-mode opt-in for the classic dialog build: its windows and the
+	// common controls inside them must keep the standard system look.
+	return;
+#endif
 	if( s_fSfxThemeInit != FALSE )
 		return;
 	s_fSfxThemeInit = TRUE;
@@ -137,6 +247,10 @@ static void SfxThemeInit()
 
 static void SfxThemeApplyToWindow( HWND hwnd )
 {
+#ifdef _SFX_CLASSIC
+	UNREFERENCED_PARAMETER( hwnd );
+	return;
+#endif
 	if( hwnd == NULL || SfxThemeIsDark() == FALSE )
 		return;
 	SfxThemeInit();
@@ -234,61 +348,87 @@ static LRESULT CALLBACK SfxDarkProgressProc( HWND hwnd, UINT uMsg, WPARAM wParam
 
 static BOOL SfxDarkIsButton( UINT nCtlID )
 {
-	return ( nCtlID == SDC_BUTTON1 || nCtlID == SDC_BUTTON2 || nCtlID == SDC_EXTRACTPATHBROWSE ) ? TRUE : FALSE;
+	return ( nCtlID == SDC_BUTTON1 || nCtlID == SDC_BUTTON2 || nCtlID == SDC_BACK ||
+			nCtlID == SDC_EXTRACTPATHBROWSE ) ? TRUE : FALSE;
 }
 
-static BOOL SfxDarkDrawButton( LPDRAWITEMSTRUCT dis )
+static BOOL SfxDrawButton( LPDRAWITEMSTRUCT dis, BOOL fNsis )
 {
 	if( dis == NULL || dis->CtlType != ODT_BUTTON || dis->hDC == NULL )
 		return FALSE;
-	if( SfxThemeIsDark() == FALSE || SfxDarkIsButton( dis->CtlID ) == FALSE )
+	BOOL fDark = SfxThemeIsDark();
+	if( SfxDarkIsButton( dis->CtlID ) == FALSE )
+		return FALSE;
+	if( fNsis == FALSE && fDark == FALSE )
 		return FALSE;
 
 	HDC hdc = dis->hDC;
 	RECT rc = dis->rcItem;
 	BOOL fDisabled = ( dis->itemState & (ODS_DISABLED|ODS_GRAYED) ) != 0;
 	BOOL fPressed = ( dis->itemState & ODS_SELECTED ) != 0;
+	BOOL fBrowse = ( dis->CtlID == SDC_EXTRACTPATHBROWSE ) ? TRUE : FALSE;
 	LRESULT lrDef = ::SendMessage( ::GetParent( dis->hwndItem ), DM_GETDEFID, 0, 0 );
 	BOOL fDefault = ( HIWORD( lrDef ) == DC_HASDEFID && (UINT)LOWORD( lrDef ) == dis->CtlID ) ? TRUE : FALSE;
 
-	// corners outside the rounded shape show the dialog background
-	::FillRect( hdc, &rc, SfxThemeBgBrush() );
+	COLORREF crBg, crBgPress, crBorder, crBorderOff, crAccent, crText, crTextOff, crFocus;
+	if( fNsis != FALSE && fDark == FALSE )
+	{
+		crBg = RGB( 0xF3, 0xF3, 0xF3 );
+		crBgPress = RGB( 0xE5, 0xE5, 0xE5 );
+		crBorder = RGB( 0xA0, 0xA0, 0xA0 );
+		crBorderOff = RGB( 0xC8, 0xC8, 0xC8 );
+		crAccent = RGB( 0x00, 0x78, 0xD7 );
+		crText = RGB( 0x1A, 0x1A, 0x1A );
+		crTextOff = RGB( 0x90, 0x90, 0x90 );
+		crFocus = RGB( 0x00, 0x78, 0xD7 );
+	}
+	else
+	{
+		crBg = SFX_DARK_BTN_BG;
+		crBgPress = SFX_DARK_BTN_BG_PRESS;
+		crBorder = SFX_DARK_BTN_BORDER;
+		crBorderOff = SFX_DARK_BTN_BORDER_OFF;
+		crAccent = SFX_DARK_BTN_ACCENT;
+		crText = SFX_DARK_BTN_TEXT;
+		crTextOff = SFX_DARK_BTN_TEXT_OFF;
+		crFocus = SFX_DARK_BTN_FOCUS;
+	}
 
-	COLORREF crBg = fPressed ? SFX_DARK_BTN_BG_PRESS : SFX_DARK_BTN_BG;
-	COLORREF crBorder = fDisabled ? SFX_DARK_BTN_BORDER_OFF :
-			( fDefault ? SFX_DARK_BTN_ACCENT : SFX_DARK_BTN_BORDER );
-	COLORREF crText = fDisabled ? SFX_DARK_BTN_TEXT_OFF : SFX_DARK_BTN_TEXT;
+	HBRUSH hbrParent = ( fNsis != FALSE && fBrowse == FALSE ) ? SfxNsisFooterBrush() : SfxThemeBgBrush();
+	::FillRect( hdc, &rc, hbrParent );
 
-	HBRUSH hbrBtn = ::CreateSolidBrush( crBg );
-	HPEN hpen = ::CreatePen( PS_SOLID, 1, crBorder );
+	HBRUSH hbrBtn = ::CreateSolidBrush( fPressed ? crBgPress : crBg );
+	HPEN hpen = ::CreatePen( PS_SOLID, 1, fDisabled ? crBorderOff : ( fDefault ? crAccent : crBorder ) );
 	HGDIOBJ hOldBrush = ::SelectObject( hdc, hbrBtn );
 	HGDIOBJ hOldPen = ::SelectObject( hdc, hpen );
-	::RoundRect( hdc, rc.left, rc.top, rc.right, rc.bottom, 8, 8 );
+	int nRadius = fNsis != FALSE ? 4 : 8;
+	::RoundRect( hdc, rc.left, rc.top, rc.right, rc.bottom, nRadius, nRadius );
 	::SelectObject( hdc, hOldPen );
 	::SelectObject( hdc, hOldBrush );
 	::DeleteObject( hpen );
 	::DeleteObject( hbrBtn );
 
-	WCHAR szText[128];
-	szText[0] = L'\0';
-	::GetWindowTextW( dis->hwndItem, szText, 128 );
-	if( szText[0] != L'\0' )
+	if( fBrowse == FALSE )
 	{
-		::SetBkMode( hdc, TRANSPARENT );
-		::SetTextColor( hdc, crText );
-		HFONT hFont = (HFONT)::SendMessage( dis->hwndItem, WM_GETFONT, 0, 0 );
-		HGDIOBJ hOldFont = NULL;
-		if( hFont != NULL )
-			hOldFont = ::SelectObject( hdc, hFont );
-		RECT rt = rc;
-		::DrawTextW( hdc, szText, -1, &rt, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS );
-		if( hOldFont != NULL )
-			::SelectObject( hdc, hOldFont );
+		WCHAR szText[128];
+		szText[0] = L'\0';
+		::GetWindowTextW( dis->hwndItem, szText, 128 );
+		if( szText[0] != L'\0' )
+		{
+			::SetBkMode( hdc, TRANSPARENT );
+			::SetTextColor( hdc, fDisabled ? crTextOff : crText );
+			HFONT hFont = (HFONT)::SendMessage( dis->hwndItem, WM_GETFONT, 0, 0 );
+			HGDIOBJ hOldFont = NULL;
+			if( hFont != NULL )
+				hOldFont = ::SelectObject( hdc, hFont );
+			RECT rt = rc;
+			::DrawTextW( hdc, szText, -1, &rt, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS );
+			if( hOldFont != NULL )
+				::SelectObject( hdc, hOldFont );
+		}
 	}
-	if( dis->CtlID == SDC_EXTRACTPATHBROWSE )
+	if( fBrowse != FALSE )
 	{
-		// the icon is painted here as well: after the folder picker closes the
-		// button may be repainted without its window procedure subclass
 		HICON hIcon = (HICON)::GetPropW( dis->hwndItem, SFX_BROWSE_ICON_PROP );
 		if( hIcon != NULL )
 		{
@@ -301,18 +441,213 @@ static BOOL SfxDarkDrawButton( LPDRAWITEMSTRUCT dis )
 	}
 	if( ( dis->itemState & ODS_FOCUS ) != 0 && fDisabled == FALSE )
 	{
-		// keyboard focus: a rounded inner outline instead of the dotted rectangle
 		RECT rf = rc;
-		::InflateRect( &rf, -3, -3 );
-		HPEN hpenFocus = ::CreatePen( PS_SOLID, 1, SFX_DARK_BTN_FOCUS );
+		::InflateRect( &rf, fNsis != FALSE ? -2 : -3, fNsis != FALSE ? -2 : -3 );
+		HPEN hpenFocus = ::CreatePen( PS_SOLID, 1, crFocus );
 		HGDIOBJ hOldPenF = ::SelectObject( hdc, hpenFocus );
 		HGDIOBJ hOldBrushF = ::SelectObject( hdc, ::GetStockObject( NULL_BRUSH ) );
-		::RoundRect( hdc, rf.left, rf.top, rf.right, rf.bottom, 6, 6 );
+		::RoundRect( hdc, rf.left, rf.top, rf.right, rf.bottom, fNsis != FALSE ? 2 : 6, fNsis != FALSE ? 2 : 6 );
 		::SelectObject( hdc, hOldBrushF );
 		::SelectObject( hdc, hOldPenF );
 		::DeleteObject( hpenFocus );
 	}
 	return TRUE;
+}
+
+struct SfxContentsNode
+{
+	CSfxStringU	m_name;
+	int			m_parent;
+	int			m_firstChild;
+	int			m_lastChild;
+	int			m_nextSibling;
+	BOOL		m_fDir;
+	BOOL		m_fExpanded;
+	SfxContentsNode() : m_parent(-1), m_firstChild(-1), m_lastChild(-1),
+			m_nextSibling(-1), m_fDir(FALSE), m_fExpanded(FALSE) {};
+};
+
+static CObjectVector<SfxContentsNode> s_contentsTree;
+static CObjectVector<int> s_contentsVisible;
+static HICON s_hIconFolder = NULL;
+static HICON s_hIconFile = NULL;
+static HWND s_hwndContentsList = NULL;
+static WNDPROC s_pfnContentsOldProc = NULL;
+
+static HICON SfxContentsIcon( BOOL fDir )
+{
+	HICON * p = ( fDir != FALSE ) ? &s_hIconFolder : &s_hIconFile;
+	if( *p == NULL )
+	{
+		SHSTOCKICONINFO sii;
+		memset( &sii, 0, sizeof( sii ) );
+		sii.cbSize = sizeof( sii );
+		if( ::SHGetStockIconInfo( ( fDir != FALSE ) ? SIID_FOLDER : SIID_DOCNOASSOC,
+				SHGSI_ICON | SHGSI_SMALLICON, &sii ) == S_OK )
+			*p = sii.hIcon;
+	}
+	return *p;
+}
+
+static int SfxContentsDepth( int nodeIndex )
+{
+	int depth = 0;
+	while( nodeIndex > 0 )
+	{
+		nodeIndex = s_contentsTree[ nodeIndex ].m_parent;
+		if( nodeIndex > 0 )
+			depth++;
+	}
+	return depth;
+}
+
+static void SfxContentsDrawNode( HDC hdc, const RECT * prc, int nodeIndex, COLORREF crText )
+{
+	if( nodeIndex <= 0 || nodeIndex >= (int)s_contentsTree.Size() )
+		return;
+	const SfxContentsNode & node = s_contentsTree[ nodeIndex ];
+	int h = prc->bottom - prc->top;
+	int x = prc->left + 4 + SfxContentsDepth( nodeIndex ) * 16;
+	if( node.m_fDir != FALSE && node.m_firstChild >= 0 )
+	{
+		RECT rb;
+		rb.left = x;
+		rb.right = x + 11;
+		rb.top = prc->top + ( h - 11 ) / 2;
+		rb.bottom = rb.top + 11;
+		HPEN pen = ::CreatePen( PS_SOLID, 1, crText );
+		HGDIOBJ oldPen = ::SelectObject( hdc, pen );
+		HGDIOBJ oldBrush = ::SelectObject( hdc, ::GetStockObject( NULL_BRUSH ) );
+		::Rectangle( hdc, rb.left, rb.top, rb.right, rb.bottom );
+		::MoveToEx( hdc, rb.left + 2, ( rb.top + rb.bottom ) / 2, NULL );
+		::LineTo( hdc, rb.right - 2, ( rb.top + rb.bottom ) / 2 );
+		if( node.m_fExpanded == FALSE )
+		{
+			::MoveToEx( hdc, ( rb.left + rb.right ) / 2, rb.top + 2, NULL );
+			::LineTo( hdc, ( rb.left + rb.right ) / 2, rb.bottom - 2 );
+		}
+		::SelectObject( hdc, oldBrush );
+		::SelectObject( hdc, oldPen );
+		::DeleteObject( pen );
+	}
+	x += 15;
+	HICON hIcon = SfxContentsIcon( node.m_fDir );
+	if( hIcon != NULL )
+	{
+		int cx = ::GetSystemMetrics( SM_CXSMICON );
+		int cy = ::GetSystemMetrics( SM_CYSMICON );
+		::DrawIconEx( hdc, x, prc->top + ( h - cy ) / 2, hIcon, cx, cy, 0, NULL, DI_NORMAL );
+	}
+	x += ::GetSystemMetrics( SM_CXSMICON ) + 5;
+	RECT rt = *prc;
+	rt.left = x;
+	rt.right -= 4;
+	::DrawTextW( hdc, (LPCWSTR)node.m_name, -1, &rt,
+			DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS );
+}
+
+static BOOL SfxDrawListBoxItem( LPDRAWITEMSTRUCT dis )
+{
+	if( dis == NULL || dis->CtlType != ODT_LISTBOX || dis->hDC == NULL || dis->hwndItem == NULL )
+		return FALSE;
+	HDC hdc = dis->hDC;
+	RECT rc = dis->rcItem;
+	BOOL fDark = SfxThemeIsDark();
+	BOOL fSelected = ( dis->itemState & ODS_SELECTED ) != 0;
+	BOOL fFocus = ( dis->itemState & ODS_FOCUS ) != 0;
+	BOOL fDisabled = ( dis->itemState & (ODS_DISABLED|ODS_GRAYED) ) != 0;
+
+	COLORREF crBg = SfxThemeBg();
+	COLORREF crText = fDisabled ? ( fDark != FALSE ? RGB( 0x88, 0x88, 0x88 ) : ::GetSysColor( COLOR_GRAYTEXT ) ) : SfxThemeText();
+	if( fSelected != FALSE )
+	{
+		if( fDark != FALSE )
+		{
+			crBg = RGB( 0x2D, 0x5B, 0x8C );
+			crText = RGB( 0xFF, 0xFF, 0xFF );
+		}
+		else
+		{
+			crBg = ::GetSysColor( COLOR_HIGHLIGHT );
+			crText = ::GetSysColor( COLOR_HIGHLIGHTTEXT );
+		}
+	}
+
+	HBRUSH hbr = ::CreateSolidBrush( crBg );
+	if( hbr != NULL )
+	{
+		::FillRect( hdc, &rc, hbr );
+		::DeleteObject( hbr );
+	}
+
+	CSfxStringU strItem;
+	LRESULT itemData = 0;
+	if( dis->itemID != (UINT)-1 )
+	{
+		itemData = ::SendMessageW( dis->hwndItem, LB_GETITEMDATA, (WPARAM)dis->itemID, 0 );
+		if( itemData <= 0 )
+		{
+			int nLen = (int)::SendMessageW( dis->hwndItem, LB_GETTEXTLEN, (WPARAM)dis->itemID, 0 );
+			if( nLen > 0 )
+			{
+				LPWSTR pBuf = strItem.GetBuffer( nLen + 1 );
+				if( pBuf != NULL )
+				{
+					::SendMessageW( dis->hwndItem, LB_GETTEXT, (WPARAM)dis->itemID, (LPARAM)pBuf );
+					pBuf[ nLen ] = L'\0';
+				}
+				strItem.ReleaseBuffer();
+			}
+		}
+	}
+
+	HFONT hFont = (HFONT)::SendMessageW( dis->hwndItem, WM_GETFONT, 0, 0 );
+	HGDIOBJ hOldFont = NULL;
+	if( hFont != NULL )
+		hOldFont = ::SelectObject( hdc, hFont );
+	::SetBkMode( hdc, TRANSPARENT );
+	::SetTextColor( hdc, crText );
+	if( itemData > 0 )
+		SfxContentsDrawNode( hdc, &rc, (int)itemData - 1, crText );
+	else
+	{
+		RECT rt = rc;
+		rt.left += 4;
+		rt.right -= 4;
+		if( strItem.IsEmpty() == false )
+			::DrawTextW( hdc, (LPCWSTR)strItem, -1, &rt,
+					DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS );
+	}
+	if( fFocus != FALSE && fSelected == FALSE )
+	{
+		RECT rf = rc;
+		::InflateRect( &rf, -2, -2 );
+		::DrawFocusRect( hdc, &rf );
+	}
+	if( hOldFont != NULL )
+		::SelectObject( hdc, hOldFont );
+	return TRUE;
+}
+
+static int SfxListBoxItemHeight( HWND hwndDlg, HFONT hFont, int nPadY )
+{
+	int nHeight = 0;
+	HDC hdc = ::GetDC( hwndDlg );
+	if( hdc != NULL )
+	{
+		HGDIOBJ hOld = NULL;
+		if( hFont != NULL )
+			hOld = ::SelectObject( hdc, hFont );
+		TEXTMETRICW tm;
+		if( ::GetTextMetricsW( hdc, &tm ) != FALSE )
+			nHeight = tm.tmHeight;
+		if( hOld != NULL )
+			::SelectObject( hdc, hOld );
+		::ReleaseDC( hwndDlg, hdc );
+	}
+	if( nHeight <= 0 )
+		nHeight = 14;
+	return nHeight + nPadY;
 }
 
 static void SfxMakeButtonOwnerDraw( HWND hButton )
@@ -334,6 +669,7 @@ static void SfxApplyDarkControls( HWND hwndDlg )
 		return;
 	SfxMakeButtonOwnerDraw( ::GetDlgItem( hwndDlg, SDC_BUTTON1 ) );
 	SfxMakeButtonOwnerDraw( ::GetDlgItem( hwndDlg, SDC_BUTTON2 ) );
+	SfxMakeButtonOwnerDraw( ::GetDlgItem( hwndDlg, SDC_BACK ) );
 	SfxMakeButtonOwnerDraw( ::GetDlgItem( hwndDlg, SDC_EXTRACTPATHBROWSE ) );
 	HWND hProgress = ::GetDlgItem( hwndDlg, SDC_PROGRESS );
 	if( hProgress != NULL )
@@ -346,6 +682,16 @@ static void SfxApplyDarkControls( HWND hwndDlg )
 			::InvalidateRect( hProgress, NULL, TRUE );
 		}
 	}
+}
+
+static void SfxApplyNsisButtons( HWND hwndDlg )
+{
+	if( hwndDlg == NULL )
+		return;
+	SfxMakeButtonOwnerDraw( ::GetDlgItem( hwndDlg, SDC_BUTTON1 ) );
+	SfxMakeButtonOwnerDraw( ::GetDlgItem( hwndDlg, SDC_BUTTON2 ) );
+	SfxMakeButtonOwnerDraw( ::GetDlgItem( hwndDlg, SDC_BACK ) );
+	SfxMakeButtonOwnerDraw( ::GetDlgItem( hwndDlg, SDC_EXTRACTPATHBROWSE ) );
 }
 
 BYTE CSfxDialog::m_DialogsTemplate[] = {
@@ -388,6 +734,25 @@ CSfxDialog::CSfxDialog()
 	m_nCaptionWidthExtra = 24;
 	m_uDlgResourceId = 0;
 	m_hOwnFont = NULL;
+	m_fNsisUi = FALSE;
+#ifdef _SFX_CLASSIC
+	m_fAllowNsisUi = FALSE;
+#else
+	m_fAllowNsisUi = TRUE;
+#endif
+	m_fNsisFixedPage = TRUE;
+	m_fNsisNextButton = FALSE;
+	m_fNsisWizardPage = TRUE;
+	m_fNsisPersistentPage = FALSE;
+	m_fNsisDestroyOnEnd = FALSE;
+	m_nNsisPageResult = 0;
+	m_hNsisTitleFont = NULL;
+	m_nDpi = 96;
+#ifdef _SFX_CLASSIC
+	m_fClassicModal = FALSE;
+	m_fClassicModalDone = FALSE;
+	m_nClassicModalResult = 0;
+#endif
 	if( m_ptCenter.x == 0 && m_ptCenter.y == 0 )
 	{
 		m_ptCenter.x = ::GetSystemMetrics( SM_CXFULLSCREEN )/2;
@@ -397,6 +762,30 @@ CSfxDialog::CSfxDialog()
 
 CSfxDialog::~CSfxDialog()
 {
+}
+
+BOOL CSfxDialog::EndDialog( INT_PTR nResult )
+{
+	if( m_fNsisPersistentPage != FALSE )
+	{
+		m_nNsisPageResult = nResult;
+		HWND hWnd = GetHwnd();
+		if( hWnd != NULL )
+			::PostMessageW( hWnd, SFX_NSIS_PAGE_END_MSG, (WPARAM)nResult, 0 );
+		return TRUE;
+	}
+#ifdef _SFX_CLASSIC
+	if( m_fClassicModal != FALSE )
+	{
+		m_nClassicModalResult = nResult;
+		m_fClassicModalDone = TRUE;
+		HWND hWnd = GetHwnd();
+		if( hWnd != NULL )
+			::PostMessageW( hWnd, SFX_CLASSIC_MODAL_END_MSG, 0, 0 );
+		return TRUE;
+	}
+#endif
+	return ::EndDialog( GetHwnd(), nResult );
 }
 
 void CSfxDialog::SetButtonTimerText()
@@ -474,6 +863,8 @@ void CSfxDialog::SetButtonTimer( int nTimer )
 	{
 		CSfxStringU str = GetDlgItemText( uButtonID );
 		ResizeAndPositionButton( uButtonID, str );
+		if( m_fNsisUi != FALSE )
+			ResizeAndPosition();
 	}
 	SetTimer( GetHwnd(), 1, 1000, NULL );
 }
@@ -526,9 +917,32 @@ INT_PTR CSfxDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
 	{
 	case WM_INITDIALOG:
 		return OnInitDialog();
-	case WM_DRAWITEM:
-		if( m_uDlgResourceId == 0 && SfxDarkDrawButton( (LPDRAWITEMSTRUCT)lParam ) != FALSE )
+	case WM_PAINT:
+		if( m_uDlgResourceId == 0 && m_fNsisUi != FALSE )
+		{
+			PAINTSTRUCT ps;
+			HDC hdc = ::BeginPaint( GetHwnd(), &ps );
+			if( hdc != NULL )
+				NsisPaint( hdc );
+			::EndPaint( GetHwnd(), &ps );
 			return TRUE;
+		}
+		break;
+	case WM_DRAWITEM:
+		if( SfxDrawButton( (LPDRAWITEMSTRUCT)lParam, m_fNsisUi ) != FALSE )
+			return TRUE;
+		if( SfxDrawListBoxItem( (LPDRAWITEMSTRUCT)lParam ) != FALSE )
+			return TRUE;
+		break;
+	case WM_MEASUREITEM:
+		{
+			LPMEASUREITEMSTRUCT mis = (LPMEASUREITEMSTRUCT)lParam;
+			if( mis != NULL && mis->CtlType == ODT_LISTBOX )
+			{
+				mis->itemHeight = (UINT)SfxListBoxItemHeight( GetHwnd(), m_hFont, NsisScale( 6 ) );
+				return TRUE;
+			}
+		}
 		break;
 	case WM_CTLCOLORDLG:
 		if( m_uDlgResourceId == 0 )
@@ -537,6 +951,8 @@ INT_PTR CSfxDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
 	case WM_ERASEBKGND:
 		if( m_uDlgResourceId == 0 )
 		{
+			if( m_fNsisUi != FALSE )
+				return 1;
 			RECT rc;
 			::GetClientRect( GetHwnd(), &rc );
 			::FillRect( (HDC)wParam, &rc, SfxThemeBgBrush() );
@@ -559,17 +975,28 @@ INT_PTR CSfxDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
 			return (INT_PTR)SfxThemeBgBrush();
 		}
 		break;
+	case WM_CTLCOLORLISTBOX:
+		if( m_uDlgResourceId == 0 )
+		{
+			::SetBkColor( (HDC)wParam, SfxThemeBg() );
+			::SetTextColor( (HDC)wParam, SfxThemeText() );
+			return (INT_PTR)SfxThemeBgBrush();
+		}
+		break;
 	case WM_CTLCOLORSTATIC:
 		if( m_uDlgResourceId == 0 )
 		{
-			if( SfxLinkIsAttached( (HWND)lParam ) != FALSE )
+			HWND hCtl = (HWND)lParam;
+			BOOL fFooter = ( m_fNsisUi != FALSE && hCtl != NULL &&
+					hCtl == GetDlgItem( SDC_HOMEPAGE ) ) ? TRUE : FALSE;
+			if( SfxLinkIsAttached( hCtl ) != FALSE )
 				::SetTextColor( (HDC)wParam,
-					SfxThemeIsDark() ? RGB( 0x66, 0xAA, 0xFF ) : SfxLinkColor( (HWND)lParam ) );
+					SfxThemeIsDark() ? RGB( 0x66, 0xAA, 0xFF ) : SfxLinkColor( hCtl ) );
 			else
 				::SetTextColor( (HDC)wParam, SfxThemeText() );
 			::SetBkMode( (HDC)wParam, TRANSPARENT );
-			::SetBkColor( (HDC)wParam, SfxThemeBg() );
-			return (INT_PTR)SfxThemeBgBrush();
+			::SetBkColor( (HDC)wParam, fFooter ? SfxNsisFooterBg() : SfxThemeBg() );
+			return (INT_PTR)( fFooter ? SfxNsisFooterBrush() : SfxThemeBgBrush() );
 		}
 		// HomePageUrl= : paint the footer as a link, with a hover shade
 		if( SfxLinkIsAttached( (HWND)lParam ) != FALSE )
@@ -577,6 +1004,19 @@ INT_PTR CSfxDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
 			::SetTextColor( (HDC)wParam, SfxLinkColor( (HWND)lParam ) );
 			::SetBkColor( (HDC)wParam, ::GetSysColor( COLOR_3DFACE ) );
 			return (INT_PTR)::GetSysColorBrush( COLOR_3DFACE );
+		}
+		// classic license text: a read-only edit keeps the standard white field colours
+		if( m_uDlgResourceId == IDD_LICENSE && lParam != NULL )
+		{
+			WCHAR szClass[16];
+			szClass[0] = L'\0';
+			::GetClassNameW( (HWND)lParam, szClass, 16 );
+			if( lstrcmpiW( szClass, L"Edit" ) == 0 )
+			{
+				::SetTextColor( (HDC)wParam, ::GetSysColor( COLOR_WINDOWTEXT ) );
+				::SetBkColor( (HDC)wParam, ::GetSysColor( COLOR_WINDOW ) );
+				return (INT_PTR)::GetSysColorBrush( COLOR_WINDOW );
+			}
 		}
 		break;
 	case WM_MOUSEMOVE:
@@ -631,6 +1071,13 @@ INT_PTR CSfxDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
 	case WM_COMMAND:
 		OnCommand( LOWORD(wParam) );
 		break;
+	case WM_CLOSE:
+		if( m_fNsisPersistentPage != FALSE )
+		{
+			OnCancel();
+			return TRUE;
+		}
+		break;
 	case WM_DESTROY:
 		if( m_hMouseHook != NULL )
 		{
@@ -658,6 +1105,11 @@ void CSfxDialog::OnDestroy()
 	{
 		::DeleteObject( m_hOwnFont );
 		m_hOwnFont = NULL;
+	}
+	if( m_hNsisTitleFont != NULL && m_fNsisPersistentPage == FALSE )
+	{
+		::DeleteObject( m_hNsisTitleFont );
+		m_hNsisTitleFont = NULL;
 	}
 	// save center
 	RECT rc;
@@ -714,19 +1166,19 @@ void CSfxDialog::OnCancel()
 
 void CSfxDialog::SetDefaultButton( int nButtonID )
 {
-	BOOL fDark = ( m_uDlgResourceId == 0 && SfxThemeIsDark() != FALSE ) ? TRUE : FALSE;
-	if( fDark == FALSE )
+	BOOL fOwnerDraw = ( m_uDlgResourceId == 0 && ( m_fNsisUi != FALSE || SfxThemeIsDark() != FALSE ) ) ? TRUE : FALSE;
+	if( fOwnerDraw == FALSE )
 	{
 		SendDlgItemMessage( SDC_BUTTON1, BM_SETSTYLE, BS_PUSHBUTTON, TRUE );
 		SendDlgItemMessage( SDC_BUTTON2, BM_SETSTYLE, BS_PUSHBUTTON, TRUE );
 	}
 	SendMessage( DM_SETDEFID, nButtonID, 0 );
 	// owner-drawn buttons must keep BS_OWNERDRAW: the default one is marked
-	// by an accent border in SfxDarkDrawButton (via DM_GETDEFID)
-	if( fDark == FALSE )
+	// by an accent border in SfxDrawButton (via DM_GETDEFID)
+	if( fOwnerDraw == FALSE )
 		SendDlgItemMessage( nButtonID, BM_SETSTYLE, BS_DEFPUSHBUTTON, TRUE );
 	SetFocus( GetDlgItem(nButtonID) );
-	if( fDark != FALSE )
+	if( fOwnerDraw != FALSE )
 	{
 		HWND hButton1 = GetDlgItem( SDC_BUTTON1 );
 		HWND hButton2 = GetDlgItem( SDC_BUTTON2 );
@@ -767,6 +1219,33 @@ BOOL CSfxDialog::CalculateTitleSize( LPCWSTR lpwszText, LPSIZE size )
 
 void CSfxDialog::CalculateDialogSize()
 {
+	if( m_fNsisUi != FALSE )
+	{
+		int nBodyW = NsisMinWidth() - 2 * NsisPadX();
+		if( m_fUseIcon != FALSE )
+		{
+			int nIconW = ::GetSystemMetrics( SM_CXICON );
+			if( nIconW < 16 ) nIconW = 32;
+			nBodyW -= nIconW + NsisScale( 12 );
+		}
+		if( nBodyW < NsisScale( 120 ) )
+			nBodyW = NsisScale( 120 );
+		RECT rcText;
+		::ZeroMemory( &rcText, sizeof( rcText ) );
+		NsisMeasureText( m_lpwszText, &rcText, m_hFont, nBodyW );
+		m_rcText = rcText;
+		int nTextH = m_rcText.bottom;
+		int nExtra = 0;
+		HWND hwndRun = GetDlgItem( SDC_RUNONFINISH );
+		if( hwndRun != NULL && ( ::GetWindowLongPtrW( hwndRun, GWL_STYLE ) & WS_VISIBLE ) != 0 )
+			nExtra = NsisScale( 8 ) + NsisScale( 22 );
+		int nBodyH = NsisPadTop() + nTextH + nExtra + NsisPadBottom();
+		if( nBodyH < NsisMinBodyH() )
+			nBodyH = NsisMinBodyH();
+		NsisFinishSize( nBodyH );
+		return;
+	}
+
 	int cx, cy;
 	cx = cy = 0;
 	m_rcText.left = m_rcText.top = m_rcText.right = m_rcText.bottom = 0;
@@ -813,6 +1292,28 @@ void CSfxDialog::CalculateDialogSize()
 
 void CSfxDialog::SetDialogPos()
 {
+	// single wizard host: its position is set once, pages only repaint inside
+	if( m_fNsisPersistentPage != FALSE && s_fNsisHostReused != FALSE )
+		return;
+	// NSIS dialogs without the host (error, cancel prompt) open centered
+	if( m_fNsisUi != FALSE )
+	{
+		HWND hWnd = GetHwnd();
+		if( hWnd == NULL || ::IsWindow( hWnd ) == FALSE )
+			return;
+		RECT rc;
+		::GetWindowRect( hWnd, &rc );
+		RECT rcWork;
+		::SystemParametersInfo( SPI_GETWORKAREA, 0, &rcWork, 0 );
+		int nW = rc.right - rc.left;
+		int nH = rc.bottom - rc.top;
+		int x = rcWork.left + ((rcWork.right - rcWork.left) - nW) / 2;
+		int y = rcWork.top + ((rcWork.bottom - rcWork.top) - nH) / 2;
+		if( x < rcWork.left ) x = rcWork.left;
+		if( y < rcWork.top ) y = rcWork.top;
+		::SetWindowPos( hWnd, NULL, x, y, 0, 0, SWP_NOZORDER | SWP_NOSIZE );
+		return;
+	}
 	if( GetParent(GetHwnd()) == NULL )
 	{
 		RECT	rc;
@@ -824,14 +1325,23 @@ void CSfxDialog::SetDialogPos()
 }
 void CSfxDialog::ApplyModernFont()
 {
-	NONCLIENTMETRICS ncm;
-	ncm.cbSize = sizeof( ncm );
-	if( ::SystemParametersInfo( SPI_GETNONCLIENTMETRICS, sizeof( ncm ), &ncm, 0 ) == FALSE )
-		return;
-	HFONT hFont = ::CreateFontIndirect( &ncm.lfMessageFont );
-	if( hFont == NULL )
-		return;
-	m_hOwnFont = hFont;
+	HFONT hFont = NULL;
+	if( m_fNsisPersistentPage != FALSE )
+	{
+		m_hOwnFont = NULL;
+		hFont = SfxNsisHostBodyFont();
+	}
+	else
+	{
+		NONCLIENTMETRICS ncm;
+		ncm.cbSize = sizeof( ncm );
+		if( ::SystemParametersInfo( SPI_GETNONCLIENTMETRICS, sizeof( ncm ), &ncm, 0 ) == FALSE )
+			return;
+		hFont = ::CreateFontIndirect( &ncm.lfMessageFont );
+		if( hFont == NULL )
+			return;
+		m_hOwnFont = hFont;
+	}
 	m_hFont = hFont;
 	::SendMessage( GetHwnd(), WM_SETFONT, (WPARAM)hFont, TRUE );
 	HWND hwndChild = ::GetWindow( GetHwnd(), GW_CHILD );
@@ -844,6 +1354,10 @@ void CSfxDialog::ApplyModernFont()
 
 void CSfxDialog::ApplyRoundedCorners()
 {
+#ifdef _SFX_CLASSIC
+	// No DWM corner / dark-title-bar attributes in the classic dialog build
+	return;
+#endif
 	// Windows 11: round the dialog corners through DWM; older systems ignore it
 	typedef HRESULT (WINAPI * DwmSetWindowAttributeProc)( HWND, DWORD, LPCVOID, DWORD );
 	HMODULE hDwm = ::LoadLibraryW( L"dwmapi.dll" );
@@ -863,13 +1377,391 @@ void CSfxDialog::ApplyRoundedCorners()
 	::FreeLibrary( hDwm );
 }
 
+int CSfxDialog::NsisMeasureText( LPCWSTR lpwszText, LPRECT lpRect, HFONT hFont, int nWidth )
+{
+	if( lpRect != NULL )
+	{
+		lpRect->left = 0;
+		lpRect->top = 0;
+		lpRect->right = nWidth;
+		lpRect->bottom = 0;
+	}
+	if( lpwszText == NULL || lpwszText[0] == L'\0' || nWidth <= 0 )
+		return 0;
+	HDC hdc = ::GetDC( GetHwnd() );
+	if( hdc == NULL )
+		return 0;
+	HGDIOBJ hOldFont = ::SelectObject( hdc, hFont != NULL ? hFont : m_hFont );
+	RECT rc = { 0, 0, nWidth, 0 };
+	::DrawTextW( hdc, lpwszText, -1, &rc, DT_LEFT | DT_NOPREFIX | DT_WORDBREAK | DT_EXPANDTABS | DT_CALCRECT );
+	::SelectObject( hdc, hOldFont );
+	::ReleaseDC( GetHwnd(), hdc );
+	if( rc.right < 0 ) rc.right = 0;
+	if( rc.bottom < 0 ) rc.bottom = 0;
+	if( lpRect != NULL )
+		lpRect->bottom = rc.bottom;
+	return rc.bottom;
+}
+
+HWND CSfxDialog::NsisEnsureControl( int nID, LPCWSTR lpszClass, DWORD dwStyle, DWORD dwExStyle )
+{
+	HWND hCtrl = GetDlgItem( nID );
+	if( hCtrl != NULL )
+		return hCtrl;
+	hCtrl = ::CreateWindowExW( dwExStyle, lpszClass, L"", WS_CHILD | WS_VISIBLE | dwStyle,
+			0, 0, 10, 10, GetHwnd(), (HMENU)(INT_PTR)nID, ::GetModuleHandleW( NULL ), NULL );
+	if( hCtrl != NULL )
+	{
+		HFONT hFont = m_hFont != NULL ? m_hFont : (HFONT)SendMessage( WM_GETFONT, 0, 0 );
+		if( hFont != NULL )
+			::SendMessageW( hCtrl, WM_SETFONT, (WPARAM)hFont, TRUE );
+		SfxThemeApplyToWindow( hCtrl );
+	}
+	return hCtrl;
+}
+
+// NSIS pages use the dynamic template (no dialog resources), so the classic
+// RTF-to-RichEdit pass in OnInitDialog never sees them. These helpers do the
+// same job for a single control: an RTF text (prefix "{\rtf") turns the static
+// or edit into a read-only RichEdit that keeps the control id, position and
+// styles; an existing RichEdit gets the new RTF through EM_SETTEXTEX.
+static BOOL SfxNsisTextIsRtf( LPCWSTR lpwszText )
+{
+	return ( lpwszText != NULL && MyStrincmp( lpwszText, L"{\\rtf", 5 ) == 0 ) ? TRUE : FALSE;
+}
+
+static void SfxNsisSetRichText( HWND hRich, LPCWSTR lpwszText, HFONT hFont )
+{
+	::SendMessageW( hRich, EM_SETTEXTMODE, TM_RICHTEXT | TM_MULTICODEPAGE, 0 );
+	::SendMessageW( hRich, EM_SETBKGNDCOLOR, 0, SfxThemeBg() );
+	if( hFont != NULL )
+		::SendMessageW( hRich, WM_SETFONT, (WPARAM)hFont, TRUE );
+	SETTEXTEX stex;
+	stex.codepage = CP_UTF8;
+	stex.flags = ST_DEFAULT;
+	CSfxStringA utf8Text = SfxUnicodeStringToMultiByte( CSfxStringU( lpwszText ), CP_UTF8 );
+	::SendMessageW( hRich, EM_SETTEXTEX, (WPARAM)&stex, (LPARAM)(LPCSTR)utf8Text );
+	if( SfxThemeIsDark() != FALSE )
+	{
+		CHARFORMAT2W cf;
+		::ZeroMemory( &cf, sizeof( cf ) );
+		cf.cbSize = sizeof( cf );
+		cf.dwMask = CFM_COLOR;
+		cf.crTextColor = SfxThemeText();
+		::SendMessageW( hRich, EM_SETCHARFORMAT, SCF_ALL, (LPARAM)&cf );
+	}
+}
+
+static HWND SfxNsisApplyRichText( HWND hCtrl, LPCWSTR lpwszText, HFONT hFont )
+{
+	if( hCtrl == NULL || SfxNsisTextIsRtf( lpwszText ) == FALSE )
+		return NULL;
+	WCHAR szClass[64];
+	szClass[0] = L'\0';
+	::GetClassNameW( hCtrl, szClass, 64 );
+	BOOL fAlreadyRich = ( lstrcmpiW( szClass, RICHEDIT_CLASSW ) == 0 ||
+			lstrcmpiW( szClass, L"RichEdit20W" ) == 0 ||
+			lstrcmpiW( szClass, L"RICHEDIT50W" ) == 0 ) ? TRUE : FALSE;
+	if( fAlreadyRich != FALSE )
+	{
+		SfxNsisSetRichText( hCtrl, lpwszText, hFont );
+		return hCtrl;
+	}
+	BOOL fStatic = ( lstrcmpiW( szClass, L"STATIC" ) == 0 ) ? TRUE : FALSE;
+	BOOL fEdit = ( lstrcmpiW( szClass, L"EDIT" ) == 0 ) ? TRUE : FALSE;
+	if( fStatic == FALSE && fEdit == FALSE )
+		return NULL;
+	LONG_PTR lStyle = ::GetWindowLongPtrW( hCtrl, GWL_STYLE );
+	if( fStatic != FALSE && ( lStyle & SS_BITMAP ) != 0 )
+		return NULL;
+	LONG_PTR lExStyle = ::GetWindowLongPtrW( hCtrl, GWL_EXSTYLE );
+	int nID = ::GetDlgCtrlID( hCtrl );
+	HWND hParent = ::GetParent( hCtrl );
+	if( hParent == NULL )
+		return NULL;
+	RECT rc;
+	if( GetChildRect( hCtrl, &rc ) == FALSE )
+		return NULL;
+	DWORD dwStyle = WS_CHILD | WS_VISIBLE | ES_READONLY | ES_MULTILINE;
+	if( ( lStyle & WS_VSCROLL ) != 0 ) dwStyle |= WS_VSCROLL;
+	if( ( lStyle & WS_TABSTOP ) != 0 ) dwStyle |= WS_TABSTOP;
+	if( ( lStyle & ES_AUTOVSCROLL ) != 0 ) dwStyle |= ES_AUTOVSCROLL;
+	::LoadLibraryA( "riched20" );
+	HWND hRich = ::CreateWindowExW( (DWORD)lExStyle, RICHEDIT_CLASSW, L"",
+			dwStyle, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top,
+			hParent, (HMENU)(INT_PTR)nID, ::GetModuleHandleW( NULL ), NULL );
+	if( hRich == NULL )
+		return NULL;
+	SfxThemeApplyToWindow( hRich );
+	::DestroyWindow( hCtrl );
+	SfxNsisSetRichText( hRich, lpwszText, hFont );
+	return hRich;
+}
+
+void CSfxDialog::NsisApplyButtonStyles()
+{
+	SfxApplyNsisButtons( GetHwnd() );
+}
+
+void CSfxDialog::NsisSetNextButtonText()
+{
+	CSfxStringU strNext = GetLanguageString( STR_BUTTON_NEXT );
+	strNext += L" >";
+	SetDlgItemText( SDC_BUTTON1, (LPCWSTR)strNext );
+}
+
+void CSfxDialog::NsisFinishSize( int nBodyH )
+{
+	if( m_fNsisFixedPage != FALSE )
+	{
+		m_dlgSize.cx = NsisScale( 487 );
+		m_dlgSize.cy = NsisPageHeight();
+		return;
+	}
+	m_dlgSize.cx = NsisMinWidth();
+	m_dlgSize.cy = NsisHeaderH() + nBodyH + NsisFooterH();
+	RECT rcWork;
+	if( ::SystemParametersInfo( SPI_GETWORKAREA, 0, &rcWork, 0 ) != FALSE )
+	{
+		int nMaxH = ( rcWork.bottom - rcWork.top ) - NsisScale( 60 );
+		if( nMaxH > NsisHeaderH() + NsisFooterH() + NsisScale( 60 ) && m_dlgSize.cy > nMaxH )
+			m_dlgSize.cy = nMaxH;
+	}
+}
+
+void CSfxDialog::NsisPaint( HDC hdc )
+{
+	if( hdc == NULL )
+		return;
+	RECT rc;
+	::GetClientRect( GetHwnd(), &rc );
+	int nWidth = rc.right - rc.left;
+	int nHeight = rc.bottom - rc.top;
+	if( nWidth <= 0 || nHeight <= 0 )
+		return;
+	int nHeaderH = NsisHeaderH();
+	int nFooterH = NsisFooterH();
+	if( nHeaderH > nHeight ) nHeaderH = nHeight;
+	int nFooterTop = nHeight - nFooterH;
+	if( nFooterTop < nHeaderH ) nFooterTop = nHeaderH;
+
+	::FillRect( hdc, &rc, SfxThemeBgBrush() );
+	RECT rh = { 0, 0, nWidth, nHeaderH };
+	::FillRect( hdc, &rh, SfxNsisHeaderBrush() );
+	RECT rf = { 0, nFooterTop, nWidth, nHeight };
+	::FillRect( hdc, &rf, SfxNsisFooterBrush() );
+
+	HBRUSH hbrSep = ::CreateSolidBrush( SfxNsisSeparator() );
+	if( hbrSep != NULL )
+	{
+		RECT rs = { 0, nHeaderH - 1, nWidth, nHeaderH };
+		::FillRect( hdc, &rs, hbrSep );
+		rs.top = nFooterTop;
+		rs.bottom = nFooterTop + 1;
+		::FillRect( hdc, &rs, hbrSep );
+		::DeleteObject( hbrSep );
+	}
+
+	WCHAR szTitle[512];
+	szTitle[0] = L'\0';
+	::GetWindowTextW( GetHwnd(), szTitle, 512 );
+	if( szTitle[0] != L'\0' )
+	{
+		HFONT hFont = m_hNsisTitleFont != NULL ? m_hNsisTitleFont : m_hFont;
+		HGDIOBJ hOldFont = ::SelectObject( hdc, hFont );
+		::SetBkMode( hdc, TRANSPARENT );
+		::SetTextColor( hdc, SfxNsisHeaderText() );
+		RECT rt = { NsisPadX(), 0, nWidth - NsisPadX(), nHeaderH };
+		::DrawTextW( hdc, szTitle, -1, &rt, DT_LEFT | DT_VCENTER | DT_SINGLELINE |
+				DT_NOPREFIX | DT_END_ELLIPSIS );
+		::SelectObject( hdc, hOldFont );
+	}
+}
+
+void CSfxDialog::NsisPositionControls( int nButton1width, int nButton2width, int nButtonsWidth, int nButtonsHeight )
+{
+	RECT rc;
+	::GetClientRect( GetHwnd(), &rc );
+	int nPadX = NsisPadX();
+	int nBodyY = NsisHeaderH() + NsisPadTop();
+	int nFooterH = NsisFooterH();
+	int nFooterTop = rc.bottom - nFooterH;
+	if( nFooterTop < NsisHeaderH() ) nFooterTop = NsisHeaderH();
+	int nBodyW = rc.right - 2 * nPadX;
+	int nTextX = nPadX;
+	int nTextW = nBodyW;
+
+	if( m_fUseIcon != FALSE )
+	{
+		SetDlgItemPos( SDC_ICON, nPadX, nBodyY, 0, 0, SWP_NOSIZE );
+		RECT rcIcon;
+		GetDlgItemRect( SDC_ICON, &rcIcon );
+		int nIconW = rcIcon.right - rcIcon.left;
+		if( nIconW > 0 )
+		{
+			int nGap = NsisScale( 12 );
+			nTextX += nIconW + nGap;
+			nTextW -= nIconW + nGap;
+			if( nTextW < NsisScale( 80 ) )
+			{
+				nTextX = nPadX;
+				nTextW = nBodyW;
+				SetDlgItemPos( SDC_ICON, nPadX, nBodyY, 0, 0, SWP_NOSIZE | SWP_HIDEWINDOW );
+			}
+		}
+	}
+	if( nTextW < 0 ) nTextW = 0;
+	SetDlgItemPos( SDC_TEXT, nTextX, nBodyY, nTextW, m_rcText.bottom + 1, 0 );
+
+	int nPadR = NsisScale( 16 );
+	int nGap = NsisScale( 8 );
+	int nBtnY = nFooterTop + ( nFooterH - nButtonsHeight ) / 2;
+	int nRight = rc.right - nPadR;
+	int nLeftLimit = nRight;
+
+	HWND hwndBack = GetDlgItem( SDC_BACK );
+	BOOL fShowBack = ( hwndBack != NULL &&
+			( ::GetWindowLongPtrW( hwndBack, GWL_STYLE ) & WS_VISIBLE ) != 0 ) ? TRUE : FALSE;
+	int nBackW = 0;
+	if( fShowBack != FALSE )
+	{
+		WCHAR szBackText[128];
+		szBackText[0] = L'\0';
+		::GetWindowTextW( hwndBack, szBackText, 128 );
+		SIZE szBack = { 0, 0 };
+		HDC hdcBack = ::GetDC( GetHwnd() );
+		if( hdcBack != NULL )
+		{
+			HGDIOBJ hOldBackFont = ::SelectObject( hdcBack, m_hFont );
+			::GetTextExtentPoint32W( hdcBack, szBackText, lstrlenW( szBackText ), &szBack );
+			::SelectObject( hdcBack, hOldBackFont );
+			::ReleaseDC( GetHwnd(), hdcBack );
+		}
+		nBackW = szBack.cx + NsisScale( 28 );
+		if( nBackW < NsisScale( 84 ) ) nBackW = NsisScale( 84 );
+	}
+
+	if( nButton1width > 0 && nButton2width > 0 )
+	{
+		int nX2 = nRight - nButton2width;
+		int nX1 = nX2 - nGap - nButton1width;
+		if( nX1 < nPadX ) nX1 = nPadX;
+		SetDlgItemPos( SDC_BUTTON1, nX1, nBtnY, nButton1width, nButtonsHeight, 0 );
+		SetDlgItemPos( SDC_BUTTON2, nX1 + nButton1width + nGap, nBtnY, nButton2width, nButtonsHeight, 0 );
+		nLeftLimit = nX1;
+		if( fShowBack != FALSE )
+		{
+			int nBackX = nX1 - nGap - nBackW;
+			if( nBackX < nPadX ) nBackX = nPadX;
+			SetDlgItemPos( SDC_BACK, nBackX, nBtnY, nBackW, nButtonsHeight, 0 );
+			nLeftLimit = nBackX;
+		}
+	}
+	else if( nButton1width > 0 || nButton2width > 0 )
+	{
+		int nW = nButton1width > 0 ? nButton1width : nButton2width;
+		int nID = nButton1width > 0 ? SDC_BUTTON1 : SDC_BUTTON2;
+		int nX = nRight - nW;
+		if( nX < nPadX ) nX = nPadX;
+		SetDlgItemPos( nID, nX, nBtnY, nW, nButtonsHeight, 0 );
+		nLeftLimit = nX;
+		if( fShowBack != FALSE )
+		{
+			int nBackX = nX - nGap - nBackW;
+			if( nBackX < nPadX ) nBackX = nPadX;
+			SetDlgItemPos( SDC_BACK, nBackX, nBtnY, nBackW, nButtonsHeight, 0 );
+			nLeftLimit = nBackX;
+		}
+	}
+
+	int nChkIds[4] = { SDC_RUNONFINISH, SDC_README, SDC_VISITSITE, SDC_REBOOT };
+	int nVisibleChecks = 0;
+	for( int i = 0; i < 4; i++ )
+	{
+		HWND hChk = GetDlgItem( nChkIds[i] );
+		if( hChk != NULL && ( ::GetWindowLongPtrW( hChk, GWL_STYLE ) & WS_VISIBLE ) != 0 )
+			nVisibleChecks++;
+	}
+	if( nVisibleChecks > 0 )
+	{
+		int nChkH = NsisScale( 22 );
+		int nChkGap = NsisScale( 2 );
+		int nTotalH = nVisibleChecks * nChkH + ( nVisibleChecks - 1 ) * nChkGap;
+		int nChkY = nFooterTop - NsisPadBottom() - nTotalH;
+		if( nChkY < nBodyY ) nChkY = nBodyY;
+		for( int i = 0; i < 4; i++ )
+		{
+			HWND hChk = GetDlgItem( nChkIds[i] );
+			if( hChk != NULL && ( ::GetWindowLongPtrW( hChk, GWL_STYLE ) & WS_VISIBLE ) != 0 )
+			{
+				SetDlgItemPos( nChkIds[i], nPadX, nChkY, nBodyW, nChkH, 0 );
+				nChkY += nChkH + nChkGap;
+			}
+		}
+	}
+
+	HWND hwndHome = GetDlgItem( SDC_HOMEPAGE );
+	if( hwndHome != NULL && ( ::GetWindowLongPtrW( hwndHome, GWL_STYLE ) & WS_VISIBLE ) != 0 )
+	{
+		int nMaxW = nLeftLimit - nPadX - nGap;
+		if( nMaxW < NsisScale( 24 ) )
+			::ShowWindow( hwndHome, SW_HIDE );
+		else
+		{
+			WCHAR szHome[512];
+			szHome[0] = L'\0';
+			::GetWindowTextW( hwndHome, szHome, 512 );
+			SIZE szText = { 0, 0 };
+			HDC hdc = ::GetDC( GetHwnd() );
+			if( hdc != NULL )
+			{
+				HGDIOBJ hOldFont = ::SelectObject( hdc, m_hFont );
+				::GetTextExtentPoint32W( hdc, szHome, lstrlenW( szHome ), &szText );
+				::SelectObject( hdc, hOldFont );
+				::ReleaseDC( GetHwnd(), hdc );
+			}
+			int nW = szText.cx + NsisScale( 8 );
+			if( nW > nMaxW ) nW = nMaxW;
+			if( nW < NsisScale( 16 ) ) nW = nMaxW;
+			SetDlgItemPos( SDC_HOMEPAGE, nPadX, nFooterTop, nW, nFooterH, 0 );
+		}
+	}
+}
+
 BOOL CSfxDialog::OnInitDialog()
 {
 	fUseBackward = false;
+	m_nDpi = 96;
+	HDC hdcDpi = ::GetDC( GetHwnd() );
+	if( hdcDpi != NULL )
+	{
+		int nDpi = ::GetDeviceCaps( hdcDpi, LOGPIXELSX );
+		if( nDpi > 0 ) m_nDpi = nDpi;
+		::ReleaseDC( GetHwnd(), hdcDpi );
+	}
+	m_fNsisUi = ( m_fNsisPersistentPage != FALSE ||
+			( m_fAllowNsisUi != FALSE && UIStyle == UISTYLE_NSIS && m_uDlgResourceId == 0 ) ) ? TRUE : FALSE;
 	if( m_uDlgResourceId == 0 )
 	{
 		ApplyModernFont();
 		SfxThemeApplyToWindow( GetHwnd() );
+	}
+	if( m_fNsisUi != FALSE )
+	{
+		if( m_fNsisPersistentPage != FALSE )
+		{
+			m_hNsisTitleFont = SfxNsisHostTitleFont();
+		}
+		else if( m_hOwnFont != NULL )
+		{
+			LOGFONT lf;
+			if( ::GetObjectW( m_hOwnFont, sizeof( lf ), &lf ) != 0 )
+			{
+				lf.lfHeight = -::MulDiv( 15, m_nDpi, 96 );
+				lf.lfWeight = FW_SEMIBOLD;
+				m_hNsisTitleFont = ::CreateFontIndirectW( &lf );
+			}
+		}
 	}
 	ApplyRoundedCorners();
 	if( (GUIFlags&GUIFLAGS_NO_TITLE_ICON) == 0 )
@@ -889,6 +1781,8 @@ BOOL CSfxDialog::OnInitDialog()
 	}
 
 	SetDlgItemText( SDC_TEXT, m_lpwszText );
+	if( m_fNsisUi != FALSE && m_uDlgResourceId == 0 )
+		SfxNsisApplyRichText( GetDlgItem( SDC_TEXT ), m_lpwszText, m_hFont );
 	SetCaption( m_lpwszCaption );
 
 	switch( m_uType&SD_BUTTONS_MASK )
@@ -911,6 +1805,25 @@ BOOL CSfxDialog::OnInitDialog()
 		SetButtonText( SDC_BUTTON2, GetLanguageString(STR_BUTTON_CANCEL) );
 		break;
 	}
+	if( m_fNsisUi != FALSE && m_fNsisNextButton != FALSE )
+	{
+		NsisSetNextButtonText();
+		HWND hButton2 = GetDlgItem( SDC_BUTTON2 );
+		if( hButton2 != NULL && ( ::GetWindowLongPtrW( hButton2, GWL_STYLE ) & WS_VISIBLE ) != 0 )
+			SetDlgItemText( SDC_BUTTON2, GetLanguageString( STR_BUTTON_CANCEL ) );
+	}
+	if( m_fNsisUi != FALSE )
+	{
+		HWND hBack = NsisEnsureControl( SDC_BACK, L"BUTTON", WS_TABSTOP | BS_PUSHBUTTON );
+		if( hBack != NULL )
+		{
+			CSfxStringU strBack = L"< ";
+			strBack += GetLanguageString( STR_BUTTON_BACK );
+			::SetWindowTextW( hBack, (LPCWSTR)strBack );
+			::ShowWindow( hBack, g_fSfxWizardPageBack != FALSE ? SW_SHOW : SW_HIDE );
+			::EnableWindow( hBack, g_fSfxWizardPageBack != FALSE ? TRUE : FALSE );
+		}
+	}
 
 	// HomePageUrl=/HomePageText= : the footer shows a label, the link stays hidden.
 	// It must be done before the RTF conversion below, so the footer stays a static
@@ -921,7 +1834,12 @@ BOOL CSfxDialog::OnInitDialog()
 		LPCWSTR lpwszHomeText = GetTextConfigValue( CFG_HOMEPAGETEXT );
 		if( lpwszHomeText == NULL || lpwszHomeText[0] == L'\0' )
 			lpwszHomeText = lpwszHomeUrl;
+		if( m_fNsisUi != FALSE && GetDlgItem( SDC_HOMEPAGE ) == NULL )
+			NsisEnsureControl( SDC_HOMEPAGE, L"STATIC",
+					SS_LEFT | SS_NOTIFY | SS_CENTERIMAGE | SS_ENDELLIPSIS );
 		SetDlgItemText( SDC_HOMEPAGE, lpwszHomeText );
+		if( m_fNsisUi != FALSE )
+			SfxLinkAttach( GetDlgItem( SDC_HOMEPAGE ) );
 	}
 
 	if( m_uDlgResourceId != 0 )
@@ -960,6 +1878,13 @@ BOOL CSfxDialog::OnInitDialog()
 		// HomePageUrl= : the footer gets the look and the behaviour of a link
 		if( lpwszHomeUrl != NULL && lpwszHomeUrl[0] != L'\0' )
 			SfxLinkAttach( GetDlgItem( SDC_HOMEPAGE ) );
+		HWND hwndBack = GetDlgItem( SDC_BACK );
+		if( hwndBack != NULL )
+		{
+			BOOL fShowBack = ( g_fSfxWizardPageBack != FALSE ) ? TRUE : FALSE;
+			::ShowWindow( hwndBack, fShowBack != FALSE ? SW_SHOW : SW_HIDE );
+			::EnableWindow( hwndBack, fShowBack );
+		}
 		SetDialogPos();
 		return FALSE;
 	}
@@ -997,14 +1922,24 @@ BOOL CSfxDialog::OnInitDialog()
 		ShowControl( SDC_ICON, FALSE );
 	}
 
-	if( (GUIFlags&GUIFLAGS_XPSTYLE) == 0 )
-		DisableXPStyles();
+	if( m_fNsisUi != FALSE )
+	{
+		NsisApplyButtonStyles();
+		if( SfxThemeIsDark() != FALSE )
+			SfxApplyDarkControls( GetHwnd() );
+	}
+	else
+	{
+		if( (GUIFlags&GUIFLAGS_XPSTYLE) == 0 )
+			DisableXPStyles();
+		if( SfxThemeIsDark() != FALSE )
+			SfxApplyDarkControls( GetHwnd() );
+	}
 
 	CalculateDialogSize();
 	ResizeAndPosition();
 	SetDialogPos();
-	if( SfxThemeIsDark() != FALSE )
-		SfxApplyDarkControls( GetHwnd() );
+	::InvalidateRect( GetHwnd(), NULL, FALSE );
 	
 	return FALSE;
 }
@@ -1036,14 +1971,10 @@ INT_PTR CSfxDialog::Show( UINT uType, LPCWSTR lpwszCaption, LPCWSTR lpwszText, H
 
 BOOL CSfxDialog::ShowControl( int nControlID, BOOL fShow )
 {
-	if( m_uDlgResourceId == 0 )
-	{
-		HWND hwndContfol = GetDlgItem( nControlID );
-		if( hwndContfol == NULL )
-			return FALSE;
-		return ::ShowWindow( hwndContfol, (fShow == FALSE) ? SW_HIDE: SW_SHOW );
-	}
-	return TRUE;
+	HWND hwndContfol = GetDlgItem( nControlID );
+	if( hwndContfol == NULL )
+		return FALSE;
+	return ::ShowWindow( hwndContfol, (fShow == FALSE) ? SW_HIDE: SW_SHOW );
 }
 
 BOOL CSfxDialog::CalculateTextRect(LPCWSTR lpwszText, LPRECT lpRect, HFONT hFont, UINT uFormat)
@@ -1125,12 +2056,14 @@ void CSfxDialog::ResizeAndPosition()
 		else
 			nButton2width = nButton1width;
 	}
-	if( nButton1width != 0 && nButton1width < 84 )
-		nButton1width = 84;
-	if( nButton2width != 0 && nButton2width < 84 )
-		nButton2width = 84;
-	if( nButtonsHeight < 28 )
-		nButtonsHeight = 28;
+	int nMinBtnW = m_fNsisUi != FALSE ? NsisScale( 84 ) : 84;
+	int nMinBtnH = m_fNsisUi != FALSE ? NsisScale( 26 ) : 28;
+	if( nButton1width != 0 && nButton1width < nMinBtnW )
+		nButton1width = nMinBtnW;
+	if( nButton2width != 0 && nButton2width < nMinBtnW )
+		nButton2width = nMinBtnW;
+	if( nButtonsHeight < nMinBtnH )
+		nButtonsHeight = nMinBtnH;
 	if( nOneButtonID != 0 )
 	{
 		if( nButton1width != 0 && nButton2width != 0 )
@@ -1179,7 +2112,15 @@ void CSfxDialog::ResizeAndPosition()
 		x += SDM_PARENT_OFFSET_X;
 		y += SDM_PARENT_OFFSET_Y;
 	}
-	::SetWindowPos( GetHwnd(), NULL, x, y, nWinWidth, nWinHeight, SWP_NOZORDER );
+	// the wizard host keeps its size and position across pages
+	if( !( m_fNsisPersistentPage != FALSE && s_fNsisHostReused != FALSE ) )
+		::SetWindowPos( GetHwnd(), NULL, x, y, nWinWidth, nWinHeight, SWP_NOZORDER );
+
+	if( m_fNsisUi != FALSE )
+	{
+		NsisPositionControls( nButton1width, nButton2width, nButtonsWidth, nButtonsHeight );
+		return;
+	}
 	
 	if( m_fUseIcon != FALSE )
 	{
@@ -1291,6 +2232,257 @@ void CSfxDialog::DisableXPStyles()
 			procSetWindowTheme( hwnd, L" ", L" " );
 		} while( (hwnd = ::GetWindow(hwnd,GW_HWNDNEXT)) != NULL );
 	}
+	if( hThemeDll != NULL )
+		::FreeLibrary( hThemeDll );
+}
+
+void CSfxDialog::NsisPreparePageReuse()
+{
+	HWND hHost = GetHwnd();
+	if( hHost == NULL )
+		return;
+	HWND h;
+	if( ( h = GetDlgItem( SDC_ICON ) ) != NULL )
+		::ShowWindow( h, SW_SHOW );
+	if( ( h = GetDlgItem( SDC_TEXT ) ) != NULL )
+	{
+		::ShowWindow( h, SW_SHOW );
+		::SetWindowTextW( h, L"" );
+	}
+	if( ( h = GetDlgItem( SDC_TEXT2 ) ) != NULL )
+	{
+		::ShowWindow( h, SW_HIDE );
+		::SetWindowTextW( h, L"" );
+	}
+	if( ( h = GetDlgItem( SDC_BUTTON1 ) ) != NULL )
+	{
+		::ShowWindow( h, SW_SHOW );
+		::SetWindowTextW( h, L"" );
+		::EnableWindow( h, TRUE );
+	}
+	if( ( h = GetDlgItem( SDC_BUTTON2 ) ) != NULL )
+	{
+		::ShowWindow( h, SW_SHOW );
+		::SetWindowTextW( h, L"" );
+		::EnableWindow( h, TRUE );
+	}
+	if( ( h = GetDlgItem( SDC_EXTRACTPATHEDIT ) ) != NULL )
+		::ShowWindow( h, SW_HIDE );
+	if( ( h = GetDlgItem( SDC_EXTRACTPATHBROWSE ) ) != NULL )
+		::ShowWindow( h, SW_HIDE );
+	if( ( h = GetDlgItem( SDC_PROGRESS ) ) != NULL )
+	{
+		::ShowWindow( h, SW_HIDE );
+		::SendMessageW( h, PBM_SETPOS, 0, 0 );
+	}
+	if( ( h = GetDlgItem( SDC_LICENSEACCEPT ) ) != NULL )
+	{
+		::ShowWindow( h, SW_HIDE );
+		::SendMessageW( h, BM_SETCHECK, BST_UNCHECKED, 0 );
+		::EnableWindow( h, TRUE );
+	}
+	if( ( h = GetDlgItem( SDC_LICENSEEDIT ) ) != NULL )
+	{
+		::ShowWindow( h, SW_HIDE );
+		::SetWindowTextW( h, L"" );
+		::EnableWindow( h, TRUE );
+	}
+	if( ( h = GetDlgItem( SDC_CONTENTSLIST ) ) != NULL )
+	{
+		::ShowWindow( h, SW_HIDE );
+		::SendMessageW( h, LB_RESETCONTENT, 0, 0 );
+	}
+	if( ( h = GetDlgItem( SDC_RUNONFINISH ) ) != NULL )
+	{
+		::ShowWindow( h, SW_HIDE );
+		::SendMessageW( h, BM_SETCHECK, BST_UNCHECKED, 0 );
+		::EnableWindow( h, TRUE );
+	}
+	if( ( h = GetDlgItem( SDC_README ) ) != NULL )
+	{
+		::ShowWindow( h, SW_HIDE );
+		::SendMessageW( h, BM_SETCHECK, BST_UNCHECKED, 0 );
+		::EnableWindow( h, TRUE );
+	}
+	if( ( h = GetDlgItem( SDC_REBOOT ) ) != NULL )
+	{
+		::ShowWindow( h, SW_HIDE );
+		::SendMessageW( h, BM_SETCHECK, BST_UNCHECKED, 0 );
+		::EnableWindow( h, TRUE );
+	}
+	if( ( h = GetDlgItem( SDC_VISITSITE ) ) != NULL )
+	{
+		::ShowWindow( h, SW_HIDE );
+		::SendMessageW( h, BM_SETCHECK, BST_UNCHECKED, 0 );
+		::EnableWindow( h, TRUE );
+	}
+	if( ( h = GetDlgItem( SDC_STARTMENUEDIT ) ) != NULL )
+		::ShowWindow( h, SW_HIDE );
+	if( ( h = GetDlgItem( SDC_STARTMENUFOLDERCHECK ) ) != NULL )
+	{
+		::ShowWindow( h, SW_HIDE );
+		::SendMessageW( h, BM_SETCHECK, BST_UNCHECKED, 0 );
+		::EnableWindow( h, TRUE );
+	}
+	if( ( h = GetDlgItem( SDC_DESKTOPSHORTCUT ) ) != NULL )
+	{
+		::ShowWindow( h, SW_HIDE );
+		::SendMessageW( h, BM_SETCHECK, BST_UNCHECKED, 0 );
+		::EnableWindow( h, TRUE );
+	}
+	for( int nComp = 0; nComp < SDC_COMPONENT_MAX; nComp++ )
+	{
+		if( ( h = GetDlgItem( SDC_COMPONENT_BASE + nComp ) ) != NULL )
+		{
+			::ShowWindow( h, SW_HIDE );
+			::SendMessageW( h, BM_SETCHECK, BST_UNCHECKED, 0 );
+		}
+	}
+	if( ( h = GetDlgItem( SDC_HOMEPAGE ) ) != NULL )
+		::ShowWindow( h, SW_SHOW );
+	if( ( h = GetDlgItem( SDC_BACK ) ) != NULL )
+	{
+		::ShowWindow( h, SW_HIDE );
+		::EnableWindow( h, FALSE );
+	}
+	::SendMessageW( hHost, DM_SETDEFID, SDC_BUTTON1, 0 );
+}
+
+void CSfxDialog::NsisCleanupPage()
+{
+	HWND hHost = GetHwnd();
+	if( hHost == NULL )
+		return;
+	::KillTimer( hHost, 1 );
+	m_nTimer = 0;
+	if( m_pActiveDialog == this )
+		m_pActiveDialog = NULL;
+	if( m_hMouseHook != NULL )
+	{
+		::UnhookWindowsHookEx( m_hMouseHook );
+		m_hMouseHook = NULL;
+	}
+	if( m_hKeyboardHook != NULL )
+	{
+		::UnhookWindowsHookEx( m_hKeyboardHook );
+		m_hKeyboardHook = NULL;
+	}
+	::SetWindowLongPtrW( hHost, GWLP_USERDATA, 0 );
+	m_hWnd = NULL;
+	if( m_fNsisDestroyOnEnd != FALSE )
+	{
+		s_hwndNsisHost = NULL;
+		s_pfnNsisBrowseOldProc = NULL;
+		::DestroyWindow( hHost );
+	}
+}
+
+INT_PTR CSfxDialog::ShowNsisPersistent( HWND hwndParent )
+{
+	m_fNsisPersistentPage = TRUE;
+	m_nNsisPageResult = 0;
+	if( s_hwndNsisHost != NULL && ::IsWindow( s_hwndNsisHost ) == FALSE )
+		s_hwndNsisHost = NULL;
+
+	if( s_hwndNsisHost == NULL )
+	{
+		s_fNsisHostReused = FALSE;
+		BYTE LocalDlgTemplate[sizeof(m_DialogsTemplate)];
+		memcpy( LocalDlgTemplate, m_DialogsTemplate, sizeof(m_DialogsTemplate) );
+		NONCLIENTMETRICS ncm;
+		ncm.cbSize = sizeof(ncm);
+		if( SystemParametersInfo( SPI_GETNONCLIENTMETRICS, 0, &ncm, 0 ) != FALSE )
+		{
+			HDC hdc = ::GetDC( NULL );
+			int nHeight = -MulDiv( ncm.lfMessageFont.lfHeight, 72, GetDeviceCaps(hdc, LOGPIXELSY) );
+			::ReleaseDC( NULL, hdc );
+			*((LPWORD)(LocalDlgTemplate+32)) = (WORD)nHeight;
+			*((LPWORD)(LocalDlgTemplate+34)) = (WORD)ncm.lfMessageFont.lfWeight;
+			*((LPBYTE)(LocalDlgTemplate+36)) = ncm.lfMessageFont.lfItalic;
+		}
+		HDC hdcDpi = ::GetDC( NULL );
+		if( hdcDpi != NULL )
+		{
+			int nDpi = ::GetDeviceCaps( hdcDpi, LOGPIXELSX );
+			if( nDpi > 0 ) s_nNsisHostDpi = nDpi;
+			::ReleaseDC( NULL, hdcDpi );
+		}
+		SfxThemeInit();
+		HMODULE hRsrcModule = ::GetModuleHandleW( NULL );
+		HWND hHost = ::CreateDialogIndirectParam( hRsrcModule, (LPCDLGTEMPLATE)LocalDlgTemplate,
+				hwndParent, SfxDialogProc, (LPARAM)this );
+		if( hHost == NULL )
+		{
+			m_fNsisPersistentPage = FALSE;
+			return 0;
+		}
+		s_hwndNsisHost = hHost;
+		::ShowWindow( hHost, SW_SHOW );
+		::UpdateWindow( hHost );
+	}
+	else
+	{
+		s_fNsisHostReused = TRUE;
+		HWND hHost = s_hwndNsisHost;
+		m_hWnd = hHost;
+		::SetWindowLongPtrW( hHost, GWLP_USERDATA, (LONG_PTR)this );
+		::SendMessageW( hHost, WM_SETREDRAW, FALSE, 0 );
+		NsisPreparePageReuse();
+		m_hFont = (HFONT)::SendMessageW( hHost, WM_GETFONT, 0, 0 );
+		OnInitDialog();
+	}
+
+	HWND hHost = s_hwndNsisHost;
+	if( hHost == NULL )
+		return m_nNsisPageResult;
+	if( hwndParent != NULL )
+		::EnableWindow( hwndParent, FALSE );
+	HWND hCurFocus = ::GetFocus();
+	BOOL fHaveChildFocus = ( hCurFocus != NULL && ::IsChild( hHost, hCurFocus ) != FALSE &&
+			::IsWindowVisible( hCurFocus ) != FALSE && ::IsWindowEnabled( hCurFocus ) != FALSE ) ? TRUE : FALSE;
+	if( fHaveChildFocus == FALSE )
+	{
+		HWND hFocus = GetDlgItem( SDC_BUTTON1 );
+		if( hFocus == NULL || ( ::GetWindowLongPtrW( hFocus, GWL_STYLE ) & WS_VISIBLE ) == 0 ||
+				::IsWindowEnabled( hFocus ) == FALSE )
+			hFocus = GetDlgItem( SDC_BUTTON2 );
+		if( hFocus != NULL )
+			::SetFocus( hFocus );
+	}
+	if( s_fNsisHostReused != FALSE )
+	{
+		::SendMessageW( hHost, WM_SETREDRAW, TRUE, 0 );
+		::InvalidateRect( hHost, NULL, TRUE );
+		::RedrawWindow( hHost, NULL, NULL,
+				RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW );
+	}
+
+	MSG msg;
+	for( ;; )
+	{
+		BOOL bRet = ::GetMessageW( &msg, NULL, 0, 0 );
+		if( bRet <= 0 )
+		{
+			m_nNsisPageResult = 0;
+			break;
+		}
+		if( msg.message == SFX_NSIS_PAGE_END_MSG && msg.hwnd == s_hwndNsisHost )
+		{
+			m_nNsisPageResult = (INT_PTR)msg.wParam;
+			break;
+		}
+		if( !::IsDialogMessageW( s_hwndNsisHost, &msg ) )
+		{
+			::TranslateMessage( &msg );
+			::DispatchMessageW( &msg );
+		}
+	}
+	HWND hHostBeforeCleanup = s_hwndNsisHost;
+	if( hHostBeforeCleanup != NULL )
+		NsisCleanupPage();
+	if( hwndParent != NULL && ::IsWindow( hwndParent ) != FALSE )
+		::EnableWindow( hwndParent, TRUE );
+	return m_nNsisPageResult;
 }
 
 INT_PTR CSfxDialog::ShowImpl( HWND hwndParent )
@@ -1333,8 +2525,79 @@ INT_PTR CSfxDialog::ShowImpl( HWND hwndParent )
 		m_uDlgResourceId = 0;
 	}
 	SfxThemeInit();
+	// NSIS wizard: one window stays open for the whole wizard, pages are
+	// repainted inside it (the host is created once and reused).
+	if( m_uDlgResourceId == 0 && m_fNsisWizardPage != FALSE && m_fAllowNsisUi != FALSE &&
+			UIStyle == UISTYLE_NSIS )
+		return ShowNsisPersistent( hwndParent );
+#ifdef _SFX_CLASSIC
+	// Classic wizard pages are separate top-level windows. Keep the previous
+	// page visible until the next one has been created and painted, then
+	// destroy it: this removes the desktop flash between pages.
+	if( m_uDlgResourceId != 0 )
+		return ShowClassicModal( hRsrcModule, lpDlgTemplate, hwndParent );
+#endif
 	return DialogBoxIndirectParam( hRsrcModule, lpDlgTemplate, hwndParent, SfxDialogProc, (LPARAM)this );
 }
+
+#ifdef _SFX_CLASSIC
+INT_PTR CSfxDialog::ShowClassicModal( HMODULE hInst, LPCDLGTEMPLATE lpTemplate, HWND hwndParent )
+{
+	m_fClassicModal = TRUE;
+	m_fClassicModalDone = FALSE;
+	m_nClassicModalResult = 0;
+	HWND hwnd = ::CreateDialogIndirectParamW( hInst, lpTemplate, hwndParent,
+			SfxDialogProc, (LPARAM)this );
+	if( hwnd == NULL )
+	{
+		m_fClassicModal = FALSE;
+		return 0;
+	}
+	::ShowWindow( hwnd, SW_SHOW );
+	::RedrawWindow( hwnd, NULL, NULL,
+			RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN | RDW_FRAME );
+	if( s_hwndClassicParked != NULL && s_hwndClassicParked != hwnd &&
+			::IsWindow( s_hwndClassicParked ) != FALSE )
+		::DestroyWindow( s_hwndClassicParked );
+	s_hwndClassicParked = NULL;
+	if( ::GetForegroundWindow() != hwnd )
+		::SetForegroundWindow( hwnd );
+	if( ::GetFocus() == NULL || ::IsChild( hwnd, ::GetFocus() ) == FALSE )
+	{
+		HWND hFirst = ::GetNextDlgTabItem( hwnd, NULL, FALSE );
+		if( hFirst != NULL )
+			::SetFocus( hFirst );
+		else
+			::SetFocus( hwnd );
+	}
+	MSG msg;
+	while( m_fClassicModalDone == FALSE )
+	{
+		int nRet = ::GetMessageW( &msg, NULL, 0, 0 );
+		if( nRet <= 0 )
+		{
+			if( nRet == 0 )
+				::PostQuitMessage( (int)msg.wParam );
+			break;
+		}
+		if( m_fClassicModalDone != FALSE )
+			break;
+		if( ::IsDialogMessageW( hwnd, &msg ) == FALSE )
+		{
+			::TranslateMessage( &msg );
+			::DispatchMessageW( &msg );
+		}
+	}
+	m_fClassicModal = FALSE;
+	// The parked window outlives this dialog object, so clean up hooks/fonts and
+	// detach the object pointer while the object is still valid.
+	DialogProc( WM_DESTROY, 0, 0 );
+	if( hwnd != NULL && ::IsWindow( hwnd ) != FALSE )
+		::SetWindowLongPtrW( hwnd, GWLP_USERDATA, 0 );
+	s_hwndClassicParked = hwnd;
+	return m_nClassicModalResult;
+}
+#endif
 
 void CSfxDialog::SetCaption( LPCWSTR lpwszCaption )
 {
@@ -1348,6 +2611,13 @@ void CSfxDialog::SetCaption( LPCWSTR lpwszCaption )
 		lpwszCaption++;
 	}
 	SetWindowText( GetHwnd(), ustrCaption );
+	if( m_fNsisUi != FALSE && ::IsWindow( GetHwnd() ) != FALSE )
+	{
+		RECT rc;
+		::GetClientRect( GetHwnd(), &rc );
+		rc.bottom = NsisHeaderH();
+		::InvalidateRect( GetHwnd(), &rc, FALSE );
+	}
 }
 /*--------------------------------------------------------------------------*/
 // CSfxDialog_BeginPromptClassic
@@ -1420,15 +2690,34 @@ BOOL CSfxDialog_ExtractPath::OnInitDialog()
 	ShowControl( SDC_EXTRACTPATHEDIT, TRUE );
 	ShowControl( SDC_EXTRACTPATHBROWSE, TRUE );
 	
-	TCHAR		szPath[MAX_PATH+1];
-	SHFILEINFO	shfi = { 0 };
+	HWND hBrowse = GetDlgItem( SDC_EXTRACTPATHBROWSE );
+	HICON hIcon = (HICON)::GetPropW( hBrowse, SFX_BROWSE_ICON_PROP );
+	if( hIcon == NULL )
+	{
+		TCHAR		szPath[MAX_PATH+1];
+		SHFILEINFO	shfi = { 0 };
+		GetSystemDirectory( szPath, MAX_PATH );
+		SHGetFileInfo( szPath, 0, &shfi, sizeof(shfi), SHGFI_ICON|SHGFI_SMALLICON|SHGFI_OPENICON );
+		hIcon = shfi.hIcon;
+		if( hIcon != NULL )
+			::SetPropW( hBrowse, SFX_BROWSE_ICON_PROP, (HANDLE)hIcon );
+	}
+	m_hBrowseIcon = hIcon;
 
-	GetSystemDirectory( szPath, MAX_PATH );
-	SHGetFileInfo( szPath, 0, &shfi, sizeof(shfi), SHGFI_ICON|SHGFI_SMALLICON|SHGFI_OPENICON );
-	m_hBrowseIcon = shfi.hIcon;
-	::SetPropW( GetDlgItem(SDC_EXTRACTPATHBROWSE), SFX_BROWSE_ICON_PROP, (HANDLE)m_hBrowseIcon );
-
-	m_pfnOldButtonProc = (WNDPROC)::SetWindowLongPtr( GetDlgItem(SDC_EXTRACTPATHBROWSE), GWLP_WNDPROC, (LONG_PTR)ButtonIconProc );
+	if( m_fNsisPersistentPage != FALSE )
+	{
+		if( s_pfnNsisBrowseOldProc == NULL )
+		{
+			s_pfnNsisBrowseOldProc = (WNDPROC)::SetWindowLongPtrW( hBrowse, GWLP_WNDPROC, (LONG_PTR)ButtonIconProc );
+			::SetPropW( hBrowse, L"SfxBrowseOldProc", (HANDLE)s_pfnNsisBrowseOldProc );
+		}
+		m_pfnOldButtonProc = s_pfnNsisBrowseOldProc;
+	}
+	else
+	{
+		m_pfnOldButtonProc = (WNDPROC)::SetWindowLongPtr( hBrowse, GWLP_WNDPROC, (LONG_PTR)ButtonIconProc );
+		::SetPropW( hBrowse, L"SfxBrowseOldProc", (HANDLE)m_pfnOldButtonProc );
+	}
 	retValue = CSfxDialog::OnInitDialog();
 	SetPathText();
 	return retValue;
@@ -1440,6 +2729,15 @@ void CSfxDialog_ExtractPath::CalculateDialogSize()
 
 	RECT	rc;
 
+	if( m_fNsisUi != FALSE )
+	{
+		if( m_fNsisFixedPage != FALSE )
+			return;
+		if( m_dlgSize.cx < (ExtractPathWidth-::GetSystemMetrics(SM_CXDLGFRAME)) )
+			m_dlgSize.cx = ExtractPathWidth-::GetSystemMetrics(SM_CXDLGFRAME);
+		m_dlgSize.cy += NsisScale( 26 ) + NsisScale( 18 );
+		return;
+	}
 	if( m_dlgSize.cx < (ExtractPathWidth-::GetSystemMetrics(SM_CXDLGFRAME)) )
 		m_dlgSize.cx = ExtractPathWidth-::GetSystemMetrics(SM_CXDLGFRAME);
 	GetDlgItemRect( SDC_EXTRACTPATHEDIT, &rc );
@@ -1452,6 +2750,23 @@ void CSfxDialog_ExtractPath::ResizeAndPosition()
 
 	RECT	rc1;
 	RECT	rc2;
+
+	if( m_fNsisUi != FALSE )
+	{
+		GetClientRect( &rc2 );
+		int nEditH = NsisScale( 26 );
+		int nBrowseW = NsisScale( 28 );
+		int nGap = NsisScale( 6 );
+		int nFooterTop = rc2.bottom - NsisFooterH();
+		int nEditY = nFooterTop - NsisPadBottom() - nEditH;
+		int nEditX = NsisPadX();
+		int nEditW = rc2.right - 2 * NsisPadX() - nGap - nBrowseW;
+		if( nEditW < NsisScale( 80 ) ) nEditW = NsisScale( 80 );
+		SetDlgItemPos( SDC_EXTRACTPATHEDIT, nEditX, nEditY, nEditW, nEditH, 0 );
+		SetDlgItemPos( SDC_EXTRACTPATHBROWSE, nEditX + nEditW + nGap, nEditY, nBrowseW, nEditH, 0 );
+		m_nBrowseButtonSize = nBrowseW;
+		return;
+	}
 
 	GetDlgItemRect( SDC_BUTTON1, &rc1 );
 	GetDlgItemRect( SDC_EXTRACTPATHEDIT, &rc2 );
@@ -1467,32 +2782,33 @@ void CSfxDialog_ExtractPath::ResizeAndPosition()
 
 INT_PTR CALLBACK CSfxDialog_ExtractPath::ButtonIconProc( HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam )
 {
-	CSfxDialog_ExtractPath * pThis = (CSfxDialog_ExtractPath *)GetWindowLongPtr( GetParent(hwnd), GWLP_USERDATA );
-	if( pThis == NULL )
-		return DefWindowProc( hwnd, message, wParam, lParam );
-	
+	WNDPROC pOldProc = (WNDPROC)::GetPropW( hwnd, L"SfxBrowseOldProc" );
 	INT_PTR Result = 0;
-	if( pThis->m_pfnOldButtonProc != NULL )
-		Result = ::CallWindowProc( pThis->m_pfnOldButtonProc, hwnd, message, wParam, lParam );
+	if( pOldProc != NULL )
+		Result = ::CallWindowProc( pOldProc, hwnd, message, wParam, lParam );
+	else
+		Result = DefWindowProc( hwnd, message, wParam, lParam );
 	
 	HDC		hDC;
 	RECT	rc;
 	int		nIconCx = ::GetSystemMetrics( SM_CXSMICON );
 	int		nIconCy = ::GetSystemMetrics( SM_CYSMICON );
+	HICON	hIcon = (HICON)::GetPropW( hwnd, SFX_BROWSE_ICON_PROP );
 	switch( message )
 	{
 	case WM_PAINT:
 		// in dark mode the owner-drawn button paints its icon itself
-		if( ( ::GetWindowLongPtrW( hwnd, GWL_STYLE ) & BS_TYPEMASK ) != BS_OWNERDRAW )
+		if( hIcon != NULL && ( ::GetWindowLongPtrW( hwnd, GWL_STYLE ) & BS_TYPEMASK ) != BS_OWNERDRAW )
 		{
 			hDC = ::GetWindowDC( hwnd );
 			::GetWindowRect( hwnd, &rc );
-			::DrawIconEx( hDC, (rc.right-rc.left-nIconCx)/2,(rc.bottom-rc.top-nIconCy)/2, pThis->m_hBrowseIcon, nIconCx, nIconCy, 0, NULL, DI_MASK|DI_IMAGE );
+			::DrawIconEx( hDC, (rc.right-rc.left-nIconCx)/2,(rc.bottom-rc.top-nIconCy)/2, hIcon, nIconCx, nIconCy, 0, NULL, DI_MASK|DI_IMAGE );
 			::ReleaseDC( hwnd, hDC );
 		}
 		break;
 	case WM_DESTROY:
-		::SetWindowLongPtr( hwnd, GWLP_WNDPROC, (LONG_PTR)pThis->m_pfnOldButtonProc );
+		if( pOldProc != NULL )
+			::SetWindowLongPtrW( hwnd, GWLP_WNDPROC, (LONG_PTR)pOldProc );
 		break;
 	}
 
@@ -1501,6 +2817,9 @@ INT_PTR CALLBACK CSfxDialog_ExtractPath::ButtonIconProc( HWND hwnd, UINT message
 
 void CSfxDialog_ExtractPath::SetPathText()
 {
+	// the wizard reuses one window: the password page may have replaced the
+	// shared edit control with a masked one, so clear the password character
+	SendDlgItemMessage( SDC_EXTRACTPATHEDIT, EM_SETPASSWORDCHAR, 0, 0 );
 	::SetFocus( GetDlgItem(SDC_EXTRACTPATHEDIT) );
 	SetDlgItemText( SDC_EXTRACTPATHEDIT, extractPath );
 	SendDlgItemMessage( SDC_EXTRACTPATHEDIT, EM_SETSEL, extractPath.Len(), extractPath.Len() );
@@ -1523,6 +2842,7 @@ void CSfxDialog_ExtractPath::OnCommand( int nControlID )
 // Modern folder picker (IFileOpenDialog with FOS_PICKFOLDERS): it follows the
 // Windows theme and looks native on Windows 11. Returns FALSE when the dialog
 // cannot be created/shown, so the caller can fall back to SHBrowseForFolder.
+#ifndef _SFX_CLASSIC
 static BOOL SfxPickFolderModern( HWND hwndOwner, LPCWSTR lpwszTitle, LPCWSTR lpwszInitial, CSfxStringU &strPath )
 {
 	// the class id is written out here so the module does not depend on uuid.lib;
@@ -1545,8 +2865,12 @@ static BOOL SfxPickFolderModern( HWND hwndOwner, LPCWSTR lpwszTitle, LPCWSTR lpw
 		if( lpwszInitial != NULL && lpwszInitial[0] != L'\0' )
 		{
 			HMODULE hShell = ::GetModuleHandleW( L"shell32.dll" );
+			BOOL fOwnShell = FALSE;
 			if( hShell == NULL )
+			{
 				hShell = ::LoadLibraryW( L"shell32.dll" );
+				fOwnShell = TRUE;
+			}
 			SfxSHCreateItemFromParsingNameProc pfnCreate = (SfxSHCreateItemFromParsingNameProc)
 				::GetProcAddress( hShell, "SHCreateItemFromParsingName" );
 			if( pfnCreate != NULL )
@@ -1558,6 +2882,8 @@ static BOOL SfxPickFolderModern( HWND hwndOwner, LPCWSTR lpwszTitle, LPCWSTR lpw
 					pFolder->Release();
 				}
 			}
+			if( fOwnShell != FALSE && hShell != NULL )
+				::FreeLibrary( hShell );
 		}
 		hr = pDlg->Show( hwndOwner );
 		if( hr == HRESULT_FROM_WIN32( ERROR_CANCELLED ) )
@@ -1581,12 +2907,19 @@ static BOOL SfxPickFolderModern( HWND hwndOwner, LPCWSTR lpwszTitle, LPCWSTR lpw
 	pDlg->Release();
 	return fHandled;
 }
+#endif // !_SFX_CLASSIC
 
 void CSfxDialog_ExtractPath::BrowseExtractPath()
 {
 	CSfxStringU strInitial = GetDlgItemText( SDC_EXTRACTPATHEDIT );
 	CSfxStringU strPath;
-	BOOL fHandled = SfxPickFolderModern( GetHwnd(), lpwszExtractPathTitle, (LPCWSTR)strInitial, strPath );
+	BOOL fHandled = FALSE;
+#ifndef _SFX_CLASSIC
+	if( UIStyle != UISTYLE_CLASSIC )
+		fHandled = SfxPickFolderModern( GetHwnd(), lpwszExtractPathTitle, (LPCWSTR)strInitial, strPath );
+#else
+	UNREFERENCED_PARAMETER( strInitial );
+#endif
 	if( fHandled == FALSE )
 	{
 		BROWSEINFO	bi;
@@ -1594,6 +2927,7 @@ void CSfxDialog_ExtractPath::BrowseExtractPath()
 
 		memset( &bi, 0, sizeof(bi) );
 		bi.hwndOwner = GetHwnd();
+		bi.lpszTitle = lpwszExtractPathTitle;
 		bi.ulFlags = BIF_RETURNONLYFSDIRS|BIF_NEWDIALOGSTYLE;
 
 		LPITEMIDLIST pidl = safe_SHBrowseForFolder( &bi );
@@ -1657,6 +2991,14 @@ void CSfxDialog_BeginPromptWithExtractPath::CalculateDialogSize()
 	m_rcExtractPathText.left = m_rcExtractPathText.top =
 		m_rcExtractPathText.right = m_rcExtractPathText.bottom = 0;
 	CSfxStringU ustrExtractPathText = GetDlgItemText(SDC_TEXT2);
+	if( m_fNsisUi != FALSE )
+	{
+		int nBodyW = NsisMinWidth() - 2 * NsisPadX();
+		NsisMeasureText( (LPCWSTR)ustrExtractPathText, &m_rcExtractPathText, m_hFont, nBodyW );
+		if( m_fNsisFixedPage == FALSE )
+			m_dlgSize.cy += m_rcExtractPathText.bottom + NsisScale( 8 );
+		return;
+	}
 	if( CalculateTextRect( (LPCWSTR)ustrExtractPathText, &m_rcExtractPathText, m_hFont, DT_LEFT|DT_NOPREFIX|DT_WORDBREAK|DT_EXPANDTABS ) != FALSE )
 	{
 		if( (m_rcExtractPathText.right+SDM_BORDER_LEFT+SDM_BORDER_RIGHT) > m_dlgSize.cx )
@@ -1672,6 +3014,16 @@ void CSfxDialog_BeginPromptWithExtractPath::ResizeAndPosition()
 
 	RECT	rc;
 	GetDlgItemRect( SDC_EXTRACTPATHEDIT, &rc );
+	if( m_fNsisUi != FALSE )
+	{
+		RECT rcClient;
+		GetClientRect( &rcClient );
+		int nLabelY = rc.top - NsisScale( 8 ) - m_rcExtractPathText.bottom;
+		SetDlgItemPos( SDC_TEXT2, NsisPadX(), nLabelY,
+				rcClient.right - 2 * NsisPadX(), m_rcExtractPathText.bottom + 1, 0 );
+		SetPathText();
+		return;
+	}
 	SetDlgItemPos( SDC_TEXT2, rc.left, rc.top - m_rcExtractPathText.bottom - SDM_EXTRACT_PATH_SPACE_TO_EDIT,
 //										m_rcExtractPathText.right+SDM_BORDER_RIGHT-1, m_rcExtractPathText.bottom+1, 0 );
 										m_rcExtractPathText.right+1, m_rcExtractPathText.bottom+1, 0 );
@@ -1688,20 +3040,111 @@ BOOL CSfxDialog_FinishMessage::OnInitDialog()
 	// RunOnFinish= : optional "run the program" checkbox in the finish dialog
 	LPCWSTR lpwszRun = GetTextConfigValue( CFG_RUNONFINISH );
 	HWND hwndRun = GetDlgItem( SDC_RUNONFINISH );
+	if( m_fNsisUi != FALSE && lpwszRun != NULL && lpwszRun[0] != L'\0' && hwndRun == NULL )
+		hwndRun = NsisEnsureControl( SDC_RUNONFINISH, L"BUTTON", WS_TABSTOP | BS_AUTOCHECKBOX );
+#ifdef _SFX_CLASSIC
+	if( lpwszRun == NULL || lpwszRun[0] == L'\0' ) lpwszRun = NULL;
+#endif
 	if( lpwszRun != NULL && lpwszRun[0] != L'\0' )
 	{
 		LPCWSTR lpwszLabel = GetTextConfigValue( CFG_RUNONFINISHTEXT );
 		if( lpwszLabel == NULL || lpwszLabel[0] == L'\0' )
 			lpwszLabel = GetLanguageString( STR_RUN_ON_FINISH );
+		LPCWSTR lpwszChecked = GetTextConfigValue( CFG_RUNONFINISHCHECKED );
+		BOOL fChecked = ( lpwszChecked != NULL && lpwszChecked[0] == L'1' ) ? TRUE : FALSE;
 		m_fRunOnFinish = TRUE;
 		SetDlgItemText( SDC_RUNONFINISH, lpwszLabel );
 		if( hwndRun != NULL )
+		{
 			::ShowWindow( hwndRun, SW_SHOW );
+			::SendMessageW( hwndRun, BM_SETCHECK, fChecked != FALSE ? BST_CHECKED : BST_UNCHECKED, 0 );
+		}
 	}
 	else
 	{
 		if( hwndRun != NULL )
 			::ShowWindow( hwndRun, SW_HIDE );
+	}
+	// ReadMe= : optional "open readme" check box
+	LPCWSTR lpwszReadMe = GetTextConfigValue( CFG_README );
+	HWND hwndReadMe = GetDlgItem( SDC_README );
+	if( m_fNsisUi != FALSE && lpwszReadMe != NULL && lpwszReadMe[0] != L'\0' && hwndReadMe == NULL )
+		hwndReadMe = NsisEnsureControl( SDC_README, L"BUTTON", WS_TABSTOP | BS_AUTOCHECKBOX );
+#ifdef _SFX_CLASSIC
+	if( lpwszReadMe == NULL || lpwszReadMe[0] == L'\0' || hwndReadMe == NULL ) lpwszReadMe = NULL;
+#endif
+	if( lpwszReadMe != NULL && lpwszReadMe[0] != L'\0' && hwndReadMe != NULL )
+	{
+		LPCWSTR lpwszLabel = GetTextConfigValue( CFG_READMETEXT );
+		if( lpwszLabel == NULL || lpwszLabel[0] == L'\0' )
+			lpwszLabel = GetLanguageString( STR_README );
+		LPCWSTR lpwszChecked = GetTextConfigValue( CFG_READMECHECKED );
+		BOOL fChecked = ( lpwszChecked != NULL && lpwszChecked[0] == L'1' ) ? TRUE : FALSE;
+		m_fReadMe = TRUE;
+		SetDlgItemText( SDC_README, lpwszLabel );
+		::ShowWindow( hwndReadMe, SW_SHOW );
+		::SendMessageW( hwndReadMe, BM_SETCHECK, fChecked != FALSE ? BST_CHECKED : BST_UNCHECKED, 0 );
+	}
+	else if( hwndReadMe != NULL )
+		::ShowWindow( hwndReadMe, SW_HIDE );
+	// Reboot=1 : optional "restart the computer" check box
+	LPCWSTR lpwszReboot = GetTextConfigValue( CFG_REBOOT );
+	BOOL fRebootCfg = ( lpwszReboot != NULL && lpwszReboot[0] == L'1' ) ? TRUE : FALSE;
+	HWND hwndReboot = GetDlgItem( SDC_REBOOT );
+	if( m_fNsisUi != FALSE && fRebootCfg != FALSE && hwndReboot == NULL )
+		hwndReboot = NsisEnsureControl( SDC_REBOOT, L"BUTTON", WS_TABSTOP | BS_AUTOCHECKBOX );
+#ifdef _SFX_CLASSIC
+	if( hwndReboot == NULL ) fRebootCfg = FALSE;
+#endif
+	if( fRebootCfg != FALSE && hwndReboot != NULL )
+	{
+		LPCWSTR lpwszLabel = GetTextConfigValue( CFG_REBOOTTEXT );
+		if( lpwszLabel == NULL || lpwszLabel[0] == L'\0' )
+			lpwszLabel = GetLanguageString( STR_REBOOT_NOW );
+		m_fReboot = TRUE;
+		SetDlgItemText( SDC_REBOOT, lpwszLabel );
+		::ShowWindow( hwndReboot, SW_SHOW );
+		::SendMessageW( hwndReboot, BM_SETCHECK, BST_UNCHECKED, 0 );
+	}
+	else if( hwndReboot != NULL )
+		::ShowWindow( hwndReboot, SW_HIDE );
+	// HomePageUrl= : optional "visit the author's website" check box,
+	// unchecked by default; VisitSiteChecked=1 makes it checked by default
+	LPCWSTR lpwszUrl = GetTextConfigValue( CFG_HOMEPAGEURL );
+	BOOL fVisitCfg = ( lpwszUrl != NULL && lpwszUrl[0] != L'\0' ) ? TRUE : FALSE;
+	HWND hwndVisit = GetDlgItem( SDC_VISITSITE );
+	if( m_fNsisUi != FALSE && fVisitCfg != FALSE && hwndVisit == NULL )
+		hwndVisit = NsisEnsureControl( SDC_VISITSITE, L"BUTTON", WS_TABSTOP | BS_AUTOCHECKBOX );
+#ifdef _SFX_CLASSIC
+	if( hwndVisit == NULL ) fVisitCfg = FALSE;
+#endif
+	if( fVisitCfg != FALSE && hwndVisit != NULL )
+	{
+		LPCWSTR lpwszLabel = GetTextConfigValue( CFG_VISITSITETEXT );
+		if( lpwszLabel == NULL || lpwszLabel[0] == L'\0' )
+			lpwszLabel = GetLanguageString( STR_VISIT_SITE );
+		LPCWSTR lpwszChecked = GetTextConfigValue( CFG_VISITSITECHECKED );
+		BOOL fChecked = ( lpwszChecked != NULL && lpwszChecked[0] == L'1' ) ? TRUE : FALSE;
+		LPCWSTR lpwszRequired = GetTextConfigValue( CFG_VISITSITEREQUIRED );
+		BOOL fRequired = ( lpwszRequired != NULL && lpwszRequired[0] == L'1' ) ? TRUE : FALSE;
+		m_fVisitSite = TRUE;
+		m_fVisitSiteRequired = fRequired;
+		if( fRequired != FALSE )
+			fChecked = TRUE;
+		SetDlgItemText( SDC_VISITSITE, lpwszLabel );
+		::ShowWindow( hwndVisit, SW_SHOW );
+		::SendMessageW( hwndVisit, BM_SETCHECK, fChecked != FALSE ? BST_CHECKED : BST_UNCHECKED, 0 );
+		::EnableWindow( hwndVisit, fRequired != FALSE ? FALSE : TRUE );
+	}
+	else if( hwndVisit != NULL )
+		::ShowWindow( hwndVisit, SW_HIDE );
+	if( m_fNsisUi != FALSE )
+	{
+		SetDlgItemText( SDC_BUTTON1, GetLanguageString( STR_BUTTON_FINISH ) );
+		CalculateDialogSize();
+		ResizeAndPosition();
+		SetDialogPos();
+		::InvalidateRect( GetHwnd(), NULL, FALSE );
 	}
 	if( FinishMessage > 1 )
 		SetButtonTimer( FinishMessage );
@@ -1711,11 +3154,24 @@ BOOL CSfxDialog_FinishMessage::OnInitDialog()
 
 void CSfxDialog_FinishMessage::UpdateRunOnFinishState()
 {
-	if( m_fRunOnFinish == FALSE )
-		return;
-	// read it while the control still exists: on WM_DESTROY the children are gone
-	m_fRunOnFinishChecked =
-		( SendDlgItemMessage( SDC_RUNONFINISH, BM_GETCHECK, 0, 0 ) == BST_CHECKED ) ? TRUE : FALSE;
+	// read it while controls still exist: on WM_DESTROY the children are gone
+	if( m_fRunOnFinish != FALSE )
+		m_fRunOnFinishChecked =
+			( SendDlgItemMessage( SDC_RUNONFINISH, BM_GETCHECK, 0, 0 ) == BST_CHECKED ) ? TRUE : FALSE;
+	if( m_fReadMe != FALSE )
+		m_fReadMeChecked =
+			( SendDlgItemMessage( SDC_README, BM_GETCHECK, 0, 0 ) == BST_CHECKED ) ? TRUE : FALSE;
+	if( m_fReboot != FALSE )
+		m_fRebootChecked =
+			( SendDlgItemMessage( SDC_REBOOT, BM_GETCHECK, 0, 0 ) == BST_CHECKED ) ? TRUE : FALSE;
+	if( m_fVisitSite != FALSE )
+	{
+		if( m_fVisitSiteRequired != FALSE )
+			m_fVisitSiteChecked = TRUE;
+		else
+			m_fVisitSiteChecked =
+				( SendDlgItemMessage( SDC_VISITSITE, BM_GETCHECK, 0, 0 ) == BST_CHECKED ) ? TRUE : FALSE;
+	}
 }
 
 void CSfxDialog_FinishMessage::OnCommand( int nControlID )
@@ -1741,31 +3197,262 @@ BOOL CSfxDialog_License::OnInitDialog()
 	LPCWSTR lpwszRequired;
 	HWND hwndText;
 
+	m_fClassicEdit = ( m_uDlgResourceId == 0 && UIStyle == UISTYLE_CLASSIC ) ? TRUE : FALSE;
+
 	CSfxDialog::OnInitDialog();
 
 	lpwszAccept = GetTextConfigValue( CFG_LICENSEACCEPTTEXT );
 	if( lpwszAccept == NULL || lpwszAccept[ 0 ] == L'\0' )
 		lpwszAccept = GetLanguageString( STR_LICENSE_ACCEPT );
-	SetDlgItemText( SDC_LICENSEACCEPT, lpwszAccept );
+#ifdef _SFX_CLASSIC
+	{
+		SetDlgItemText( SDC_LICENSEACCEPT, lpwszAccept );
+		lpwszRequired = GetTextConfigValue( CFG_LICENSEREQUIRED );
+		m_fRequired = ( lpwszRequired != NULL && lpwszRequired[ 0 ] == L'0' ) ? FALSE : TRUE;
+		if( m_fRequired != FALSE )
+		{
+			SetButtonText( SDC_BUTTON1, GetLanguageString( STR_LICENSE_ACCEPT_BUTTON ) );
+			::EnableWindow( GetDlgItem( SDC_BUTTON1 ), FALSE );
+		}
+		hwndText = GetDlgItem( SDC_TEXT );
+		if( hwndText != NULL )
+		{
+			HWND hEdit = NULL;
+			WCHAR szClass[16];
+			szClass[ 0 ] = L'\0';
+			::GetClassNameW( hwndText, szClass, 16 );
+			if( lstrcmpiW( szClass, L"Edit" ) != 0 )
+			{
+				RECT rc;
+				GetDlgItemRect( SDC_TEXT, &rc );
+				CSfxStringU strLicense = GetDlgItemText( SDC_TEXT );
+				CSfxStringU strLicenseEdit;
+				for( LPCWSTR p = (LPCWSTR)strLicense; *p != L'\0'; p++ )
+				{
+					if( *p == L'\n' && ( p == (LPCWSTR)strLicense || p[-1] != L'\r' ) )
+						strLicenseEdit += L"\r\n";
+					else
+						strLicenseEdit += *p;
+				}
+				HFONT hFont = m_hFont != NULL ? m_hFont : (HFONT)SendMessage( WM_GETFONT, 0, 0 );
+				::DestroyWindow( hwndText );
+				hEdit = ::CreateWindowExW( 0, L"EDIT", (LPCWSTR)strLicenseEdit,
+						WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | ES_MULTILINE |
+						ES_READONLY | ES_AUTOVSCROLL | ES_LEFT,
+						rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top,
+						GetHwnd(), (HMENU)(INT_PTR)SDC_TEXT,
+						::GetModuleHandleW( NULL ), NULL );
+				if( hEdit != NULL && hFont != NULL )
+					::SendMessageW( hEdit, WM_SETFONT, (WPARAM)hFont, TRUE );
+			}
+			else
+				hEdit = hwndText;
+			if( hEdit != NULL )
+			{
+				LONG_PTR style = ::GetWindowLongPtrW( hEdit, GWL_STYLE );
+				::SetWindowLongPtrW( hEdit, GWL_STYLE, style | WS_VSCROLL | ES_AUTOVSCROLL |
+						ES_MULTILINE | ES_READONLY | ES_LEFT );
+			}
+		}
+		return FALSE;
+	}
+#endif
+	if( m_fClassicEdit != FALSE )
+	{
+		HWND hwndStatic = GetDlgItem( SDC_TEXT );
+		if( hwndStatic != NULL )
+		{
+			HWND hEdit = NULL;
+			RECT rc;
+			GetDlgItemRect( SDC_TEXT, &rc );
+			CSfxStringU strLicense = GetDlgItemText( SDC_TEXT );
+			CSfxStringU strLicenseEdit;
+			for( LPCWSTR p = (LPCWSTR)strLicense; *p != L'\0'; p++ )
+			{
+				if( *p == L'\n' && ( p == (LPCWSTR)strLicense || p[-1] != L'\r' ) )
+					strLicenseEdit += L"\r\n";
+				else
+					strLicenseEdit += *p;
+			}
+			HFONT hFont = m_hFont != NULL ? m_hFont : (HFONT)SendMessage( WM_GETFONT, 0, 0 );
+			::DestroyWindow( hwndStatic );
+			hEdit = ::CreateWindowExW( 0, L"EDIT", (LPCWSTR)strLicenseEdit,
+					WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | ES_MULTILINE |
+					ES_READONLY | ES_AUTOVSCROLL | ES_LEFT,
+					rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top,
+					GetHwnd(), (HMENU)(INT_PTR)SDC_TEXT,
+					::GetModuleHandleW( NULL ), NULL );
+			if( hEdit != NULL )
+			{
+				SfxThemeApplyToWindow( hEdit );
+				if( hFont != NULL )
+					::SendMessageW( hEdit, WM_SETFONT, (WPARAM)hFont, TRUE );
+			}
+		}
+		HWND hChk = NsisEnsureControl( SDC_LICENSEACCEPT, L"BUTTON", WS_TABSTOP | BS_AUTOCHECKBOX );
+		if( hChk != NULL )
+			SetDlgItemText( SDC_LICENSEACCEPT, lpwszAccept );
+		lpwszRequired = GetTextConfigValue( CFG_LICENSEREQUIRED );
+		m_fRequired = ( lpwszRequired != NULL && lpwszRequired[ 0 ] == L'0' ) ? FALSE : TRUE;
+		if( m_fRequired != FALSE )
+		{
+			SetDlgItemText( SDC_BUTTON1, GetLanguageString( STR_LICENSE_ACCEPT_BUTTON ) );
+			::EnableWindow( GetDlgItem( SDC_BUTTON1 ), FALSE );
+		}
+		CalculateDialogSize();
+		ResizeAndPosition();
+		SetDialogPos();
+		if( GetDlgItem( SDC_BUTTON1 ) != NULL )
+			::InvalidateRect( GetDlgItem( SDC_BUTTON1 ), NULL, TRUE );
+		::InvalidateRect( GetHwnd(), NULL, FALSE );
+		return FALSE;
+	}
+	if( m_fNsisUi != FALSE )
+	{
+		HWND hIcon = GetDlgItem( SDC_ICON );
+		if( hIcon != NULL )
+			::ShowWindow( hIcon, SW_HIDE );
+		HWND hChk = NsisEnsureControl( SDC_LICENSEACCEPT, L"BUTTON", WS_TABSTOP | BS_AUTOCHECKBOX );
+		if( hChk != NULL )
+			::ShowWindow( hChk, SW_SHOW );
+		SetDlgItemText( SDC_LICENSEACCEPT, lpwszAccept );
+		ShowControl( SDC_TEXT, FALSE );
+		HWND hEdit = NsisEnsureControl( SDC_LICENSEEDIT, L"EDIT",
+				WS_TABSTOP | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, WS_EX_CLIENTEDGE );
+		if( hEdit != NULL )
+		{
+			HFONT hFont = m_hFont != NULL ? m_hFont : (HFONT)SendMessage( WM_GETFONT, 0, 0 );
+			if( hFont != NULL )
+				::SendMessageW( hEdit, WM_SETFONT, (WPARAM)hFont, TRUE );
+			::SetWindowTextW( hEdit, m_lpwszText );
+			HWND hRich = SfxNsisApplyRichText( hEdit, m_lpwszText, hFont );
+			if( hRich != NULL )
+				hEdit = hRich;
+			::ShowWindow( hEdit, SW_SHOW );
+		}
+	}
+	else
+	{
+		SetDlgItemText( SDC_LICENSEACCEPT, lpwszAccept );
+	}
 
 	lpwszRequired = GetTextConfigValue( CFG_LICENSEREQUIRED );
 	m_fRequired = ( lpwszRequired != NULL && lpwszRequired[ 0 ] == L'0' ) ? FALSE : TRUE;
 
-	ShowControl( SDC_BACK, FALSE );
+	if( m_fNsisUi == FALSE )
+		ShowControl( SDC_BACK, FALSE );
+	if( m_fNsisUi != FALSE )
+		SetDlgItemText( SDC_BUTTON1, GetLanguageString( STR_LICENSE_ACCEPT_BUTTON ) );
 	if( m_fRequired != FALSE )
 	{
-		SetButtonText( SDC_BUTTON1, GetLanguageString( STR_LICENSE_ACCEPT_BUTTON ) );
+		if( m_fNsisUi == FALSE )
+			SetButtonText( SDC_BUTTON1, GetLanguageString( STR_LICENSE_ACCEPT_BUTTON ) );
 		::EnableWindow( GetDlgItem( SDC_BUTTON1 ), FALSE );
 	}
 
 	// a real license text is longer than the dialog: let it scroll
 	hwndText = GetDlgItem( SDC_TEXT );
-	if( hwndText != NULL )
+	if( hwndText != NULL && m_fNsisUi == FALSE )
 	{
 		LONG_PTR style = ::GetWindowLongPtrW( hwndText, GWL_STYLE );
 		::SetWindowLongPtrW( hwndText, GWL_STYLE, style | WS_VSCROLL );
 	}
+	if( m_fNsisUi != FALSE )
+	{
+		CalculateDialogSize();
+		ResizeAndPosition();
+		SetDialogPos();
+		if( GetDlgItem( SDC_BUTTON1 ) != NULL )
+			::InvalidateRect( GetDlgItem( SDC_BUTTON1 ), NULL, TRUE );
+		::InvalidateRect( GetHwnd(), NULL, FALSE );
+	}
 	return FALSE;
+}
+
+void CSfxDialog_License::CalculateDialogSize()
+{
+	if( m_fNsisUi == FALSE )
+	{
+		CSfxDialog::CalculateDialogSize();
+		if( m_fClassicEdit != FALSE )
+		{
+			int nMinTextH = NsisScale( 120 );
+			int nMaxTextH = NsisScale( 260 );
+			RECT rcWork;
+			if( ::SystemParametersInfo( SPI_GETWORKAREA, 0, &rcWork, 0 ) != FALSE )
+			{
+				int nFit = ( rcWork.bottom - rcWork.top ) - NsisScale( 220 );
+				if( nFit < nMaxTextH )
+					nMaxTextH = nFit;
+			}
+			if( nMaxTextH < nMinTextH )
+				nMaxTextH = nMinTextH;
+			int nTextH = (int)m_rcText.bottom;
+			if( nTextH > nMaxTextH ) nTextH = nMaxTextH;
+			if( nTextH < nMinTextH ) nTextH = nMinTextH;
+			m_dlgSize.cy += nTextH - m_rcText.bottom;
+			m_rcText.bottom = nTextH;
+			m_dlgSize.cy += NsisScale( 10 ) + NsisScale( 22 );
+		}
+		return;
+	}
+	int nBodyW = NsisMinWidth() - 2 * NsisPadX();
+	RECT rcText;
+	::ZeroMemory( &rcText, sizeof( rcText ) );
+	NsisMeasureText( m_lpwszText, &rcText, m_hFont, nBodyW );
+	int nTextH = rcText.bottom;
+	if( m_fNsisFixedPage != FALSE )
+	{
+		int nBodyH = NsisPageHeight() - NsisHeaderH() - NsisFooterH();
+		nTextH = nBodyH - NsisPadTop() - NsisScale( 10 ) - NsisScale( 22 ) - NsisPadBottom();
+		if( nTextH < NsisScale( 80 ) ) nTextH = NsisScale( 80 );
+	}
+	else
+	{
+		int nMinTextH = NsisScale( 150 );
+		int nMaxTextH = NsisScale( 230 );
+		if( nTextH < nMinTextH ) nTextH = nMinTextH;
+		if( nTextH > nMaxTextH ) nTextH = nMaxTextH;
+	}
+	m_rcText = rcText;
+	m_rcText.right = nBodyW;
+	m_rcText.bottom = nTextH;
+	int nBodyH = NsisPadTop() + nTextH + NsisScale( 10 ) + NsisScale( 22 ) + NsisPadBottom();
+	if( nBodyH < NsisMinBodyH() ) nBodyH = NsisMinBodyH();
+	NsisFinishSize( nBodyH );
+}
+
+void CSfxDialog_License::ResizeAndPosition()
+{
+	CSfxDialog::ResizeAndPosition();
+	if( m_fNsisUi == FALSE )
+	{
+		if( m_fClassicEdit != FALSE )
+		{
+			HWND hChk = GetDlgItem( SDC_LICENSEACCEPT );
+			if( hChk != NULL )
+			{
+				RECT rcClient;
+				RECT rcEdit;
+				GetClientRect( &rcClient );
+				GetDlgItemRect( SDC_TEXT, &rcEdit );
+				int nX = rcEdit.left;
+				int nW = rcClient.right - SDM_BORDER_RIGHT - nX;
+				if( nW < NsisScale( 80 ) ) nW = NsisScale( 80 );
+				SetDlgItemPos( SDC_LICENSEACCEPT, nX, rcEdit.bottom + NsisScale( 10 ), nW, NsisScale( 22 ), 0 );
+			}
+		}
+		return;
+	}
+	RECT rcClient;
+	GetClientRect( &rcClient );
+	int nPadX = NsisPadX();
+	int nBodyW = rcClient.right - 2 * nPadX;
+	int nTop = NsisHeaderH() + NsisPadTop();
+	int nTextH = m_rcText.bottom;
+	SetDlgItemPos( SDC_LICENSEEDIT, nPadX, nTop, nBodyW, nTextH, 0 );
+	int nChkY = nTop + nTextH + NsisScale( 10 );
+	SetDlgItemPos( SDC_LICENSEACCEPT, nPadX, nChkY, nBodyW, NsisScale( 22 ), 0 );
 }
 
 void CSfxDialog_License::OnCommand( int nControlID )
@@ -1776,6 +3463,8 @@ void CSfxDialog_License::OnCommand( int nControlID )
 		{
 			BOOL fChecked = ( SendDlgItemMessage( SDC_LICENSEACCEPT, BM_GETCHECK, 0, 0 ) == BST_CHECKED ) ? TRUE : FALSE;
 			::EnableWindow( GetDlgItem( SDC_BUTTON1 ), fChecked );
+			if( m_fNsisUi != FALSE && GetDlgItem( SDC_BUTTON1 ) != NULL )
+				::InvalidateRect( GetDlgItem( SDC_BUTTON1 ), NULL, TRUE );
 		}
 		return;
 	}
@@ -1793,8 +3482,182 @@ BOOL SfxLicenseDialog( LPCWSTR lpwszText )
 /*--------------------------------------------------------------------------*/
 // CSfxDialog_Contents: what is inside the archive, shown before extraction
 /*--------------------------------------------------------------------------*/
+static int SfxContentsFindOrAdd( int parent, LPCWSTR p, int len, BOOL fDir )
+{
+	CSfxStringU name;
+	LPWSTR buf = name.GetBuffer( len + 1 );
+	if( buf != NULL )
+	{
+		for( int i = 0; i < len; i++ )
+			buf[ i ] = p[ i ];
+		buf[ len ] = L'\0';
+	}
+	name.ReleaseBuffer();
+	for( int child = s_contentsTree[ parent ].m_firstChild; child >= 0;
+			child = s_contentsTree[ child ].m_nextSibling )
+	{
+		if( lstrcmpiW( (LPCWSTR)s_contentsTree[ child ].m_name, (LPCWSTR)name ) == 0 )
+		{
+			if( fDir != FALSE )
+				s_contentsTree[ child ].m_fDir = TRUE;
+			return child;
+		}
+	}
+	SfxContentsNode node;
+	node.m_name = name;
+	node.m_parent = parent;
+	node.m_fDir = fDir;
+	int index = (int)s_contentsTree.Add( node );
+	SfxContentsNode & par = s_contentsTree[ parent ];
+	if( par.m_lastChild >= 0 )
+		s_contentsTree[ par.m_lastChild ].m_nextSibling = index;
+	else
+		par.m_firstChild = index;
+	par.m_lastChild = index;
+	return index;
+}
+
+static void SfxContentsAddPath( LPCWSTR path, BOOL fDir )
+{
+	int parent = 0;
+	LPCWSTR p = path;
+	while( *p != L'\0' )
+	{
+		while( *p == L'\\' || *p == L'/' )
+			p++;
+		if( *p == L'\0' )
+			break;
+		LPCWSTR start = p;
+		while( *p != L'\0' && *p != L'\\' && *p != L'/' )
+			p++;
+		int len = (int)( p - start );
+		BOOL fCompDir = ( *p != L'\0' ) ? TRUE : fDir;
+		parent = SfxContentsFindOrAdd( parent, start, len, fCompDir );
+	}
+}
+
+static void SfxContentsCollect( int node )
+{
+	for( int child = s_contentsTree[ node ].m_firstChild; child >= 0;
+			child = s_contentsTree[ child ].m_nextSibling )
+	{
+		s_contentsVisible.Add( (unsigned)child );
+		if( s_contentsTree[ child ].m_fDir != FALSE &&
+				s_contentsTree[ child ].m_fExpanded != FALSE )
+			SfxContentsCollect( child );
+	}
+}
+
+static void SfxContentsRefreshList( HWND hList )
+{
+	if( hList == NULL )
+		return;
+	s_contentsVisible.Clear();
+	if( s_contentsTree.Size() > 0 )
+		SfxContentsCollect( 0 );
+	::SendMessageW( hList, WM_SETREDRAW, FALSE, 0 );
+	::SendMessageW( hList, LB_RESETCONTENT, 0, 0 );
+	for( int i = 0; i < (int)s_contentsVisible.Size(); i++ )
+	{
+		int node = s_contentsVisible[ i ];
+		LRESULT pos = ::SendMessageW( hList, LB_ADDSTRING, 0, (LPARAM)L"" );
+		if( pos >= 0 )
+			::SendMessageW( hList, LB_SETITEMDATA, (WPARAM)pos, (LPARAM)( node + 1 ) );
+	}
+	::SendMessageW( hList, WM_SETREDRAW, TRUE, 0 );
+	::InvalidateRect( hList, NULL, TRUE );
+}
+
+static void SfxContentsToggle( HWND hList, int node )
+{
+	if( node <= 0 || node >= (int)s_contentsTree.Size() )
+		return;
+	if( s_contentsTree[ node ].m_fDir == FALSE || s_contentsTree[ node ].m_firstChild < 0 )
+		return;
+	s_contentsTree[ node ].m_fExpanded =
+			( s_contentsTree[ node ].m_fExpanded == FALSE ) ? TRUE : FALSE;
+	SfxContentsRefreshList( hList );
+	for( int i = 0; i < (int)s_contentsVisible.Size(); i++ )
+	{
+		if( s_contentsVisible[ i ] == node )
+		{
+			::SendMessageW( hList, LB_SETCURSEL, (WPARAM)i, 0 );
+			break;
+		}
+	}
+	::SetFocus( hList );
+}
+
+static int SfxContentsNodeAtPoint( HWND hList, int x, int y, BOOL * pfArrow )
+{
+	LRESULT lr = ::SendMessageW( hList, LB_ITEMFROMPOINT, 0, MAKELPARAM( x, y ) );
+	if( HIWORD( lr ) != 0 )
+		return -1;
+	int idx = (int)LOWORD( lr );
+	LRESULT data = ::SendMessageW( hList, LB_GETITEMDATA, (WPARAM)idx, 0 );
+	if( data <= 0 )
+		return -1;
+	int node = (int)data - 1;
+	if( pfArrow != NULL )
+	{
+		int ax = 4 + SfxContentsDepth( node ) * 16;
+		*pfArrow = ( x >= ax && x <= ax + 22 ) ? TRUE : FALSE;
+	}
+	return node;
+}
+
+static LRESULT CALLBACK SfxContentsListProc( HWND hwnd, UINT msg, WPARAM wp, LPARAM lp )
+{
+	if( msg == WM_LBUTTONDOWN )
+	{
+		int x = (short)LOWORD( lp );
+		int y = (short)HIWORD( lp );
+		BOOL fArrow = FALSE;
+		int node = SfxContentsNodeAtPoint( hwnd, x, y, &fArrow );
+		if( node > 0 && s_contentsTree[ node ].m_fDir != FALSE &&
+				s_contentsTree[ node ].m_firstChild >= 0 && fArrow != FALSE )
+		{
+			SfxContentsToggle( hwnd, node );
+			return 0;
+		}
+	}
+	else if( msg == WM_LBUTTONDBLCLK )
+	{
+		int node = SfxContentsNodeAtPoint( hwnd, (short)LOWORD( lp ), (short)HIWORD( lp ), NULL );
+		if( node > 0 && s_contentsTree[ node ].m_fDir != FALSE )
+		{
+			SfxContentsToggle( hwnd, node );
+			return 0;
+		}
+	}
+	else if( msg == WM_KEYDOWN && ( wp == VK_RETURN || wp == VK_SPACE ) )
+	{
+		int sel = (int)::SendMessageW( hwnd, LB_GETCURSEL, 0, 0 );
+		if( sel >= 0 )
+		{
+			LRESULT data = ::SendMessageW( hwnd, LB_GETITEMDATA, (WPARAM)sel, 0 );
+			if( data > 0 )
+			{
+				SfxContentsToggle( hwnd, (int)data - 1 );
+				return 0;
+			}
+		}
+	}
+	if( s_pfnContentsOldProc != NULL )
+		return ::CallWindowProcW( s_pfnContentsOldProc, hwnd, msg, wp, lp );
+	return ::DefWindowProcW( hwnd, msg, wp, lp );
+}
+
 static void SfxFillContentsList( HWND hwndList )
 {
+	BOOL fTree = ( ::GetWindowLongPtrW( hwndList, GWL_STYLE ) & LBS_OWNERDRAWFIXED ) != 0 ? TRUE : FALSE;
+	if( fTree != FALSE )
+	{
+		s_contentsTree.Clear();
+		SfxContentsNode root;
+		root.m_fDir = TRUE;
+		s_contentsTree.Add( root );
+	}
 	UInt32 num = gSfxArchive.GetItemsCount();
 	for( UInt32 i = 0; i < num; i++ )
 	{
@@ -1810,6 +3673,15 @@ static void SfxFillContentsList( HWND hwndList )
 			continue;
 		if( gSfxArchive.GetProperty( i, kpidIsDir, &propDir ) == S_OK && propDir.vt == VT_BOOL )
 			fDir = ( propDir.boolVal != VARIANT_FALSE ) ? TRUE : FALSE;
+#ifdef _SFX_USE_EXTRACT_MASK
+		if( SfxComponentsPathSelected( (LPCWSTR)line ) == false )
+			continue;
+#endif // _SFX_USE_EXTRACT_MASK
+		if( fTree != FALSE )
+		{
+			SfxContentsAddPath( (LPCWSTR)line, fDir );
+			continue;
+		}
 		if( fDir != FALSE )
 		{
 			CSfxStringU dir = L"[";
@@ -1819,6 +3691,8 @@ static void SfxFillContentsList( HWND hwndList )
 		}
 		::SendMessageW( hwndList, LB_ADDSTRING, 0, (LPARAM)(LPCWSTR)line );
 	}
+	if( fTree != FALSE )
+		SfxContentsRefreshList( hwndList );
 }
 
 BOOL CSfxDialog_Contents::OnInitDialog()
@@ -1827,17 +3701,102 @@ BOOL CSfxDialog_Contents::OnInitDialog()
 	HWND hwndList;
 
 	CSfxDialog::OnInitDialog();
-	ShowControl( SDC_BACK, FALSE );
 
 	lpwszText = GetTextConfigValue( CFG_CONTENTSTEXT );
 	if( lpwszText == NULL || lpwszText[ 0 ] == L'\0' )
 		lpwszText = GetLanguageString( STR_CONTENTS_TEXT );
 	SetDlgItemText( SDC_TEXT, lpwszText );
+	if( m_fNsisUi != FALSE && m_uDlgResourceId == 0 )
+		SfxNsisApplyRichText( GetDlgItem( SDC_TEXT ), lpwszText, m_hFont );
 
 	hwndList = GetDlgItem( SDC_CONTENTSLIST );
+	if( m_fNsisUi != FALSE )
+	{
+		HWND hIcon = GetDlgItem( SDC_ICON );
+		if( hIcon != NULL )
+			::ShowWindow( hIcon, SW_HIDE );
+		if( hwndList == NULL )
+			hwndList = NsisEnsureControl( SDC_CONTENTSLIST, L"LISTBOX",
+					WS_TABSTOP | WS_VSCROLL | LBS_NOINTEGRALHEIGHT | LBS_NOTIFY |
+					LBS_OWNERDRAWFIXED | LBS_HASSTRINGS, WS_EX_CLIENTEDGE );
+		if( hwndList != NULL )
+		{
+			::SendMessageW( hwndList, LB_SETITEMHEIGHT, 0,
+					(LPARAM)SfxListBoxItemHeight( GetHwnd(), m_hFont, NsisScale( 6 ) ) );
+			::ShowWindow( hwndList, SW_SHOW );
+		}
+	}
 	if( hwndList != NULL )
+	{
+		if( ( ::GetWindowLongPtrW( hwndList, GWL_STYLE ) & LBS_OWNERDRAWFIXED ) != 0 )
+			::SendMessageW( hwndList, LB_SETITEMHEIGHT, 0,
+					(LPARAM)SfxListBoxItemHeight( GetHwnd(), m_hFont, NsisScale( 6 ) ) );
+		WNDPROC pOld = (WNDPROC)::GetWindowLongPtrW( hwndList, GWLP_WNDPROC );
+		if( pOld != SfxContentsListProc )
+		{
+			s_pfnContentsOldProc = pOld;
+			::SetWindowLongPtrW( hwndList, GWLP_WNDPROC, (LONG_PTR)SfxContentsListProc );
+		}
 		SfxFillContentsList( hwndList );
+	}
+	if( m_fNsisUi != FALSE )
+	{
+		NsisSetNextButtonText();
+		CalculateDialogSize();
+		ResizeAndPosition();
+		SetDialogPos();
+		::InvalidateRect( GetHwnd(), NULL, FALSE );
+	}
 	return FALSE;
+}
+
+void CSfxDialog_Contents::CalculateDialogSize()
+{
+	if( m_fNsisUi == FALSE )
+	{
+		CSfxDialog::CalculateDialogSize();
+		return;
+	}
+	int nBodyW = NsisMinWidth() - 2 * NsisPadX();
+	RECT rcText;
+	::ZeroMemory( &rcText, sizeof( rcText ) );
+	CSfxStringU strText = GetDlgItemText( SDC_TEXT );
+	NsisMeasureText( (LPCWSTR)strText, &rcText, m_hFont, nBodyW );
+	m_rcText = rcText;
+	m_rcText.right = nBodyW;
+	int nListH = NsisScale( 200 );
+	if( m_fNsisFixedPage != FALSE )
+	{
+		nListH = NsisPageHeight() - NsisHeaderH() - NsisFooterH() - NsisPadTop() -
+				m_rcText.bottom - NsisScale( 8 ) - NsisPadBottom();
+		if( nListH < NsisScale( 80 ) ) nListH = NsisScale( 80 );
+	}
+	int nBodyH = NsisPadTop() + m_rcText.bottom + NsisScale( 8 ) + nListH + NsisPadBottom();
+	if( nBodyH < NsisMinBodyH() ) nBodyH = NsisMinBodyH();
+	NsisFinishSize( nBodyH );
+}
+
+void CSfxDialog_Contents::ResizeAndPosition()
+{
+	CSfxDialog::ResizeAndPosition();
+	if( m_fNsisUi == FALSE )
+		return;
+	RECT rcClient;
+	GetClientRect( &rcClient );
+	int nPadX = NsisPadX();
+	int nBodyW = rcClient.right - 2 * nPadX;
+	int nTop = NsisHeaderH() + NsisPadTop();
+	int nTextH = m_rcText.bottom;
+	SetDlgItemPos( SDC_TEXT, nPadX, nTop, nBodyW, nTextH + 1, 0 );
+	int nListH = NsisScale( 200 );
+	if( m_fNsisFixedPage != FALSE )
+	{
+		nListH = NsisPageHeight() - NsisHeaderH() - NsisFooterH() - NsisPadTop() -
+				m_rcText.bottom - NsisScale( 8 ) - NsisPadBottom();
+		if( nListH < NsisScale( 80 ) ) nListH = NsisScale( 80 );
+	}
+	int nListY = nTop + nTextH + NsisScale( 8 );
+	SetDlgItemPos( SDC_CONTENTSLIST, nPadX, nListY, nBodyW, nListH, 0 );
 }
 
 BOOL SfxContentsDialog()
@@ -1848,11 +3807,598 @@ BOOL SfxContentsDialog()
 		lpwszTitle = GetLanguageString( STR_CONTENTS_TITLE );
 	return dlg.Show( SD_OKCANCEL|SD_ICONINFORMATION, lpwszTitle, L"" );
 }
+
+#ifdef _SFX_CLASSIC
+/*--------------------------------------------------------------------------*/
+// Classic (7zSFXTools) build: the NSIS-style wizard pages are not used.
+/*--------------------------------------------------------------------------*/
+BOOL SfxComponentsDialog( LPCWSTR lpwszTitle, LPCWSTR lpwszText )
+{
+	UNREFERENCED_PARAMETER( lpwszTitle );
+	UNREFERENCED_PARAMETER( lpwszText );
+	return TRUE;
+}
+
+BOOL SfxStartMenuDialog( LPCWSTR lpwszTitle, LPCWSTR lpwszText )
+{
+	UNREFERENCED_PARAMETER( lpwszTitle );
+	UNREFERENCED_PARAMETER( lpwszText );
+	return TRUE;
+}
+
+BOOL SfxConfirmDialog( LPCWSTR lpwszText )
+{
+	CSfxDialog_Confirm dlg;
+	LPCWSTR lpwszCaption = lpwszTitle != NULL ? lpwszTitle : GetLanguageString( STR_TITLE );
+	return ( dlg.Show( SD_YESNO | SD_ICONQUESTION, lpwszCaption, lpwszText ) != FALSE ) ? TRUE : FALSE;
+}
+#else
+/*--------------------------------------------------------------------------*/
+// CSfxDialog_Components: optional components based on ExtractMask
+/*--------------------------------------------------------------------------*/
+BOOL CSfxDialog_Components::OnInitDialog()
+{
+	CSfxDialog::OnInitDialog();
+	if( m_fNsisUi != FALSE )
+	{
+		HWND hIcon = GetDlgItem( SDC_ICON );
+		if( hIcon != NULL )
+			::ShowWindow( hIcon, SW_HIDE );
+	}
+	m_nCount = (int)gSfxComponents.Size();
+	if( m_nCount > SDC_COMPONENT_MAX )
+		m_nCount = SDC_COMPONENT_MAX;
+	for( int i = 0; i < m_nCount; i++ )
+	{
+		int nID = SDC_COMPONENT_BASE + i;
+		HWND hChk = NsisEnsureControl( nID, L"BUTTON", WS_TABSTOP | BS_AUTOCHECKBOX );
+		if( hChk != NULL )
+		{
+			::ShowWindow( hChk, SW_SHOW );
+			::SetWindowTextW( hChk, (LPCWSTR)gSfxComponents[i].Label );
+			::SendMessageW( hChk, BM_SETCHECK,
+					gSfxComponents[i].Checked != FALSE ? BST_CHECKED : BST_UNCHECKED, 0 );
+		}
+	}
+	CalculateDialogSize();
+	ResizeAndPosition();
+	SetDialogPos();
+	::InvalidateRect( GetHwnd(), NULL, FALSE );
+	return FALSE;
+}
+
+void CSfxDialog_Components::SaveSelection()
+{
+	for( int i = 0; i < m_nCount && i < (int)gSfxComponents.Size(); i++ )
+	{
+		HWND hChk = GetDlgItem( SDC_COMPONENT_BASE + i );
+		if( hChk != NULL )
+			gSfxComponents[i].Checked =
+				( ::SendMessageW( hChk, BM_GETCHECK, 0, 0 ) == BST_CHECKED ) ? TRUE : FALSE;
+	}
+}
+
+void CSfxDialog_Components::OnCommand( int nControlID )
+{
+	if( nControlID >= SDC_COMPONENT_BASE && nControlID < SDC_COMPONENT_BASE + SDC_COMPONENT_MAX )
+	{
+		SaveSelection();
+		return;
+	}
+	CSfxDialog::OnCommand( nControlID );
+}
+
+void CSfxDialog_Components::OnOK()
+{
+	SaveSelection();
+	CSfxDialog::OnOK();
+}
+
+void CSfxDialog_Components::CalculateDialogSize()
+{
+	if( m_fNsisUi == FALSE )
+	{
+		CSfxDialog::CalculateDialogSize();
+		m_dlgSize.cy += m_nCount * 22 + 10;
+		return;
+	}
+	int nBodyW = NsisMinWidth() - 2 * NsisPadX();
+	RECT rcText;
+	::ZeroMemory( &rcText, sizeof( rcText ) );
+	NsisMeasureText( m_lpwszText, &rcText, m_hFont, nBodyW );
+	m_rcText = rcText;
+	m_rcText.right = nBodyW;
+	int nListH = NsisScale( 200 );
+	if( m_fNsisFixedPage != FALSE )
+	{
+		nListH = NsisPageHeight() - NsisHeaderH() - NsisFooterH() - NsisPadTop() -
+				m_rcText.bottom - NsisScale( 8 ) - NsisPadBottom();
+		if( nListH < NsisScale( 80 ) ) nListH = NsisScale( 80 );
+	}
+	int nBodyH = NsisPadTop() + m_rcText.bottom + NsisScale( 8 ) + nListH + NsisPadBottom();
+	if( nBodyH < NsisMinBodyH() ) nBodyH = NsisMinBodyH();
+	NsisFinishSize( nBodyH );
+}
+
+void CSfxDialog_Components::ResizeAndPosition()
+{
+	CSfxDialog::ResizeAndPosition();
+	RECT rcClient;
+	GetClientRect( &rcClient );
+	if( m_fNsisUi == FALSE )
+	{
+		int nPadX = SDM_BORDER_LEFT;
+		int nTop = SDM_BORDER_TOP;
+		SetDlgItemPos( SDC_TEXT, nPadX, nTop, rcClient.right - 2 * nPadX, m_rcText.bottom + 1, 0 );
+		int nY = nTop + m_rcText.bottom + 10;
+		for( int i = 0; i < m_nCount; i++ )
+		{
+			SetDlgItemPos( SDC_COMPONENT_BASE + i, nPadX, nY, rcClient.right - 2 * nPadX, 20, 0 );
+			nY += 22;
+		}
+		return;
+	}
+	int nPadX = NsisPadX();
+	int nBodyW = rcClient.right - 2 * nPadX;
+	int nTop = NsisHeaderH() + NsisPadTop();
+	int nTextH = m_rcText.bottom;
+	SetDlgItemPos( SDC_TEXT, nPadX, nTop, nBodyW, nTextH + 1, 0 );
+	int nListY = nTop + nTextH + NsisScale( 8 );
+	int nFooterTop = rcClient.bottom - NsisFooterH();
+	int nAvail = nFooterTop - NsisPadBottom() - nListY;
+	int nRowH = NsisScale( 22 );
+	int nCount = m_nCount > 0 ? m_nCount : 1;
+	if( nAvail > 0 )
+	{
+		nRowH = nAvail / nCount;
+		if( nRowH > NsisScale( 26 ) ) nRowH = NsisScale( 26 );
+		if( nRowH < NsisScale( 16 ) ) nRowH = NsisScale( 16 );
+	}
+	int nY = nListY;
+	for( int i = 0; i < m_nCount; i++ )
+	{
+		SetDlgItemPos( SDC_COMPONENT_BASE + i, nPadX, nY, nBodyW, nRowH, 0 );
+		nY += nRowH;
+	}
+}
+
+BOOL SfxComponentsDialog( LPCWSTR lpwszTitle, LPCWSTR lpwszText )
+{
+	CSfxDialog_Components dlg;
+	return dlg.Show( SD_OKCANCEL, lpwszTitle, lpwszText );
+}
+
+
+/*--------------------------------------------------------------------------*/
+// CSfxDialog_StartMenu: Start Menu folder selection
+/*--------------------------------------------------------------------------*/
+BOOL CSfxDialog_StartMenu::OnInitDialog()
+{
+	CSfxDialog::OnInitDialog();
+	if( m_fNsisUi != FALSE )
+	{
+		HWND hIcon = GetDlgItem( SDC_ICON );
+		if( hIcon != NULL )
+			::ShowWindow( hIcon, SW_HIDE );
+	}
+	HWND hEdit = NsisEnsureControl( SDC_STARTMENUEDIT, L"EDIT",
+			WS_TABSTOP | ES_LEFT | ES_AUTOHSCROLL, WS_EX_CLIENTEDGE );
+	if( hEdit != NULL )
+	{
+		::SendMessageW( hEdit, EM_SETPASSWORDCHAR, 0, 0 );
+		::ShowWindow( hEdit, SW_SHOW );
+		::SetWindowTextW( hEdit, (LPCWSTR)strStartMenuFolder );
+		::EnableWindow( hEdit, TRUE );
+	}
+	// "Create a Start Menu folder" checkbox: the folder name edit is editable
+	// only while it is checked
+	{
+		HWND hChkFolder = NsisEnsureControl( SDC_STARTMENUFOLDERCHECK, L"BUTTON",
+				WS_TABSTOP | BS_AUTOCHECKBOX );
+		if( hChkFolder != NULL )
+		{
+			LPCWSTR lpwszLabel = GetTextConfigValue( CFG_STARTMENUFOLDERCHECKTEXT );
+			if( lpwszLabel == NULL || lpwszLabel[0] == L'\0' )
+				lpwszLabel = GetLanguageString( STR_STARTMENU_CREATE );
+			::SetWindowTextW( hChkFolder, lpwszLabel );
+			::SendMessageW( hChkFolder, BM_SETCHECK,
+					g_fStartMenuFolderChecked != false ? BST_CHECKED : BST_UNCHECKED, 0 );
+			::EnableWindow( hChkFolder, TRUE );
+			::ShowWindow( hChkFolder, SW_SHOW );
+			if( hEdit != NULL )
+				::EnableWindow( hEdit, g_fStartMenuFolderChecked != false ? TRUE : FALSE );
+		}
+	}
+	// desktop shortcut checkbox (only when DesktopShortcut=... is configured)
+	BOOL fDesktop = FALSE;
+	if( GetTextConfigValue( CFG_DESKTOPSHORTCUT ) != NULL &&
+			GetTextConfigValue( CFG_DESKTOPSHORTCUT )[0] != L'\0' )
+		fDesktop = TRUE;
+	if( fDesktop != FALSE )
+	{
+		HWND hChk = NsisEnsureControl( SDC_DESKTOPSHORTCUT, L"BUTTON",
+				WS_TABSTOP | BS_AUTOCHECKBOX );
+		if( hChk != NULL )
+		{
+			LPCWSTR lpwszLabel = GetTextConfigValue( CFG_DESKTOPSHORTCUTTEXT );
+			if( lpwszLabel == NULL || lpwszLabel[0] == L'\0' )
+				lpwszLabel = GetLanguageString( STR_DESKTOP_SHORTCUT );
+			::ShowWindow( hChk, SW_SHOW );
+			::SetWindowTextW( hChk, lpwszLabel );
+			::SendMessageW( hChk, BM_SETCHECK,
+					g_fDesktopShortcutChecked != FALSE ? BST_CHECKED : BST_UNCHECKED, 0 );
+			::EnableWindow( hChk, TRUE );
+		}
+	}
+	CalculateDialogSize();
+	ResizeAndPosition();
+	SetDialogPos();
+	if( hEdit != NULL )
+		::SetFocus( hEdit );
+	::InvalidateRect( GetHwnd(), NULL, FALSE );
+	return FALSE;
+}
+
+void CSfxDialog_StartMenu::OnCommand( int nControlID )
+{
+	if( nControlID == SDC_STARTMENUFOLDERCHECK )
+	{
+		HWND hChk = GetDlgItem( SDC_STARTMENUFOLDERCHECK );
+		HWND hEdit = GetDlgItem( SDC_STARTMENUEDIT );
+		if( hChk != NULL && hEdit != NULL )
+		{
+			BOOL fChecked = ( ::SendMessageW( hChk, BM_GETCHECK, 0, 0 ) == BST_CHECKED ) ? TRUE : FALSE;
+			::EnableWindow( hEdit, fChecked );
+		}
+		return;
+	}
+	CSfxDialog::OnCommand( nControlID );
+}
+
+void CSfxDialog_StartMenu::OnOK()
+{
+	HWND hEdit = GetDlgItem( SDC_STARTMENUEDIT );
+	if( hEdit != NULL )
+	{
+		CSfxStringU str = GetDlgItemText( SDC_STARTMENUEDIT );
+		str.Trim();
+		CSfxStringU clean;
+		for( int i = 0; i < (int)str.Len(); i++ )
+		{
+			WCHAR c = str[i];
+			if( c == L'/' ) c = L'\\';
+			if( c == L':' || c == L'*' || c == L'?' || c == L'"' ||
+					c == L'<' || c == L'>' || c == L'|' )
+				c = L' ';
+			clean += c;
+		}
+		clean.Trim();
+		while( clean.Len() > 0 && clean[clean.Len()-1] == L'\\' )
+			clean.ReleaseBuffer( clean.Len()-1 );
+		while( clean.Len() > 0 && clean[0] == L'\\' )
+			clean.Delete( 0, 1 );
+		// never allow "." or ".." path components
+		CSfxStringU safe;
+		CSfxStringU part;
+		for( int i = 0; i <= (int)clean.Len(); i++ )
+		{
+			WCHAR c = ( i < (int)clean.Len() ) ? clean[i] : L'\\';
+			if( c == L'\\' )
+			{
+				part.Trim();
+				bool fDotPart = ( part.Len() == 1 && part[0] == L'.' ) ||
+						( part.Len() == 2 && part[0] == L'.' && part[1] == L'.' );
+				if( part.IsEmpty() == false && fDotPart == false )
+				{
+					if( safe.IsEmpty() == false ) safe += L'\\';
+					safe += part;
+				}
+				part.Empty();
+			}
+			else
+				part += c;
+		}
+		strStartMenuFolder = safe;
+	}
+	HWND hChk = GetDlgItem( SDC_DESKTOPSHORTCUT );
+	if( hChk != NULL )
+		g_fDesktopShortcutChecked =
+			( ::SendMessageW( hChk, BM_GETCHECK, 0, 0 ) == BST_CHECKED ) ? TRUE : FALSE;
+	HWND hChkFolder = GetDlgItem( SDC_STARTMENUFOLDERCHECK );
+	if( hChkFolder != NULL )
+		g_fStartMenuFolderChecked =
+			( ::SendMessageW( hChkFolder, BM_GETCHECK, 0, 0 ) == BST_CHECKED ) ? true : false;
+	CSfxDialog::OnOK();
+}
+
+void CSfxDialog_StartMenu::CalculateDialogSize()
+{
+	CSfxDialog::CalculateDialogSize();
+	if( m_fNsisUi == FALSE )
+		m_dlgSize.cy += 30 + 12 + 18 + 4;
+}
+
+void CSfxDialog_StartMenu::ResizeAndPosition()
+{
+	CSfxDialog::ResizeAndPosition();
+	RECT rcClient;
+	GetClientRect( &rcClient );
+	HWND hEdit = GetDlgItem( SDC_STARTMENUEDIT );
+	if( hEdit == NULL )
+		return;
+	int nBorderW = rcClient.right - SDM_BORDER_LEFT - SDM_BORDER_RIGHT;
+	if( m_fNsisUi == FALSE )
+	{
+		RECT rcBtn;
+		GetDlgItemRect( SDC_BUTTON1, &rcBtn );
+		int nH = 18;
+		int nEditY = rcBtn.top - 12 - nH;
+		int nChkH = 18;
+		int nFolderChkY = nEditY - 4 - nChkH;
+		int nDeskChkY = nFolderChkY - 2 - nChkH;
+		HWND hChk = GetDlgItem( SDC_DESKTOPSHORTCUT );
+		if( hChk != NULL )
+			SetDlgItemPos( SDC_DESKTOPSHORTCUT, SDM_BORDER_LEFT, nDeskChkY, nBorderW, nChkH, 0 );
+		if( GetDlgItem( SDC_STARTMENUFOLDERCHECK ) != NULL )
+			SetDlgItemPos( SDC_STARTMENUFOLDERCHECK, SDM_BORDER_LEFT, nFolderChkY, nBorderW, nChkH, 0 );
+		SetDlgItemPos( SDC_STARTMENUEDIT, SDM_BORDER_LEFT, nEditY, nBorderW, nH, 0 );
+		::SendMessageW( hEdit, EM_SETSEL, 0, 0 );
+		return;
+	}
+	int nEditH = NsisScale( 26 );
+	int nFooterTop = rcClient.bottom - NsisFooterH();
+	int nEditY = nFooterTop - NsisPadBottom() - nEditH;
+	int nEditX = NsisPadX();
+	int nEditW = rcClient.right - 2 * NsisPadX();
+	if( nEditW < NsisScale( 80 ) ) nEditW = NsisScale( 80 );
+	int nChkH = NsisScale( 20 );
+	int nFolderChkY = nEditY - NsisScale( 4 ) - nChkH;
+	int nDeskChkY = nFolderChkY - NsisScale( 2 ) - nChkH;
+	HWND hChk = GetDlgItem( SDC_DESKTOPSHORTCUT );
+	if( hChk != NULL )
+		SetDlgItemPos( SDC_DESKTOPSHORTCUT, nEditX, nDeskChkY, nEditW, nChkH, 0 );
+	if( GetDlgItem( SDC_STARTMENUFOLDERCHECK ) != NULL )
+		SetDlgItemPos( SDC_STARTMENUFOLDERCHECK, nEditX, nFolderChkY, nEditW, nChkH, 0 );
+	SetDlgItemPos( SDC_STARTMENUEDIT, nEditX, nEditY, nEditW, nEditH, 0 );
+	::SendMessageW( hEdit, EM_SETSEL, 0, 0 );
+}
+
+BOOL SfxStartMenuDialog( LPCWSTR lpwszTitle, LPCWSTR lpwszText )
+{
+	CSfxDialog_StartMenu dlg;
+	return dlg.Show( SD_OKCANCEL, lpwszTitle, lpwszText );
+}
+
+BOOL SfxConfirmDialog( LPCWSTR lpwszText )
+{
+	CSfxDialog_Confirm dlg;
+	LPCWSTR lpwszCaption = lpwszTitle != NULL ? lpwszTitle : GetLanguageString( STR_TITLE );
+	return ( dlg.Show( SD_YESNO | SD_ICONQUESTION, lpwszCaption, lpwszText ) != FALSE ) ? TRUE : FALSE;
+}
+#endif // !_SFX_CLASSIC
+
+/*--------------------------------------------------------------------------*/
+// CSfxDialog_Language: installer UI language selection
+/*--------------------------------------------------------------------------*/
+static DWORD SfxParseLanguageId( LPCWSTR lpwszText )
+{
+	while( *lpwszText == L' ' || *lpwszText == L'\t' )
+		lpwszText++;
+	DWORD dwValue = 0;
+	if( lpwszText[0] == L'0' && ( lpwszText[1] == L'x' || lpwszText[1] == L'X' ) )
+	{
+		lpwszText += 2;
+		while( *lpwszText != L'\0' )
+		{
+			int nDigit = -1;
+			if( *lpwszText >= L'0' && *lpwszText <= L'9' ) nDigit = *lpwszText - L'0';
+			else if( *lpwszText >= L'a' && *lpwszText <= L'f' ) nDigit = *lpwszText - L'a' + 10;
+			else if( *lpwszText >= L'A' && *lpwszText <= L'F' ) nDigit = *lpwszText - L'A' + 10;
+			if( nDigit < 0 )
+				break;
+			dwValue = ( dwValue << 4 ) | (DWORD)nDigit;
+			lpwszText++;
+		}
+	}
+	else
+	{
+		while( *lpwszText >= L'0' && *lpwszText <= L'9' )
+		{
+			dwValue = dwValue * 10 + (DWORD)( *lpwszText - L'0' );
+			lpwszText++;
+		}
+	}
+	return dwValue;
+}
+
+BOOL CSfxDialog_Language::OnInitDialog()
+{
+	CSfxDialog::OnInitDialog();
+	if( m_fNsisUi != FALSE )
+	{
+		HWND hIcon = GetDlgItem( SDC_ICON );
+		if( hIcon != NULL )
+			::ShowWindow( hIcon, SW_HIDE );
+	}
+	HWND hwndList = GetDlgItem( SDC_CONTENTSLIST );
+	if( hwndList == NULL )
+		hwndList = NsisEnsureControl( SDC_CONTENTSLIST, L"LISTBOX",
+				WS_TABSTOP | WS_VSCROLL | LBS_NOINTEGRALHEIGHT | LBS_NOTIFY |
+				LBS_OWNERDRAWFIXED | LBS_HASSTRINGS, WS_EX_CLIENTEDGE );
+	if( hwndList != NULL )
+	{
+		if( m_uDlgResourceId == 0 )
+			::SendMessageW( hwndList, LB_SETITEMHEIGHT, 0,
+					(LPARAM)SfxListBoxItemHeight( GetHwnd(), m_hFont, NsisScale( 6 ) ) );
+		::ShowWindow( hwndList, SW_SHOW );
+	}
+	m_nCount = 0;
+	m_dwSelected = 0;
+	LPCWSTR lpwszList = GetTextConfigValue( CFG_LANGUAGELIST );
+	if( lpwszList == NULL || lpwszList[0] == L'\0' )
+		lpwszList = L"1033:English;1049:Русский";
+	int nSelected = -1;
+	DWORD dwCurrent = idSfxLang != 0 ? (DWORD)idSfxLang : (DWORD)GetUILanguage();
+	CSfxStringU strItem;
+	for( int nGuard = 0; nGuard < 4096; nGuard++ )
+	{
+		WCHAR c = *lpwszList;
+		if( c == L';' || c == L'\0' )
+		{
+			strItem.Trim();
+			if( strItem.IsEmpty() == false && m_nCount < 32 )
+			{
+				int nColon = strItem.Find( L':' );
+				CSfxStringU strID = nColon >= 0 ? strItem.Left( nColon ) : strItem;
+				CSfxStringU strName = nColon >= 0 ? strItem.Mid( nColon + 1, strItem.Len() - nColon - 1 ) : CSfxStringU();
+				strName.Trim();
+				DWORD dwID = SfxParseLanguageId( (LPCWSTR)strID );
+				if( dwID > 0 && dwID <= 0xffff )
+				{
+					if( strName.IsEmpty() != false )
+					{
+						WCHAR wszBuf[16];
+						wsprintfW( wszBuf, L"%u", (unsigned)dwID );
+						strName = wszBuf;
+					}
+					m_LangIds[m_nCount] = dwID;
+					if( hwndList != NULL )
+						::SendMessageW( hwndList, LB_ADDSTRING, 0, (LPARAM)(LPCWSTR)strName );
+					if( dwID == dwCurrent && nSelected < 0 )
+						nSelected = m_nCount;
+					m_nCount++;
+				}
+			}
+			strItem.Empty();
+			if( c == L'\0' )
+				break;
+		}
+		else
+			strItem += c;
+		lpwszList++;
+	}
+	if( m_nCount == 0 )
+	{
+		m_LangIds[0] = 1033;
+		if( hwndList != NULL )
+			::SendMessageW( hwndList, LB_ADDSTRING, 0, (LPARAM)L"English" );
+		m_nCount = 1;
+		nSelected = 0;
+	}
+	if( nSelected < 0 )
+		nSelected = 0;
+	if( hwndList != NULL && nSelected < m_nCount )
+	{
+		::SendMessageW( hwndList, LB_SETCURSEL, nSelected, 0 );
+		m_dwSelected = m_LangIds[nSelected];
+	}
+	if( m_uDlgResourceId != 0 )
+	{
+		HWND hBack = GetDlgItem( SDC_BACK );
+		if( hBack != NULL )
+			::ShowWindow( hBack, SW_HIDE );
+		SetButtonText( SDC_BUTTON1, GetLanguageString( STR_BUTTON_NEXT ) );
+		if( hwndList != NULL )
+			::SetFocus( hwndList );
+		::InvalidateRect( GetHwnd(), NULL, FALSE );
+		return FALSE;
+	}
+	CalculateDialogSize();
+	ResizeAndPosition();
+	SetDialogPos();
+	::InvalidateRect( GetHwnd(), NULL, FALSE );
+	return FALSE;
+}
+
+void CSfxDialog_Language::OnOK()
+{
+	int nSel = (int)SendDlgItemMessage( SDC_CONTENTSLIST, LB_GETCURSEL, 0, 0 );
+	if( nSel >= 0 && nSel < m_nCount )
+		m_dwSelected = m_LangIds[nSel];
+	CSfxDialog::OnOK();
+}
+
+void CSfxDialog_Language::CalculateDialogSize()
+{
+	if( m_uDlgResourceId != 0 )
+		return;
+	if( m_fNsisUi == FALSE )
+	{
+		CSfxDialog::CalculateDialogSize();
+		m_dlgSize.cy += 150;
+		return;
+	}
+	int nBodyW = NsisMinWidth() - 2 * NsisPadX();
+	RECT rcText;
+	::ZeroMemory( &rcText, sizeof( rcText ) );
+	NsisMeasureText( m_lpwszText, &rcText, m_hFont, nBodyW );
+	m_rcText = rcText;
+	m_rcText.right = nBodyW;
+	int nListH = NsisScale( 200 );
+	if( m_fNsisFixedPage != FALSE )
+	{
+		nListH = NsisPageHeight() - NsisHeaderH() - NsisFooterH() - NsisPadTop() -
+				m_rcText.bottom - NsisScale( 8 ) - NsisPadBottom();
+		if( nListH < NsisScale( 80 ) ) nListH = NsisScale( 80 );
+	}
+	int nBodyH = NsisPadTop() + m_rcText.bottom + NsisScale( 8 ) + nListH + NsisPadBottom();
+	if( nBodyH < NsisMinBodyH() ) nBodyH = NsisMinBodyH();
+	NsisFinishSize( nBodyH );
+}
+
+void CSfxDialog_Language::ResizeAndPosition()
+{
+	if( m_uDlgResourceId != 0 )
+		return;
+	CSfxDialog::ResizeAndPosition();
+	RECT rcClient;
+	GetClientRect( &rcClient );
+	if( m_fNsisUi == FALSE )
+	{
+		int nPadX = SDM_BORDER_LEFT;
+		int nTop = SDM_BORDER_TOP;
+		SetDlgItemPos( SDC_TEXT, nPadX, nTop, rcClient.right - 2 * nPadX, m_rcText.bottom + 1, 0 );
+		SetDlgItemPos( SDC_CONTENTSLIST, nPadX, nTop + m_rcText.bottom + 8,
+				rcClient.right - 2 * nPadX, 150, 0 );
+		return;
+	}
+	int nPadX = NsisPadX();
+	int nBodyW = rcClient.right - 2 * nPadX;
+	int nTop = NsisHeaderH() + NsisPadTop();
+	int nTextH = m_rcText.bottom;
+	SetDlgItemPos( SDC_TEXT, nPadX, nTop, nBodyW, nTextH + 1, 0 );
+	int nListY = nTop + nTextH + NsisScale( 8 );
+	int nListH = rcClient.bottom - NsisFooterH() - NsisPadBottom() - nListY;
+	if( nListH < NsisScale( 80 ) ) nListH = NsisScale( 80 );
+	SetDlgItemPos( SDC_CONTENTSLIST, nPadX, nListY, nBodyW, nListH, 0 );
+}
+
+BOOL SfxLanguageDialog( LPCWSTR lpwszTitle, LPCWSTR lpwszText )
+{
+	CSfxDialog_Language dlg;
+	BOOL fRet = dlg.Show( SD_OKCANCEL, lpwszTitle, lpwszText );
+	if( fRet != FALSE )
+	{
+		extern DWORD g_dwSfxSelectedLanguage;
+		g_dwSfxSelectedLanguage = dlg.GetSelectedLanguage();
+	}
+	return fRet;
+}
 /*--------------------------------------------------------------------------*/
 // CSfxDialog_Extract
 /*--------------------------------------------------------------------------*/
 HWND hwndExtractDlg = NULL;
 CSfxDialog_Extract * pwndExtractDialog = NULL;
+
+void SfxExtractDialogEndPage()
+{
+	if( hwndExtractDlg != NULL && pwndExtractDialog != NULL &&
+			::IsWindow( hwndExtractDlg ) != FALSE &&
+			::IsBadReadPtr( pwndExtractDialog, sizeof(CSfxDialog_Extract) ) == FALSE )
+		pwndExtractDialog->SfxEndPage( 0 );
+	else if( hwndExtractDlg != NULL )
+		::EndDialog( hwndExtractDlg, 0 );
+}
 BOOL fCancelExtract = FALSE;
 
 #ifdef _SFX_USE_WIN7_PROGRESSBAR
@@ -1957,6 +4503,13 @@ void CSfxDialog_Extract::CalculateDialogSize()
 
 	CSfxDialog::CalculateDialogSize();
 
+	if( m_fNsisUi != FALSE && m_fNsisFixedPage != FALSE )
+	{
+		if( (GUIFlags&GUIFLAGS_PERCENT_TEXT) != 0 )
+			CalculateTextRect( PERCENTS_100, &m_rcPercentText, m_hFont, DT_LEFT|DT_NOPREFIX|DT_SINGLELINE );
+		return;
+	}
+
 	if( m_dlgSize.cx < (ExtractDialogWidth-::GetSystemMetrics(SM_CXDLGFRAME)) )
 		m_dlgSize.cx = ExtractDialogWidth-::GetSystemMetrics(SM_CXDLGFRAME);
 
@@ -1997,6 +4550,24 @@ void CSfxDialog_Extract::ResizeAndPosition()
 
 	RECT	rc;
 	int nBottom;
+	if( m_fNsisUi != FALSE )
+	{
+		GetClientRect( &rc );
+		int nFooterTop = rc.bottom - NsisFooterH();
+		nBottom = nFooterTop - NsisPadBottom();
+		int nClientWidth = rc.right - 2 * NsisPadX();
+		if( (GUIFlags&GUIFLAGS_PERCENT_TEXT) != 0 )
+		{
+			nBottom -= m_rcPercentText.bottom;
+			SetDlgItemPos( SDC_TEXT2, NsisPadX(), nBottom, nClientWidth, m_rcPercentText.bottom + 1, 0 );
+			nBottom -= NsisScale( 6 );
+		}
+		GetDlgItemRect( SDC_PROGRESS, &rc );
+		int nProgH = rc.bottom - rc.top;
+		nBottom -= nProgH;
+		SetDlgItemPos( SDC_PROGRESS, NsisPadX(), nBottom, nClientWidth, nProgH, 0 );
+		return;
+	}
 	if( GUIMode == GUIMODE_NOCANCEL )
 	{
 		GetClientRect( &rc );
@@ -2162,6 +4733,56 @@ void CSfxDialog_Extract::OnCancel()
 /*--------------------------------------------------------------------------*/
 BOOL CSfxDialog_Password::OnInitDialog()
 {
+#ifdef _SFX_CLASSIC
+	CSfxDialog::OnInitDialog();
+
+	RECT rcClient;
+	GetClientRect( &rcClient );
+	int nPadX = NsisScale( 20 );
+	int nWidth = rcClient.right - 2 * nPadX;
+	if( nWidth < 80 )
+		nWidth = 80;
+
+	RECT rcText;
+	GetDlgItemRect( SDC_TEXT, &rcText );
+	int nTextHMin = NsisScale( 16 );
+	int nTextTop = rcText.top;
+
+	RECT rcBtn;
+	GetDlgItemRect( SDC_BUTTON1, &rcBtn );
+	if( rcBtn.bottom <= rcBtn.top )
+	{
+		rcBtn.top = rcClient.bottom - NsisScale( 34 );
+		rcBtn.bottom = rcClient.bottom - NsisScale( 11 );
+	}
+	int nEditH = NsisScale( 26 );
+	int nEditY = rcBtn.top - NsisScale( 27 ) - nEditH;
+	int nMinY = nTextTop + nTextHMin + NsisScale( 8 );
+	if( nEditY < nMinY )
+		nEditY = nMinY;
+
+	// The prompt can grow from the top of the page down to the password field.
+	int nTextH = nEditY - NsisScale( 8 ) - nTextTop;
+	if( nTextH < nTextHMin )
+		nTextH = nTextHMin;
+	SetDlgItemPos( SDC_TEXT, nPadX, nTextTop, nWidth, nTextH, 0 );
+
+	HWND hOldEdit = GetDlgItem( SDC_PASSWORDEDIT );
+	if( hOldEdit != NULL )
+		::DestroyWindow( hOldEdit );
+	HWND hEdit = ::CreateWindowExW( WS_EX_CLIENTEDGE, L"EDIT", L"",
+			WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_PASSWORD | ES_LEFT | ES_AUTOHSCROLL,
+			nPadX, nEditY, nWidth, nEditH, GetHwnd(), (HMENU)(INT_PTR)SDC_PASSWORDEDIT,
+			::GetModuleHandleW( NULL ), NULL );
+	if( hEdit != NULL )
+	{
+		HFONT hFont = m_hFont != NULL ? m_hFont : (HFONT)SendMessage( WM_GETFONT, 0, 0 );
+		if( hFont != NULL )
+			::SendMessageW( hEdit, WM_SETFONT, (WPARAM)hFont, TRUE );
+		::SetFocus( hEdit );
+	}
+	return FALSE;
+#else
 	CSfxDialog_ExtractPath::OnInitDialog();
 
 	RECT	rc1;
@@ -2177,15 +4798,55 @@ BOOL CSfxDialog_Password::OnInitDialog()
 						rc1.left,rc1.top, rc2.right-rc1.left, rc1.bottom-rc1.top,
 						GetHwnd(), (HMENU)SDC_PASSWORDEDIT, NULL, NULL );
 	SendDlgItemMessage( SDC_PASSWORDEDIT, WM_SETFONT, SendMessage(WM_GETFONT,0,0), 1 );
+	// NSIS password page: let the prompt wrap from the top down to the password field.
+	RECT rcText;
+	GetDlgItemRect( SDC_TEXT, &rcText );
+	RECT rcEdit;
+	GetDlgItemRect( SDC_PASSWORDEDIT, &rcEdit );
+	int nTextH = rcEdit.top - NsisScale( 8 ) - rcText.top;
+	if( nTextH < NsisScale( 16 ) )
+		nTextH = NsisScale( 16 );
+	SetDlgItemPos( SDC_TEXT, rcText.left, rcText.top, rcText.right - rcText.left, nTextH, 0 );
 	SetFocus( GetDlgItem(SDC_PASSWORDEDIT) );
 	return 0;
+#endif
 }
 
 void CSfxDialog_Password::OnCommand( int nControlID )
 {
 	if( nControlID == SDC_BUTTON1 )
+	{
 		m_strPassword = GetDlgItemText(SDC_PASSWORDEDIT);
+		CSfxDialog::OnCommand( nControlID );
+		return;
+	}
+	if( nControlID == IDOK )
+	{
+		m_strPassword = GetDlgItemText(SDC_PASSWORDEDIT);
+		OnOK();
+		return;
+	}
 	CSfxDialog::OnCommand( nControlID );
+}
+
+void CSfxDialog_Password::OnOK()
+{
+	// A validator set by the wizard checks the password while this very
+	// window stays open, so a wrong password only updates the prompt text
+	// and never opens a second password window.
+	CSfxArchive::CPassword::ValidateProc pfnValidate = CSfxArchive::CPassword::GetValidateProc();
+	if( pfnValidate != NULL && pfnValidate( (LPCWSTR)m_strPassword ) == FALSE )
+	{
+		LPCWSTR lpwszWrong = GetTextConfigValue( CFG_PASSWORD_WRONG_TEXT );
+		if( lpwszWrong == NULL || lpwszWrong[0] == L'\0' )
+			lpwszWrong = GetLanguageString( STR_PASSWORD_WRONG );
+		SetDlgItemText( SDC_TEXT, lpwszWrong );
+		SetDlgItemText( SDC_PASSWORDEDIT, L"" );
+		m_strPassword.Empty();
+		SetFocus( GetDlgItem( SDC_PASSWORDEDIT ) );
+		return;
+	}
+	CSfxDialog::OnOK();
 }
 #endif // SFX_CRYPTO
 
@@ -2798,7 +5459,11 @@ BOOL ExtractDialog()
 	void CSfxDialog_SfxApiPrepare::Show()
 	{
 		if( IsWindow() == FALSE )
-			::CreateThread( NULL, 0, (LPTHREAD_START_ROUTINE)CSfxDialog_SfxApiPrepare::ShowThread, this, 0, NULL );
+		{
+			HANDLE hThread = ::CreateThread( NULL, 0, (LPTHREAD_START_ROUTINE)CSfxDialog_SfxApiPrepare::ShowThread, this, 0, NULL );
+			if( hThread != NULL )
+				::CloseHandle( hThread );
+		}
 		else
 		{
 			SetWindowText( GetHwnd(), lpwszTitle );

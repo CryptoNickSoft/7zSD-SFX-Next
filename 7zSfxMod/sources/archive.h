@@ -28,11 +28,19 @@ public:
 		INTERFACE_IArchiveOpenCallback(;)
 
 		static void Set( LPCWSTR lpwszPassword ) { m_strPassword = lpwszPassword; m_fPasswordDefined = true; };
+		static void Clear() { m_strPassword.Empty(); m_fPasswordDefined = false; m_fPasswordUsed = false; };
+		static void SetWrongPassword( bool fWrong ) { m_fWrongPassword = fWrong; };
+		static bool WasWrongPassword() { return m_fWrongPassword; };
+		typedef bool (*ValidateProc)( LPCWSTR lpwszPassword );
+		static void SetValidateProc( ValidateProc pfn ) { m_pfnValidate = pfn; };
+		static ValidateProc GetValidateProc() { return m_pfnValidate; };
 		static LPCWSTR Get() { return m_strPassword; };
 		static BOOL ShowDialog();
 		static bool IsDefined() { return m_fPasswordDefined; };
 		static bool WasUsed() { return m_fPasswordUsed; };
 		static int GetAttempts() { return m_nAttempts; };
+		static void SetDeferPrompt( bool fDefer ) { m_fDeferPrompt = fDefer; if( fDefer != false ) m_fPromptDeferred = false; };
+		static bool WasPromptDeferred() { return m_fPromptDeferred; };
 		static void SetAuthorCode( LPCWSTR lpwszCode ) { m_strAuthorCode = lpwszCode; m_fAuthorCodeDefined = (m_strAuthorCode.IsEmpty() == false); };
 		static bool IsAuthorCodeDefined() { return m_fAuthorCodeDefined; };
 
@@ -46,6 +54,28 @@ public:
 		static int				m_nAttempts;
 		static bool				m_fAuthorCodeDefined;
 		static CSfxStringU		m_strAuthorCode;
+		static bool				m_fDeferPrompt;
+		static bool				m_fPromptDeferred;
+		static bool				m_fWrongPassword;
+		static ValidateProc		m_pfnValidate;
+	};
+
+	/* IArchiveExtractCallback used to test the password on an archive with a
+	   readable header: decodes the first encrypted file in test mode so a wrong
+	   (or empty) password is detected before the wizard proceeds. */
+	class CPasswordCheck:
+		public IArchiveExtractCallback,
+		public ICryptoGetTextPassword,
+		public CMyUnknownImp
+	{
+	public:
+		MY_UNKNOWN_IMP1(ICryptoGetTextPassword)
+		STDMETHOD(SetTotal)(UInt64 size);
+		STDMETHOD(SetCompleted)(const UInt64 *completeValue);
+		STDMETHOD(GetStream)(UInt32 index, ISequentialOutStream **outStream, Int32 askExtractMode);
+		STDMETHOD(PrepareOperation)(Int32 askExtractMode);
+		STDMETHOD(SetOperationResult)(Int32 resultEOperationResult);
+		STDMETHOD(CryptoGetTextPassword)(BSTR *password) { return CSfxArchive::CPassword::GetTextPassword(password); }
 	};
 #endif // SFX_CRYPTO
 
@@ -60,6 +90,7 @@ public:
 	{
 	public:
 		CCompressedConfig() { m_outStreamSpec = new CDynBufSeqOutStream; };
+		~CCompressedConfig() { if( m_outStream == NULL ) delete m_outStreamSpec; };
 		MY_UNKNOWN_IMP1(ICryptoGetTextPassword)
 
 		// IProgress
@@ -89,6 +120,10 @@ public:
 	bool Init( LPCWSTR lpwszFileName );
 	bool Reopen( LPCWSTR lpwszFileName );
 	bool Open();
+	bool IsEncrypted();
+#ifdef SFX_CRYPTO
+	bool CheckPassword();
+#endif // SFX_CRYPTO
 	void Close();
 	LPCWSTR GetVolumeError();
 	UInt32 GetStreamsCount();

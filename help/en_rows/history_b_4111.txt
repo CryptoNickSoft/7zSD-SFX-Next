@@ -1,0 +1,26 @@
+<TR>
+    <TH class=hist colSpan=2><BR>1.9.0 NSIS MODULE  (Build 4111) 18.12.2026</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>NSIS builds <tt>7zsd_NSIS.sfx</tt> and <tt>7zsd_NSIS_x64.sfx</tt>: NSIS-style wizard with language, welcome, license, password, components, contents, destination, Start Menu, progress and finish pages</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter <tt>UIStyle</tt>: <tt>NSIS</tt>/<tt>MUI2</tt>/<tt>1</tt> selects the NSIS wizard, <tt>Classic</tt>/<tt>0</tt> selects classic dialogs; ignored by the dialog builds</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>NSIS wizard parameters: <tt>ShowLanguage</tt>, <tt>LanguageTitle</tt>, <tt>LanguageText</tt>, <tt>LanguageList</tt>, <tt>ShowComponents</tt>, <tt>ComponentsTitle</tt>, <tt>ComponentsText</tt>, <tt>Component1</tt>&hellip;<tt>Component10</tt>, <tt>ShowStartMenu</tt>, <tt>StartMenuTitle</tt>, <tt>StartMenuText</tt>, <tt>StartMenuFolder</tt>, <tt>StartMenuFolderChecked</tt>, <tt>StartMenuFolderCheckText</tt>, <tt>DesktopShortcut</tt>, <tt>DesktopShortcutText</tt>, <tt>DesktopShortcutChecked</tt>, <tt>ReadMe</tt>, <tt>ReadMeText</tt>, <tt>ReadMeChecked</tt>, <tt>Reboot</tt>, <tt>RebootText</tt>, <tt>RunOnFinishChecked</tt>, <tt>VisitSiteChecked</tt>, <tt>VisitSiteText</tt>, <tt>VisitSiteRequired</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter <tt>PasswordWrongText</tt> - custom text for a wrong password</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>RTF texts (<tt>{\rtf</tt>) in dialogs and the NSIS wizard; examples <tt>rich-text-dialogs</tt> and <tt>rich-text-nsis</tt> added</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>System theme support for dialogs and the uninstaller (light/dark); classic NSIS license is scrollable and its scroll bar follows the theme color</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Fixed: classic NSIS license reading and button activation; memory and resource leaks (<tt>delete[]</tt>, extraction COM callback, thread <tt>HANDLE</tt>, <tt>CoInitialize</tt>, DLL modules)</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Module build version raised to 1.9.0.4111; help, parameter rows and beta history updated</TD></TR>

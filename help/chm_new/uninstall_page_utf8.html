@@ -29,8 +29,56 @@ Visual C++.</P>
     <TD class=main><P><B><TT>UninstallKeepData</TT>="1"</B></P></TD>
     <TD class=main><P>Значение по умолчанию для строки
     '<TT>KeepData</TT>' манифеста: '<TT>1</TT>' - папка данных при удалении
-    сохраняется, '<TT>0</TT> - удаляется вместе с программой.</P></TD></TR>
+    сохраняется, '<TT>0</TT>' - удаляется вместе с программой.</P></TD></TR>
+<TR id=UninstallControlPanel>
+    <TD class=main><P><B><TT>UninstallControlPanel</TT>="0"</B></P></TD>
+    <TD class=main><P>Запретить запись программы в список установленных
+    («Панель управления → Удаление программ»). По умолчанию запись создаётся
+    автоматически при <TT>Uninstall="1"</TT>.</P></TD></TR>
+<TR id=UninstallDisplayName>
+    <TD class=main><P><B><TT>UninstallDisplayName</TT>="Название"</B></P></TD>
+    <TD class=main><P>Отображаемое имя в списке установленных программ. По
+    умолчанию берётся <TT>Title</TT>.</P></TD></TR>
+<TR id=UninstallVersion>
+    <TD class=main><P><B><TT>UninstallVersion</TT>="1.0.0"</B></P></TD>
+    <TD class=main><P>Версия программы (<TT>DisplayVersion</TT>). Если не задана,
+    поле в списке остаётся пустым.</P></TD></TR>
+<TR id=UninstallPublisher>
+    <TD class=main><P><B><TT>UninstallPublisher</TT>="Издатель"</B></P></TD>
+    <TD class=main><P>Издатель программы (<TT>Publisher</TT>).</P></TD></TR>
+<TR id=UninstallIcon>
+    <TD class=main><P><B><TT>UninstallIcon</TT>="путь"</B></P></TD>
+    <TD class=main><P>Значок в списке установленных программ
+    (<TT>DisplayIcon</TT>). По умолчанию - сам <TT>uninst.exe</TT>; в пути можно
+    использовать подстановки <TT>%InstallDir%</TT> и
+    <TT>%UninstallExe%</TT>.</P></TD></TR>
+<TR id=UninstallKey>
+    <TD class=main><P><B><TT>UninstallKey</TT>="ИмяКлюча"</B></P></TD>
+    <TD class=main><P>Имя подраздела реестра в ветви
+    <TT>...\CurrentVersion\Uninstall</TT>. По умолчанию совпадает с
+    отображаемым именем; недопустимые символы заменяются на '<TT>_</TT>'.
+    Задавайте явно, если имя может измениться между версиями.</P></TD></TR>
 </TBODY></TABLE>
+
+<H3>Панель управления: «Удаление программ»</H3>
+
+<P>При <TT>Uninstall="1"</TT> модуль регистрирует программу в списке
+установленных приложений Windows. Установка с правами администратора
+(<TT>Admin=1</TT>) пишет в <TT>HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\&lt;ключ&gt;</TT>,
+обычная - в <TT>HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\&lt;ключ&gt;</TT>.
+Записываются <TT>DisplayName</TT>, <TT>DisplayVersion</TT>,
+<TT>Publisher</TT>, <TT>DisplayIcon</TT>, <TT>InstallLocation</TT>,
+<TT>UninstallString</TT> (<TT>"...\uninst.exe"</TT>),
+<TT>QuietUninstallString</TT> (<TT>"...\uninst.exe" /silent</TT>),
+<TT>InstallDate</TT>, <TT>EstimatedSize</TT>, <TT>NoModify</TT>,
+<TT>NoRepair</TT> и <TT>URLInfoAbout</TT> (из <TT>HomePageUrl</TT>).</P>
+
+<P>Кнопка «Удалить» в Панели управления запускает <TT>uninst.exe</TT>; если
+установка была с правами администратора, деинсталлятор сам запросит повышение.
+Путь к ключу добавляется в манифест строкой <TT>RegistryN</TT>, поэтому после
+удаления запись из списка установленных программ исчезает. Чтобы не
+перезаписывать чужую запись с тем же именем, используйте уникальный
+<TT>UninstallKey</TT>.</P>
 
 <H3>Манифест <TT>uninstall.ini</TT></H3>
 
@@ -106,6 +154,9 @@ uninst.exe
 Дубликаты схлопываются, нумерация начинается с 1.
 <LI><TT>ValueN=&lt;ветвь&gt;|&lt;имя&gt;</TT> - значения из параметра
 <TT>Registry</TT>: первое поле - ветвь, второе - имя значения.
+<LI><TT>RegistryN</TT> также содержит ключ записи в списке установленных
+программ (<TT>...\CurrentVersion\Uninstall\&lt;ключ&gt;</TT>) - его удаляет
+<TT>uninst.exe</TT>.
 </UL>
 
 <P>Переменные в путях подставляются при записи манифеста, поэтому
@@ -135,18 +186,21 @@ uninst.exe
 
 <H3>Какие модули поддерживают деинсталлятор</H3>
 
-<P>Ресурс <TT>uninst32.exe</TT>/<TT>uninst64.exe</TT> и запись
-<TT>uninstall.ini</TT> встраиваются только в диалоговые сборки
-<TT>7zsd_LZMA_Dialogs</TT> (x86) и <TT>7zsd_LZMA_Dialogs_x64</TT>. В
-остальных сборках код подготовки деинсталлятора не компилируется, поэтому
-параметр <TT>Uninstall="1"</TT> игнорируется и никаких файлов не создаёт.</P>
+<P>Ресурс <TT>uninst32.exe</TT>/<TT>uninst64.exe</TT>, запись
+<TT>uninstall.ini</TT> и регистрация в списке установленных программ
+встраиваются в диалоговые сборки <TT>7zsd_LZMA_Dialogs</TT> (x86),
+<TT>7zsd_LZMA_Dialogs_x64</TT> и NSIS-сборки <TT>7zsd_NSIS.sfx</TT> (x86),
+<TT>7zsd_NSIS_x64.sfx</TT>. В остальных сборках код подготовки деинсталлятора
+не компилируется, поэтому параметр <TT>Uninstall="1"</TT> игнорируется и
+никаких файлов не создаёт.</P>
 
 <TABLE><TBODY class=main>
 <TR><TH class=main><P>Сборка</P></TH>
     <TH class=main><P><TT>Uninstall="1"</TT></P></TH></TR>
-<TR><TD class=main><P><TT>7zsd_LZMA_Dialogs</TT>, <TT>7zsd_LZMA_Dialogs_x64</TT></P></TD>
-    <TD class=main><P>создаёт <TT>uninst.exe</TT> и <TT>uninstall.ini</TT></P></TD></TR>
-<TR><TD class=main><P><TT>7zsd</TT>, <TT>7zsd_x64</TT>, <TT>LZMA</TT>,
+<TR><TD class=main><P><TT>7zsd_LZMA_Dialogs</TT>, <TT>7zsd_LZMA_Dialogs_x64</TT>,
+    <TT>7zsd_NSIS</TT>, <TT>7zsd_NSIS_x64</TT></P></TD>
+    <TD class=main><P>создаёт <TT>uninst.exe</TT> и <TT>uninstall.ini</TT>, пишет запись в «Удаление программ»</P></TD></TR>
+<TR><TD class=main><P><TT>LZMA</TT>,
     <TT>LZMA2</TT>, <TT>Deflate</TT>, <TT>PPMd</TT>, <TT>All</TT> (x86 и x64)</P></TD>
     <TD class=main><P>игнорируется</P></TD></TR>
 </TBODY></TABLE>

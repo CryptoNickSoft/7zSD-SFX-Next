@@ -70,8 +70,6 @@ function Run-Test([string]$exe, [string]$arguments, [string]$dir, [string]$expec
 }
 
 $mods = @(
-    @{ name = "7zsd.sfx";            method = "LZMA" },
-    @{ name = "7zsd_x64.sfx";        method = "LZMA" },
     @{ name = "7zsd_LZMA.sfx";       method = "LZMA" },
     @{ name = "7zsd_LZMA_x64.sfx";   method = "LZMA" },
     @{ name = "7zsd_LZMA2.sfx";      method = "LZMA2" },

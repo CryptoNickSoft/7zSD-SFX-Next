@@ -1,4 +1,4 @@
-/*---------------------------------------------------------------------------*/
+﻿/*---------------------------------------------------------------------------*/
 /* File:        Helpers.cpp                                                  */
 /* Created:     Sat, 30 Jul 2005 11:10:00 GMT                                */
 /*              by Oleg N. Scherbakov, mailto:oleg@7zsfx.info                */
@@ -1003,7 +1003,7 @@ void SfxOverwriteFileBeforeDelete( LPCWSTR lpwszPathName )
 	::CloseHandle( h );
 }
 
-// Shortcut=<���>,<���� � �����>,<����� �������>,<����� ������>,<��������>,<���>,<������� �����>,<������>,<������>
+// Shortcut=<type>,<src_file>,<command_line>,<folder>,<description>,<name>,<working_folder>,<icon_file>,<icon_index>
 LPCTSTR FetchShortcutSubstring( LPCWSTR src, CSfxStringU& result )
 {
 	result.Empty();
@@ -1078,6 +1078,11 @@ BOOL CreateShortcut( LPCTSTR lpszShortcutData )
 			return FALSE;
 		}
 	}
+	if( g_fStartMenuFolderChecked == false &&
+			( nFolder == CSIDL_PROGRAMS || nFolder == CSIDL_COMMON_PROGRAMS ||
+			  nFolder == CSIDL_STARTMENU || nFolder == CSIDL_COMMON_STARTMENU ) )
+		return TRUE;
+
 	while( *lpszShortcutData != L',' )
 	{
 		if( *lpszShortcutData == L'\0' )
@@ -1110,6 +1115,14 @@ BOOL CreateShortcut( LPCTSTR lpszShortcutData )
 	lpszShortcutData = FetchShortcutSubstring( lpszShortcutData, workFolder );
 	lpszShortcutData = FetchShortcutSubstring( lpszShortcutData, iconLocation );
 	FetchShortcutSubstring( lpszShortcutData, iconIndex );
+	if( strStartMenuFolder.IsEmpty() == false )
+	{
+		if( dstFolder.IsEmpty() != false &&
+				( nFolder == CSIDL_PROGRAMS || nFolder == CSIDL_COMMON_PROGRAMS ) )
+			dstFolder = strStartMenuFolder;
+		else
+			dstFolder.Replace( L"%StartMenuFolder%", strStartMenuFolder );
+	}
 	long nIconIndex = StringToLong( iconIndex );
 	if( shortcutName.IsEmpty() != false )
 	{
@@ -1164,8 +1177,7 @@ BOOL CreateShortcut( LPCTSTR lpszShortcutData )
 	return FALSE;
 }
 
-void ReplaceWithExtractPath( CSfxStringU& str, CSfxStringU &extractPath )
-{
+void ReplaceWithExtractPath( CSfxStringU& str, CSfxStringU &extractPath ){
 	CSfxStringU tmp;
 	
 	tmp = extractPath; tmp += L"\\"; str.Replace( L"%%T\\", tmp );
@@ -1902,10 +1914,13 @@ BOOL SetDlgControlImage( HWND hwndControl )
 		return FALSE;
 
 	memcpy((void *)hGlobal,data,sz);
-	(void)CoInitialize(NULL);
+	HRESULT hrCo = ::CoInitialize(NULL);
+	BOOL fCoInit = SUCCEEDED(hrCo) ? TRUE : FALSE;
 	if( ::CreateStreamOnHGlobal( hGlobal, FALSE, &s ) != S_OK || s == NULL )
 	{
 		::GlobalFree( hGlobal );
+		if( fCoInit != FALSE )
+			::CoUninitialize();
 		return FALSE;
 	}
 
@@ -1914,7 +1929,11 @@ BOOL SetDlgControlImage( HWND hwndControl )
 	::GlobalFree( hGlobal );
 
 	if( p == NULL )
+	{
+		if( fCoInit != FALSE )
+			::CoUninitialize();
 		return FALSE;
+	}
 
 	hbm = NULL;
 	p->get_Handle( (OLE_HANDLE *)(&hbm) );
@@ -1927,6 +1946,8 @@ BOOL SetDlgControlImage( HWND hwndControl )
 		SendMessage( hwndControl, STM_SETIMAGE, IMAGE_BITMAP, (LPARAM)hbm );
 	}
 	p->Release();
+	if( fCoInit != FALSE )
+		::CoUninitialize();
 
 	return TRUE;
 }
@@ -1978,7 +1999,7 @@ LPCWSTR GetLanguageString( UINT id )
 			{
 				if( lstrcmpi(SfxLangStrings[i].lpszUnicode,lpwszEnvValue) != 0 )
 				{
-					delete SfxLangStrings[i].lpszUnicode;
+					delete[] SfxLangStrings[i].lpszUnicode;
 					SfxLangStrings[i].lpszUnicode = lpwszEnvValue;
 				}
 				else
@@ -2024,7 +2045,7 @@ void FreeLanguageStrings()
 	{
 		if( p->lpszUnicode != NULL )
 		{
-			delete p->lpszUnicode;
+			delete[] p->lpszUnicode;
 			p->lpszUnicode = NULL;
 		}
 		p++;
@@ -2470,3 +2491,111 @@ bool SfxActivateRunningInstance( LPCWSTR lpwszKey )
 	return bResult != FALSE;
 }
 #endif // _SFX_USE_SINGLEINSTANCE
+
+#ifdef _SFX_USE_EXTRACT_MASK
+int SfxComponentsLoad()
+{
+	gSfxComponents.Clear();
+	LPCWSTR lpwszShow = GetTextConfigValue( CFG_SHOWCOMPONENTS );
+	if( lpwszShow == NULL || lpwszShow[0] != L'1' )
+		return 0;
+	for( int idx = 1; idx <= SDC_COMPONENT_MAX; idx++ )
+	{
+		WCHAR wszNum[16];
+		wsprintfW( wszNum, L"%d", idx );
+		CSfxStringU strID = CFG_COMPONENT;
+		strID += wszNum;
+		LPCWSTR lpwszValue = GetTextConfigValue( (LPCWSTR)strID );
+		if( lpwszValue == NULL )
+			break;
+		CSfxStringU fields[3];
+		int nField = 0;
+		for( LPCWSTR p = lpwszValue; *p != L'\0'; p++ )
+		{
+			if( *p == L'|' && nField < 2 )
+				nField++;
+			else
+				fields[nField] += *p;
+		}
+		fields[0].Trim();
+		fields[1].Trim();
+		fields[2].Trim();
+		if( fields[0].IsEmpty() != false || fields[1].IsEmpty() != false )
+			continue;
+		SfxComponentItem item;
+		item.Label = fields[0];
+		item.Masks = fields[1];
+		item.DefaultChecked = TRUE;
+		if( nField >= 2 && fields[2].IsEmpty() == false )
+		{
+			if( fields[2][0] == L'0' || fields[2][0] == L'n' || fields[2][0] == L'N' )
+				item.DefaultChecked = FALSE;
+		}
+		item.Checked = item.DefaultChecked;
+		gSfxComponents.Add( item );
+	}
+	return (int)gSfxComponents.Size();
+}
+
+bool SfxComponentsPathSelected( LPCWSTR lpwszRelPath )
+{
+	if( gSfxComponents.Size() == 0 )
+		return true;
+	CSfxStringU relPath = lpwszRelPath;
+	for( int i = 0; i < (int)gSfxComponents.Size(); i++ )
+	{
+		SfxComponentItem & item = gSfxComponents[i];
+		if( item.Checked != FALSE )
+			continue;
+		CSfxStringU mask;
+		for( int j = 0; j <= item.Masks.Len(); j++ )
+		{
+			WCHAR c = ( j < item.Masks.Len() ) ? item.Masks[j] : L';';
+			if( c == L';' )
+			{
+				mask.Trim();
+				if( mask.IsEmpty() == false )
+				{
+					bool fMatch = DoesWildcardMatchName( CSfxStringU( (LPCWSTR)mask ), relPath ) != false;
+					int nMaskLen = mask.Len();
+					if( fMatch == false && nMaskLen >= 2 && mask[nMaskLen-1] == L'*' &&
+							( mask[nMaskLen-2] == L'\\' || mask[nMaskLen-2] == L'/' ) )
+					{
+						CSfxStringU prefix = mask.Left( nMaskLen - 2 );
+						if( prefix.IsEmpty() == false &&
+								DoesWildcardMatchName( prefix, relPath ) != false )
+							fMatch = true;
+					}
+					if( fMatch != false )
+						return false;
+				}
+				mask.Empty();
+			}
+			else
+				mask += c;
+		}
+	}
+	return true;
+}
+#endif // _SFX_USE_EXTRACT_MASK
+
+BOOL SfxRequestReboot()
+{
+	HANDLE hToken = NULL;
+	if( ::OpenProcessToken( ::GetCurrentProcess(),
+			TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &hToken ) != FALSE )
+	{
+		LUID luid;
+		if( ::LookupPrivilegeValueW( NULL, SE_SHUTDOWN_NAME, &luid ) != FALSE )
+		{
+			TOKEN_PRIVILEGES tp;
+			::ZeroMemory( &tp, sizeof( tp ) );
+			tp.PrivilegeCount = 1;
+			tp.Privileges[0].Luid = luid;
+			tp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+			::AdjustTokenPrivileges( hToken, FALSE, &tp, sizeof( tp ), NULL, NULL );
+		}
+		::CloseHandle( hToken );
+	}
+	return ( ::ExitWindowsEx( EWX_REBOOT | EWX_FORCEIFHUNG, 0 ) != FALSE ) ? TRUE : FALSE;
+}

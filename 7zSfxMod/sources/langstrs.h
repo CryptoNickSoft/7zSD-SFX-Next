@@ -96,6 +96,7 @@
 
 #ifdef SFX_CRYPTO
 	#define STR_PASSWORD_TEXT		44
+	#define STR_PASSWORD_WRONG		52
 #endif // SFX_CRYPTO
 
 #if defined(_SFX_USE_SFXAPI) || defined(_SFX_USE_COMPRESSED_CONFIG)
@@ -110,6 +111,19 @@
 
 #define STR_CONTENTS_TITLE		50
 #define STR_CONTENTS_TEXT		51
+
+#define STR_COMPONENTS_TITLE	53
+#define STR_COMPONENTS_TEXT		54
+#define STR_LANGUAGE_TITLE		55
+#define STR_LANGUAGE_TEXT		56
+#define STR_STARTMENU_TITLE		57
+#define STR_STARTMENU_TEXT		58
+#define STR_README				59
+#define STR_REBOOT_NOW			60
+#define STR_REBOOT_CONFIRM		61
+#define STR_DESKTOP_SHORTCUT	62
+#define STR_STARTMENU_CREATE	63
+#define STR_VISIT_SITE			64
 
 LPCWSTR GetLanguageString( UINT id );
 void FreeLanguageStrings();

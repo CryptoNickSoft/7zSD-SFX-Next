@@ -1,0 +1,204 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=Windows-1251">
+<TITLE>NSIS Module</TITLE>
+<LINK href="misc/styles.css" type="text/css" rel=stylesheet>
+</HEAD>
+<BODY class=main>
+
+<H2>NSIS Module</H2>
+
+<P><TT>7zsd_NSIS.sfx</TT> (x86) and <TT>7zsd_NSIS_x64.sfx</TT> (x64) build an
+installer in the NSIS style: one wizard window with a header, wizard pages,
+Back/Next/Cancel buttons, a footer link and a finish page. They support all
+compression methods (including LZMA2, Deflate and PPMd) and work as a regular
+SFX, loader and scenario container.</P>
+
+<P>The <TT>UIStyle</TT> parameter is honoured only by the NSIS builds; the
+dialog builds <TT>7zsd_LZMA_Dialogs*</TT> ignore it.</P>
+
+<TABLE><TBODY class=main>
+<TR id="UIStyle">
+    <TD class=main><P><B><TT>UIStyle</TT>=&quot;NSIS&quot;</B></P></TD>
+    <TD class=main><P>Interface style. <TT>NSIS</TT>, <TT>MUI2</TT> or
+    <TT>1</TT> selects the NSIS wizard (default for <TT>7zsd_NSIS*</TT>);
+    <TT>Classic</TT> or <TT>0</TT> selects separate classic dialogs.</P></TD></TR>
+</TBODY></TABLE>
+
+<H3>Wizard Page Order</H3>
+
+<PRE class=pre40>
+language (ShowLanguage=1)
+  -&gt; welcome (BeginPrompt)
+  -&gt; license (LicenseText)
+  -&gt; password (encrypted archive without a configured password)
+  -&gt; components (ShowComponents=1)
+  -&gt; archive contents (ShowContents=1)
+  -&gt; destination folder (GUIFlags with bit 128)
+  -&gt; Start Menu folder (ShowStartMenu=1)
+  -&gt; extraction
+  -&gt; finish page (FinishMessage and check boxes)
+</PRE>
+
+<P>Unset or empty pages are skipped. Hidden mode <TT>GUIMode="2"</TT> shows no
+wizard pages.</P>
+
+<H3>Configuration Example</H3>
+
+<PRE class=pre40>
+;!@Install@!UTF-8!
+Title="My Application"
+UIStyle="NSIS"
+GUIMode="0"
+ShowLanguage="1"
+LanguageList="1033:English;1049:Russian"
+BeginPrompt="Welcome to the installation wizard."
+LicenseText="License agreement text."
+LicenseAcceptText="I accept the terms"
+LicenseRequired="1"
+ShowComponents="1"
+Component1="Documentation|docs\*|1"
+Component2="Optional extras|extras\*|0"
+ShowContents="1"
+ShowStartMenu="1"
+StartMenuFolder="My Application"
+DesktopShortcut="Du,{%%T\\app.exe},{},{},{My Application},{My Application},{%%T}"
+FinishMessage="Installation completed."
+ReadMe="readme.txt"
+ReadMeText="Open readme.txt"
+;!@InstallEnd@!
+</PRE>
+
+<H3>Page Parameters</H3>
+
+<TABLE><TBODY class=main>
+<TR id="ShowLanguage">
+    <TD class=main><P><B><TT>ShowLanguage</TT>=&quot;1&quot;</B></P></TD>
+    <TD class=main><P>Shows the first page for selecting the installer UI
+    language. The language changes the built-in wizard strings and selects the
+    matching language section of the configuration.</P></TD></TR>
+<TR id="LanguageTitle">
+    <TD class=main><P><B><TT>LanguageTitle</TT></B></P></TD>
+    <TD class=main><P>Caption of the language selection page.</P></TD></TR>
+<TR id="LanguageText">
+    <TD class=main><P><B><TT>LanguageText</TT></B></P></TD>
+    <TD class=main><P>Text shown on the language selection page.</P></TD></TR>
+<TR id="LanguageList">
+    <TD class=main><P><B><TT>LanguageList</TT>=&quot;1033:English;1049:Russian&quot;</B></P></TD>
+    <TD class=main><P>Language list in <TT>ID:Name</TT> format separated by
+    <TT>;</TT> (up to 32 entries). IDs are decimal or <TT>0x</TT> prefixed;
+    default is <TT>1033:English;1049:Russian</TT>.</P></TD></TR>
+<TR id="ShowComponents">
+    <TD class=main><P><B><TT>ShowComponents</TT>=&quot;1&quot;</B></P></TD>
+    <TD class=main><P>Shows the component selection page based on
+    <TT>ExtractMask</TT>. Unchecked components are excluded from the contents
+    list and are not extracted.</P></TD></TR>
+<TR id="ComponentsTitle">
+    <TD class=main><P><B><TT>ComponentsTitle</TT></B></P></TD>
+    <TD class=main><P>Caption of the components page.</P></TD></TR>
+<TR id="ComponentsText">
+    <TD class=main><P><B><TT>ComponentsText</TT></B></P></TD>
+    <TD class=main><P>Text above the component list.</P></TD></TR>
+<TR id="Component1">
+    <TD class=main><P><B><TT>Component1</TT>=&quot;Label|mask1;mask2|1&quot;</B></P></TD>
+    <TD class=main><P>Component description: label, masks separated by
+    <TT>;</TT> and initial state (<TT>1</TT> checked, <TT>0</TT> unchecked).
+    <TT>Component1</TT>&hellip;<TT>Component10</TT> are supported; numbering
+    must be consecutive.</P></TD></TR>
+<TR id="ShowStartMenu">
+    <TD class=main><P><B><TT>ShowStartMenu</TT>=&quot;1&quot;</B></P></TD>
+    <TD class=main><P>Shows the Start Menu folder page with the folder name
+    field, the Start Menu folder check box and the desktop shortcut check box
+    (when <TT>DesktopShortcut</TT> is set).</P></TD></TR>
+<TR id="StartMenuTitle">
+    <TD class=main><P><B><TT>StartMenuTitle</TT></B></P></TD>
+    <TD class=main><P>Caption of the Start Menu page.</P></TD></TR>
+<TR id="StartMenuText">
+    <TD class=main><P><B><TT>StartMenuText</TT></B></P></TD>
+    <TD class=main><P>Text on the Start Menu page.</P></TD></TR>
+<TR id="StartMenuFolder">
+    <TD class=main><P><B><TT>StartMenuFolder</TT>=&quot;My Application&quot;</B></P></TD>
+    <TD class=main><P>Default Start Menu folder name; also available in
+    <TT>Shortcut</TT> as <TT>%StartMenuFolder%</TT>.</P></TD></TR>
+<TR id="StartMenuFolderChecked">
+    <TD class=main><P><B><TT>StartMenuFolderChecked</TT>=&quot;1&quot;</B></P></TD>
+    <TD class=main><P>Initial state of the &quot;Create a Start Menu folder&quot;
+    check box; <TT>0</TT> unchecks it and disables the name field.</P></TD></TR>
+<TR id="StartMenuFolderCheckText">
+    <TD class=main><P><B><TT>StartMenuFolderCheckText</TT></B></P></TD>
+    <TD class=main><P>Custom label of the Start Menu folder check box.</P></TD></TR>
+<TR id="DesktopShortcut">
+    <TD class=main><P><B><TT>DesktopShortcut</TT>=&quot;...&quot;</B></P></TD>
+    <TD class=main><P>Desktop shortcut description in the <TT>Shortcut</TT>
+    format. Without this parameter the check box is not shown.</P></TD></TR>
+<TR id="DesktopShortcutText">
+    <TD class=main><P><B><TT>DesktopShortcutText</TT></B></P></TD>
+    <TD class=main><P>Label of the desktop shortcut check box.</P></TD></TR>
+<TR id="DesktopShortcutChecked">
+    <TD class=main><P><B><TT>DesktopShortcutChecked</TT>=&quot;1&quot;</B></P></TD>
+    <TD class=main><P>Initial state of the desktop shortcut check box; default
+    is checked when <TT>DesktopShortcut</TT> is set.</P></TD></TR>
+<TR id="ReadMe">
+    <TD class=main><P><B><TT>ReadMe</TT>=&quot;readme.txt&quot;</B></P></TD>
+    <TD class=main><P>File or command opened by the check box on the finish
+    page. Without this parameter the check box is not shown.</P></TD></TR>
+<TR id="ReadMeText">
+    <TD class=main><P><B><TT>ReadMeText</TT></B></P></TD>
+    <TD class=main><P>Label of the <TT>ReadMe</TT> check box.</P></TD></TR>
+<TR id="ReadMeChecked">
+    <TD class=main><P><B><TT>ReadMeChecked</TT>=&quot;1&quot;</B></P></TD>
+    <TD class=main><P>Checks the <TT>ReadMe</TT> check box by default.</P></TD></TR>
+<TR id="Reboot">
+    <TD class=main><P><B><TT>Reboot</TT>=&quot;1&quot;</B></P></TD>
+    <TD class=main><P>Shows the restart check box on the finish page. The
+    check box is unchecked by default.</P></TD></TR>
+<TR id="RebootText">
+    <TD class=main><P><B><TT>RebootText</TT></B></P></TD>
+    <TD class=main><P>Label of the restart check box.</P></TD></TR>
+<TR id="RunOnFinishChecked">
+    <TD class=main><P><B><TT>RunOnFinishChecked</TT>=&quot;1&quot;</B></P></TD>
+    <TD class=main><P>Checks the <TT>RunOnFinish</TT> check box by default.</P></TD></TR>
+<TR id="VisitSiteChecked">
+    <TD class=main><P><B><TT>VisitSiteChecked</TT>=&quot;1&quot;</B></P></TD>
+    <TD class=main><P>Checks the &quot;Visit the author's site&quot; check box
+    by default on the finish page (shown when <TT>HomePageUrl</TT> is set).</P></TD></TR>
+<TR id="VisitSiteText">
+    <TD class=main><P><B><TT>VisitSiteText</TT></B></P></TD>
+    <TD class=main><P>Custom label of the visit-site check box.</P></TD></TR>
+<TR id="VisitSiteRequired">
+    <TD class=main><P><B><TT>VisitSiteRequired</TT>=&quot;1&quot;</B></P></TD>
+    <TD class=main><P>Forces the visit-site check box to be checked and
+    disabled.</P></TD></TR>
+<TR id="PasswordWrongText">
+    <TD class=main><P><B><TT>PasswordWrongText</TT></B></P></TD>
+    <TD class=main><P>Text shown when the entered password is wrong. If not
+    set, the built-in language string is used. Supported by the NSIS and dialog
+    builds.</P></TD></TR>
+</TBODY></TABLE>
+
+<H3>RTF and Themes</H3>
+
+<P>Dialog and wizard texts starting with <TT>{\rtf</TT> are displayed as
+formatted text (bold, italic, underline, colors, lists and alignment). In a
+dark system theme the dialogs and the uninstaller use dark colors; in the
+Classic NSIS mode the license page is scrollable and its scroll bar follows
+the system theme color.</P>
+
+<H3>Build Differences</H3>
+
+<TABLE><TBODY class=main>
+<TR><TH class=main><P>Build</P></TH>
+    <TH class=main><P>Style</P></TH>
+    <TH class=main><P>Wizard pages</P></TH></TR>
+<TR><TD class=main><P><TT>7zsd_NSIS</TT>, <TT>7zsd_NSIS_x64</TT></P></TD>
+    <TD class=main><P>NSIS (default) and Classic (<TT>UIStyle</TT>)</P></TD>
+    <TD class=main><P>all NSIS wizard pages; Classic uses separate windows</P></TD></TR>
+<TR><TD class=main><P><TT>7zsd_LZMA_Dialogs</TT>, <TT>7zsd_LZMA_Dialogs_x64</TT></P></TD>
+    <TD class=main><P>classic dialogs only</P></TD>
+    <TD class=main><P>no components or Start Menu pages; <TT>UIStyle</TT> is
+    ignored</P></TD></TR>
+</TBODY></TABLE>
+
+</BODY>
+</HTML>

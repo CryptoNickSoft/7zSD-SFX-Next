@@ -129,7 +129,7 @@ bool CSfxAPI::Extract()
 	}
 	if( j == 0 )
 	{
-		delete indices;
+		delete [] indices;
 		return false;
 	}
 	CSfxExtractEngine * helpers = new CSfxExtractEngine;
@@ -137,10 +137,10 @@ bool CSfxAPI::Extract()
 	helpers->SetDirectory( GetDirectory() );
 	if( gSfxArchive.GetHandler()->Extract( indices, j, false, callback ) != S_OK )
 	{
-		delete indices;
+		delete [] indices;
 		return false;
 	}
-	delete indices;
+	delete [] indices;
 	return true;
 }
 #endif // _SFX_USE_SFXAPI

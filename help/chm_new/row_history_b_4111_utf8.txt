@@ -1,0 +1,26 @@
+<TR>
+    <TH class=hist colSpan=2><BR>1.9.0 NSIS-МОДУЛЬ  (сборка 4111) 18.12.2026</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>NSIS-сборки <tt>7zsd_NSIS.sfx</tt> и <tt>7zsd_NSIS_x64.sfx</tt>: мастер в стиле NSIS, страницы языка, приветствия, лицензии, пароля, компонентов, содержимого архива, пути установки, меню «Пуск», прогресса и финала</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр <tt>UIStyle</tt>: <tt>NSIS</tt>/<tt>MUI2</tt>/<tt>1</tt> — мастер NSIS, <tt>Classic</tt>/<tt>0</tt> — классические окна; в диалоговых сборках игнорируется</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметры NSIS-мастера: <tt>ShowLanguage</tt>, <tt>LanguageTitle</tt>, <tt>LanguageText</tt>, <tt>LanguageList</tt>, <tt>ShowComponents</tt>, <tt>ComponentsTitle</tt>, <tt>ComponentsText</tt>, <tt>Component1</tt>…<tt>Component10</tt>, <tt>ShowStartMenu</tt>, <tt>StartMenuTitle</tt>, <tt>StartMenuText</tt>, <tt>StartMenuFolder</tt>, <tt>StartMenuFolderChecked</tt>, <tt>StartMenuFolderCheckText</tt>, <tt>DesktopShortcut</tt>, <tt>DesktopShortcutText</tt>, <tt>DesktopShortcutChecked</tt>, <tt>ReadMe</tt>, <tt>ReadMeText</tt>, <tt>ReadMeChecked</tt>, <tt>Reboot</tt>, <tt>RebootText</tt>, <tt>VisitSiteChecked</tt>, <tt>VisitSiteText</tt>, <tt>VisitSiteRequired</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр <tt>PasswordWrongText</tt> — свой текст ошибки при неверном пароле</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>RTF-тексты (<tt>{\rtf</tt>) в диалогах и NSIS-мастере; добавлены примеры <tt>rich-text-dialogs</tt> и <tt>rich-text-nsis</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Оформление диалогов и деинсталлятора по системной теме (светлая/тёмная); страница лицензии в классическом NSIS имеет прокрутку, полоса прокрутки следует теме</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Исправлено: чтение лицензии и активация кнопки в классическом NSIS-режиме; утечки памяти и ресурсов (<tt>delete[]</tt>, COM-callback извлечения, <tt>HANDLE</tt> потоков, <tt>CoInitialize</tt>, DLL-модули)</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Версия модулей поднята до 1.9.0.4111; обновлены справка, параметры и история бета-версии</TD></TR>

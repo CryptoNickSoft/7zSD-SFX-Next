@@ -1,21 +1,29 @@
 7zSFX - modified module for installers
 Text version of the help (corresponds to 7zSD_EN_plus.chm)
 
-Module version: 1.9.0 develop, build 4100 (November 30, 2026)
+Module version: 1.9.0 develop, build 4111 (December 18, 2026)
 7-Zip core: 26.06 (November 6, 2026)
 
 What's new in this build:
-  - parameters ExtractOnly and ExtractOnlyList: scenarios inside one
-    container, the selected folder becomes the root of the archive;
-  - two dialog modules 7zsd_LZMA_Dialogs and 7zsd_LZMA_Dialogs_x64
-    (14 modules in total: 12 standard + 2 dialog);
-  - 7-Zip core updated to 26.06, static CRT
-    (no Visual C++ Redistributable required);
-  - loader mode: the archive is supplied as a separate file;
-  - parameters Password, SfxAuthor, Archive;
-  - long paths: absolute paths longer than 248 characters are converted
-    to the \\?\ form (InstallPath, Delete, archive), relative paths
-    are resolved against the module folder;
-  - manifest: Windows 7-11, dpiAware, longPathAware.
+  - NSIS modules 7zsd_NSIS and 7zsd_NSIS_x64: NSIS-style wizard and
+    classic mode (UIStyle), pages for language, welcome, license, password,
+    components, archive contents, destination folder, Start Menu, progress
+    and finish;
+  - NSIS wizard parameters: ShowLanguage, LanguageTitle, LanguageText,
+    LanguageList, ShowComponents, ComponentsTitle, ComponentsText,
+    Component1..Component10, ShowStartMenu, StartMenuTitle, StartMenuText,
+    StartMenuFolder, StartMenuFolderChecked, StartMenuFolderCheckText,
+    DesktopShortcut, DesktopShortcutText, DesktopShortcutChecked, ReadMe,
+    ReadMeText, ReadMeChecked, Reboot, RebootText, RunOnFinishChecked,
+    VisitSiteChecked, VisitSiteText, VisitSiteRequired;
+  - PasswordWrongText parameter - custom wrong-password message;
+  - RTF texts ({\rtf) in dialogs and the NSIS wizard; examples
+    rich-text-dialogs and rich-text-nsis;
+  - dialog and uninstaller appearance follows the system theme (light/dark);
+    classic NSIS license page scrolls and its scroll bar follows the theme;
+  - memory/resource leak fixes and extraction stability fixes;
+  - ExtractOnly/ExtractOnlyList, portable profile and dialog modules
+    (retained from previous betas);
+  - 7-Zip core 26.06, static CRT, long paths \\?\.
 
 Below is the full help text.

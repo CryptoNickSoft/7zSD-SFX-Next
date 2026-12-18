@@ -1,7 +1,7 @@
 # 7zSD-SFX-Next
 
 Модифицированный SFX-модуль 7-Zip (**7zSfxMod**) на базе 7-Zip 26.06.
-Версия **1.9.0.4100**, дата 30.11.2026.
+Версия **1.9.0.4111**, дата 18.12.2026.
 
 Репозиторий содержит исходники модуля, SDK 7-Zip, справку, тесты и пример
 портативного пакета. Готовые модули и справка — в разделе **Releases**.
@@ -40,6 +40,53 @@
   флаги `overwrite`, `failifexists`, `allowcopy`, `recursive`, `createpath`.
 - `KillProcess="маска[,force][,failifmissing]"` — закрытие процессов до распаковки.
 
+### NSIS-стиль интерфейса
+
+- `UIStyle="NSIS"` — мастер в стиле NSIS Modern UI 2: одно окно с шапкой-
+  заголовком, рабочей областью, нижней панелью с кнопками и ссылкой HomePage;
+  страницы перерисовываются внутри этого окна без пересоздания и без смены
+  его положения. Фиксированный размер 503×393, кнопки «Далее >» / «< Назад» /
+  «Принимаю» / «Готово», поддерживаются тёмная и светлая темы системы.
+  Окно ошибки в NSIS-стиле имеет тот же размер, что и окно мастера.
+- Страницы мастера: выбор языка (`ShowLanguage`, `LanguageList`,
+  `LanguageTitle`, `LanguageText`), стартовая (BeginPrompt), лицензия, пароль
+  (если архив зашифрован), компоненты на базе `ExtractMask` (`ShowComponents`,
+  `Component1..N="Название|маски;через;точку_с_запятой|1|0"`,
+  `ComponentsTitle`, `ComponentsText`), состав архива, каталог установки,
+  папка в меню «Пуск» (`ShowStartMenu`, `StartMenuFolder`,
+  `StartMenuTitle`, `StartMenuText`; подстановка `%StartMenuFolder%` в
+  `Shortcut`; флажок «Создать папку в меню «Пуск»» с параметрами
+  `StartMenuFolderChecked`/`StartMenuFolderCheckText` - пока снят, поле
+  названия заблокировано и ярлыки в меню «Пуск» не создаются), ярлык на
+  рабочем столе (`DesktopShortcut` в том же формате,
+  что и `Shortcut`, плюс флажок `DesktopShortcutText`/
+  `DesktopShortcutChecked` на странице меню «Пуск»), прогресс распаковки и
+  финал с флажками `RunOnFinish` (`RunOnFinishChecked` - отмечен по
+  умолчанию), `ReadMe` (`ReadMeText`, `ReadMeChecked`), `Reboot`
+  (`RebootText`, с подтверждением) и «Посетить сайт автора»
+  (`VisitSiteChecked` - отмечен по умолчанию, `VisitSiteRequired` - запрет
+  снять, `VisitSiteText`; открывает `HomePageUrl`);
+  кнопка «Назад» возвращает на предыдущую настроенную страницу.
+- `Uninstall="1"` в NSIS-сборке тоже работает: модуль кладёт `uninst.exe` и
+  `uninstall.ini` (с именем программы и папкой ярлыков). Деинсталлятор
+  показывает подтверждение, окно прогресса удаления, удаляет папку установки,
+  данные, папку в меню «Пуск» и ярлык с рабочего стола (если он создавался);
+  поддерживает `/silent` и `/keepdata`.
+- Программа с `Uninstall="1"` регистрируется в «Панели управления →
+  Удаление программ»: `HKLM` для установки с правами администратора, `HKCU`
+  иначе; `DisplayName`, `DisplayVersion`, `Publisher`, `DisplayIcon`,
+  `InstallLocation`, `UninstallString`, `QuietUninstallString` (`/silent`),
+  `EstimatedSize`, `InstallDate`. Параметры `UninstallDisplayName`,
+  `UninstallVersion`, `UninstallPublisher`, `UninstallIcon`, `UninstallKey`,
+  отключение — `UninstallControlPanel="0"`. Ключ удаляется деинсталлятором.
+- Новые модули `7zsd_NSIS.sfx` и `7zsd_NSIS_x64.sfx` собраны на базе `All`
+  (все методы сжатия) и используют NSIS-стиль по умолчанию; остальные
+  модули и их прежний вид не меняются.
+- `UIStyle="Classic"` в NSIS-модуле возвращает классические диалоги.
+  Параметр `UIStyle` действует только в NSIS-сборках: диалоговые модули
+  (`7zsd_LZMA_Dialogs*`) всегда показывают классические диалоги и значение
+  `UIStyle="NSIS"` игнорируют.
+
 ### Остальное
 
 - `LogFile` — журнал шагов, `RetryAttempts` — повторы распаковки,
@@ -48,6 +95,11 @@
 - `ExtractOnly` / `ExtractOnlyList` — режим извлечения без установки.
 - `SingleInstance` — защита от второго запуска при фиксированном `InstallPath`.
 - `Password="..."` — пароль архива из конфига, без диалога.
+- Новые параметры страниц: `ShowLanguage`/`LanguageList`/`LanguageTitle`/
+  `LanguageText`, `ShowComponents`/`ComponentsTitle`/`ComponentsText`/
+  `ComponentN`, `ShowStartMenu`/`StartMenuFolder`/`StartMenuTitle`/
+  `StartMenuText`, `DesktopShortcut`/`DesktopShortcutText`/
+  `DesktopShortcutChecked`, `ReadMe`/`ReadMeText`, `Reboot`/`RebootText`.
 - Уникальная временная папка распаковки, защита от удаления занятых файлов,
   запасная папка `%LOCALAPPDATA%\7zSFX_Temp`.
 - В скрытом режиме (`GUIMode="2"`) ошибка пишется в журнал и не блокирует
@@ -76,11 +128,19 @@ LICENSE.md       лицензия
 build.cmd x86 LZMA
 build.cmd x64 All
 build.cmd x86 Dialogs
+build.cmd x86 NSIS
+build.cmd x64 NSIS
 ```
 
-Доступные цели: `Base`, `LZMA`, `LZMA2`, `Deflate`, `PPMd`, `All`, `Dialogs`.
+Доступные цели: `LZMA`, `LZMA2`, `Deflate`, `PPMd`, `All`, `Dialogs`, `NSIS`
 Результат: `output\7zsd*.sfx`. Модули собраны со статическим CRT и не требуют
 Visual C++ Redistributable.
+
+Все исходники лежат в одной папке `7zSfxMod/sources`. Цели `Dialogs` и `NSIS`
+собираются из одного и того же кода: классический Dialog-модуль получает
+`_SFX_CLASSIC` (как и `_SFXTOOLS`), NSIS-сборка — `SFX_NSIS`; NSIS-страницы
+мастера, панель управления и прочие NSIS-доработки в классическую сборку не
+попадают.
 
 Сборка всех 14 модулей — вызовом `build.cmd` для каждой пары архитектура/метод.
 

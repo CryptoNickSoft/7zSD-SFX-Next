@@ -1,0 +1,5 @@
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="NSIS-модуль">
+<param name="Local" value="nsis.html">
+<param name="ImageNumber" value="1">
+</OBJECT>

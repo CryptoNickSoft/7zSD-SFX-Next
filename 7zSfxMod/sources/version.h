@@ -347,7 +347,7 @@
 /*						Correct 'x86' and 'x64' prefixes workflow			 */
 /*						for 'RunProgram'									 */
 /*---------------------------------------------------------------------------*/
-#define VERSION_H_REVISION 4100
+#define VERSION_H_REVISION 4111
 #define VERSION_REVISION VERSION_H_REVISION
 
 #ifndef _VERSION_H_INCLUDED_
@@ -355,8 +355,8 @@
 
 #define VERSION_SFX_NUM_TEXT		"1.9.0"
 #define VERSION_SFX_NUM_BIN			1,9,0,VERSION_REVISION
-#define VERSION_SFX_DATE_EN			"November 30, 2026"
-#define VERSION_SFX_DATE_RU			"30 ноября 2026"
+#define VERSION_SFX_DATE_EN			"December 18, 2026"
+#define VERSION_SFX_DATE_RU			"18 декабря 2026"
 #define VERSION_SFX_BRANCH_EN		"develop"
 #define VERSION_SFX_BRANCH_RU		VERSION_SFX_BRANCH_EN
 #define VERSION_SFX_LEGAL_COPYRIGHT	"Copyright © 2005-2026 Oleg N. Scherbakov"

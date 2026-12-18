@@ -7,8 +7,8 @@
 IDI_UNINST              ICON                    "res\\uninst.ico"
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,9,0,4100
- PRODUCTVERSION 1,9,0,4100
+ FILEVERSION 1,9,0,4111
+ PRODUCTVERSION 1,9,0,4111
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
@@ -25,11 +25,11 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "7zSFX"
             VALUE "FileDescription", "7z SFX uninstaller"
-            VALUE "FileVersion", "1.9.0.4100"
+            VALUE "FileVersion", "1.9.0.4111"
             VALUE "InternalName", "uninst"
             VALUE "OriginalFilename", "uninst.exe"
             VALUE "ProductName", "7z SFX"
-            VALUE "ProductVersion", "1.9.0.4100"
+            VALUE "ProductVersion", "1.9.0.4111"
         END
     END
     BLOCK "VarFileInfo"
@@ -37,3 +37,5 @@ BEGIN
         VALUE "Translation", 0x409, 1200
     END
 END
+
+1 24 "uninst.manifest"

@@ -33,7 +33,7 @@ if errorlevel 1 goto :fail
 
 link /nologo /SUBSYSTEM:WINDOWS /ENTRY:WinMainCRTStartup /NODEFAULTLIB ^
     /OPT:REF /OPT:ICF /INCREMENTAL:NO /OUT:"res\%OUT%" ^
-    uninst.obj uninst.res kernel32.lib user32.lib advapi32.lib
+    uninst.obj uninst.res kernel32.lib user32.lib advapi32.lib gdi32.lib shell32.lib
 if errorlevel 1 goto :fail
 
 del uninst.obj uninst.res >nul 2>&1

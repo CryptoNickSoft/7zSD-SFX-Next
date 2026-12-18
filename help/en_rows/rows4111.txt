@@ -1,0 +1,84 @@
+  <TR id="UIStyle">
+    <TD class="main"><P><B><tt>UIStyle</tt>=&quot;NSIS&quot;</B></P></TD>
+    <TD class="main"><P>Interface style of the NSIS builds: <tt>NSIS</tt>, <tt>MUI2</tt> or <tt>1</tt> selects the NSIS wizard (default); <tt>Classic</tt> or <tt>0</tt> selects separate classic dialogs. Ignored by the dialog builds <tt>7zsd_LZMA_Dialogs*</tt>.</P></TD></TR>
+  <TR id="PasswordWrongText">
+    <TD class="main"><P><B><tt>PasswordWrongText</tt></B></P></TD>
+    <TD class="main"><P>Custom text shown when the entered password is wrong. If not set, the built-in language string is used.</P></TD></TR>
+  <TR id="ShowLanguage">
+    <TD class="main"><P><B><tt>ShowLanguage</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Shows the installer UI language selection page first.</P></TD></TR>
+  <TR id="LanguageTitle">
+    <TD class="main"><P><B><tt>LanguageTitle</tt></B></P></TD>
+    <TD class="main"><P>Caption of the language selection page.</P></TD></TR>
+  <TR id="LanguageText">
+    <TD class="main"><P><B><tt>LanguageText</tt></B></P></TD>
+    <TD class="main"><P>Text on the language selection page.</P></TD></TR>
+  <TR id="LanguageList">
+    <TD class="main"><P><B><tt>LanguageList</tt>=&quot;1033:English;1049:Russian&quot;</B></P></TD>
+    <TD class="main"><P>Language list in <tt>ID:Name</tt> format separated by <tt>;</tt> (up to 32 entries). IDs are decimal or <tt>0x</tt> prefixed; default is <tt>1033:English;1049:Russian</tt>.</P></TD></TR>
+  <TR id="ShowComponents">
+    <TD class="main"><P><B><tt>ShowComponents</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Shows the component selection page based on <tt>ExtractMask</tt>. Unchecked components are excluded from the contents list and are not extracted.</P></TD></TR>
+  <TR id="ComponentsTitle">
+    <TD class="main"><P><B><tt>ComponentsTitle</tt></B></P></TD>
+    <TD class="main"><P>Caption of the components page.</P></TD></TR>
+  <TR id="ComponentsText">
+    <TD class="main"><P><B><tt>ComponentsText</tt></B></P></TD>
+    <TD class="main"><P>Text above the component list.</P></TD></TR>
+  <TR id="Component1">
+    <TD class="main"><P><B><tt>Component1</tt>=&quot;Label|mask1;mask2|1&quot;</B></P></TD>
+    <TD class="main"><P>Component description: label, masks separated by <tt>;</tt> and initial state (<tt>1</tt> checked, <tt>0</tt> unchecked). <tt>Component1</tt>&hellip;<tt>Component10</tt> are supported; numbering must be consecutive.</P></TD></TR>
+  <TR id="ShowStartMenu">
+    <TD class="main"><P><B><tt>ShowStartMenu</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Shows the Start Menu folder page with the folder name field, the Start Menu folder check box and the desktop shortcut check box (when <tt>DesktopShortcut</tt> is set).</P></TD></TR>
+  <TR id="StartMenuTitle">
+    <TD class="main"><P><B><tt>StartMenuTitle</tt></B></P></TD>
+    <TD class="main"><P>Caption of the Start Menu page.</P></TD></TR>
+  <TR id="StartMenuText">
+    <TD class="main"><P><B><tt>StartMenuText</tt></B></P></TD>
+    <TD class="main"><P>Text on the Start Menu page.</P></TD></TR>
+  <TR id="StartMenuFolder">
+    <TD class="main"><P><B><tt>StartMenuFolder</tt>=&quot;My Application&quot;</B></P></TD>
+    <TD class="main"><P>Default Start Menu folder name; also available in <tt>Shortcut</tt> as <tt>%StartMenuFolder%</tt>.</P></TD></TR>
+  <TR id="StartMenuFolderChecked">
+    <TD class="main"><P><B><tt>StartMenuFolderChecked</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Initial state of the &quot;Create a Start Menu folder&quot; check box; <tt>0</tt> unchecks it and disables the name field.</P></TD></TR>
+  <TR id="StartMenuFolderCheckText">
+    <TD class="main"><P><B><tt>StartMenuFolderCheckText</tt></B></P></TD>
+    <TD class="main"><P>Custom label of the Start Menu folder check box.</P></TD></TR>
+  <TR id="DesktopShortcut">
+    <TD class="main"><P><B><tt>DesktopShortcut</tt>=&quot;...&quot;</B></P></TD>
+    <TD class="main"><P>Desktop shortcut description in the <tt>Shortcut</tt> format. Without this parameter the check box is not shown.</P></TD></TR>
+  <TR id="DesktopShortcutText">
+    <TD class="main"><P><B><tt>DesktopShortcutText</tt></B></P></TD>
+    <TD class="main"><P>Label of the desktop shortcut check box.</P></TD></TR>
+  <TR id="DesktopShortcutChecked">
+    <TD class="main"><P><B><tt>DesktopShortcutChecked</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Initial state of the desktop shortcut check box; default is checked when <tt>DesktopShortcut</tt> is set.</P></TD></TR>
+  <TR id="ReadMe">
+    <TD class="main"><P><B><tt>ReadMe</tt>=&quot;readme.txt&quot;</B></P></TD>
+    <TD class="main"><P>File or command opened by the check box on the finish page. Without this parameter the check box is not shown.</P></TD></TR>
+  <TR id="ReadMeText">
+    <TD class="main"><P><B><tt>ReadMeText</tt></B></P></TD>
+    <TD class="main"><P>Label of the <tt>ReadMe</tt> check box.</P></TD></TR>
+  <TR id="ReadMeChecked">
+    <TD class="main"><P><B><tt>ReadMeChecked</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Checks the <tt>ReadMe</tt> check box by default.</P></TD></TR>
+  <TR id="Reboot">
+    <TD class="main"><P><B><tt>Reboot</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Shows the restart check box on the finish page. The check box is unchecked by default.</P></TD></TR>
+  <TR id="RebootText">
+    <TD class="main"><P><B><tt>RebootText</tt></B></P></TD>
+    <TD class="main"><P>Label of the restart check box.</P></TD></TR>
+  <TR id="RunOnFinishChecked">
+    <TD class="main"><P><B><tt>RunOnFinishChecked</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Checks the <tt>RunOnFinish</tt> check box by default.</P></TD></TR>
+  <TR id="VisitSiteChecked">
+    <TD class="main"><P><B><tt>VisitSiteChecked</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Checks the &quot;Visit the author's site&quot; check box by default on the finish page (shown when <tt>HomePageUrl</tt> is set).</P></TD></TR>
+  <TR id="VisitSiteText">
+    <TD class="main"><P><B><tt>VisitSiteText</tt></B></P></TD>
+    <TD class="main"><P>Custom label of the visit-site check box.</P></TD></TR>
+  <TR id="VisitSiteRequired">
+    <TD class="main"><P><B><tt>VisitSiteRequired</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Forces the visit-site check box to be checked and disabled.</P></TD></TR>

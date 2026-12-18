@@ -181,9 +181,19 @@ BOOL SfxExecute( LPCWSTR lpwszCmdLine, DWORD dwFlags, LPCWSTR lpwszDirectory, DW
 		execInfo.lpVerb = L"runas";
 	if( (dwFlags&SFXEXEC_NOWAIT) == 0 )
 		execInfo.fMask |= SEE_MASK_NOASYNC;
-	execInfo.hwnd = hwndDummyWnd;
-	::ShowWindow( hwndDummyWnd, SW_SHOW );
-	::BringWindowToTop( execInfo.hwnd );
+	// NSIS wizard: the persistent host window is already on screen, use it as
+	// the ShellExecute owner instead of flashing the hidden dummy tooltip window
+	HWND hwndWizardOwner = SfxGetWizardHostWindow();
+	if( hwndWizardOwner != NULL )
+	{
+		execInfo.hwnd = hwndWizardOwner;
+	}
+	else
+	{
+		execInfo.hwnd = hwndDummyWnd;
+		::ShowWindow( hwndDummyWnd, SW_SHOW );
+		::BringWindowToTop( execInfo.hwnd );
+	}
 
 	fileParams = LoadQuotedString( lpwszCmdLine, filePath );
 	if( filePath.Len() == 0 )

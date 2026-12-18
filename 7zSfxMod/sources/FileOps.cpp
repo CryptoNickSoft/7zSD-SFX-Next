@@ -1404,7 +1404,7 @@ int SfxApplyEnvironment()
 // Uninstall= : extract uninst.exe from the module resources and write the
 // manifest the uninstaller reads next to itself.
 /*---------------------------------------------------------------------------*/
-#ifdef _SFXTOOLS
+#if defined(_SFXTOOLS) || defined(_SFX_USE_UNINSTALL)
 #include "resource.h"
 
 static void SfxUninstLine( CSfxStringA & out, const CSfxStringU & text )
@@ -1480,6 +1480,203 @@ static CSfxStringU SfxUninstProcessName( LPCWSTR lpwszRun )
 	return run;
 }
 
+static CSfxStringU SfxUninstPlainPath( const CSfxStringU & path )
+{
+	LPCWSTR p = path;
+	if( wcsncmp( p, L"\\\\?\\UNC\\", 8 ) == 0 )
+	{
+		CSfxStringU plain = L"\\\\";
+		plain += ( p + 8 );
+		return plain;
+	}
+	if( wcsncmp( p, L"\\\\?\\", 4 ) == 0 )
+		return CSfxStringU( p + 4 );
+	return path;
+}
+
+static CSfxStringU SfxUninstCfgText( LPCWSTR lpwszParam )
+{
+	LPCWSTR lpwszValue = GetTextConfigValue( lpwszParam );
+	CSfxStringU text;
+	if( lpwszValue != NULL && lpwszValue[ 0 ] != L'\0' )
+	{
+		text = lpwszValue;
+		ReplaceVariablesEx( text );
+		text.Trim();
+	}
+	return text;
+}
+
+static bool SfxUninstRegStr( HKEY hKey, LPCWSTR lpwszName, const CSfxStringU & value )
+{
+	DWORD cb = (DWORD)( ( value.Len() + 1 ) * sizeof( WCHAR ) );
+	return ::RegSetValueExW( hKey, lpwszName, 0, REG_SZ,
+			(const BYTE *)(LPCWSTR)value, cb ) == ERROR_SUCCESS;
+}
+
+static bool SfxUninstRegDword( HKEY hKey, LPCWSTR lpwszName, DWORD value )
+{
+	return ::RegSetValueExW( hKey, lpwszName, 0, REG_DWORD,
+			(const BYTE *)&value, sizeof( value ) ) == ERROR_SUCCESS;
+}
+
+static void SfxUninstDirSize( LPCWSTR lpwszDir, unsigned __int64 & size )
+{
+	WIN32_FIND_DATAW fd;
+	CSfxStringU mask = lpwszDir;
+	mask += L"\\*";
+	HANDLE h = ::FindFirstFileW( (LPCWSTR)mask, &fd );
+	if( h == INVALID_HANDLE_VALUE )
+		return;
+	do
+	{
+		if( fd.cFileName[ 0 ] == L'.' && ( fd.cFileName[ 1 ] == L'\0' ||
+				( fd.cFileName[ 1 ] == L'.' && fd.cFileName[ 2 ] == L'\0' ) ) )
+			continue;
+		if( ( fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT ) != 0 )
+			continue;
+		CSfxStringU child = lpwszDir;
+		child += L'\\';
+		child += fd.cFileName;
+		if( ( fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY ) != 0 )
+			SfxUninstDirSize( (LPCWSTR)child, size );
+		else
+			size += ( (unsigned __int64)fd.nFileSizeHigh << 32 ) | fd.nFileSizeLow;
+	}
+	while( ::FindNextFileW( h, &fd ) != FALSE );
+	::FindClose( h );
+}
+
+static CSfxStringU SfxUninstKeyName()
+{
+	CSfxStringU key = SfxUninstCfgText( CFG_UNINSTALLKEY );
+	if( key.IsEmpty() != false )
+		key = SfxUninstCfgText( CFG_UNINSTALLDISPLAYNAME );
+	if( key.IsEmpty() != false && lpwszTitle != NULL && lpwszTitle[ 0 ] != L'\0' )
+	{
+		key = lpwszTitle;
+		ReplaceVariablesEx( key );
+		key.Trim();
+	}
+	if( key.IsEmpty() != false )
+	{
+		key = strModulePathName;
+		int nSlash = key.ReverseFind( L'\\' );
+		if( nSlash >= 0 )
+			key = key.Mid( (unsigned)( nSlash + 1 ), (unsigned)( key.Len() - nSlash - 1 ) );
+		int nDot = key.ReverseFind( L'.' );
+		if( nDot > 0 )
+			key = key.Left( nDot );
+	}
+	CSfxStringU safe;
+	for( int i = 0; i < (int)key.Len(); i++ )
+	{
+		WCHAR c = key[ i ];
+		if( c < L' ' || c == L'\\' || c == L'/' || c == L':' || c == L'*' ||
+				c == L'?' || c == L'"' || c == L'<' || c == L'>' || c == L'|' )
+			c = L'_';
+		safe += c;
+	}
+	safe.Trim();
+	if( safe.IsEmpty() != false )
+		safe = L"7zSFX Uninstall";
+	return safe;
+}
+
+// Uninstall="1": add the program to Control Panel > Programs and Features
+// (HKLM when the install is elevated, HKCU otherwise). Returns the full
+// registry path to be removed by uninst.exe, or empty when skipped.
+static CSfxStringU SfxUninstRegisterPanel( const CSfxStringU & dir,
+		const CSfxStringU & exeName )
+{
+	LPCWSTR lpwszValue = GetTextConfigValue( CFG_UNINSTALLPANEL );
+	if( lpwszValue != NULL && lpwszValue[ 0 ] == L'0' )
+		return CSfxStringU();
+
+	bool fAdmin = SfxIsElevated();
+	CSfxStringU keyName = SfxUninstKeyName();
+	CSfxStringU sub = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\";
+	sub += keyName;
+	HKEY hRoot = ( fAdmin != false ) ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
+	HKEY hKey = NULL;
+	long rc = ::RegCreateKeyExW( hRoot, (LPCWSTR)sub, 0, NULL, REG_OPTION_NON_VOLATILE,
+			KEY_SET_VALUE, NULL, &hKey, NULL );
+	if( rc != ERROR_SUCCESS )
+	{
+		SfxLogAppend( L"[uninstall] cannot register in Control Panel" );
+		return CSfxStringU();
+	}
+
+	CSfxStringU plainDir = SfxUninstPlainPath( dir );
+	CSfxStringU exePath = plainDir;
+	exePath += L'\\';
+	exePath += exeName;
+
+	CSfxStringU display = SfxUninstCfgText( CFG_UNINSTALLDISPLAYNAME );
+	if( display.IsEmpty() != false )
+		display = SfxUninstCfgText( CFG_TITLE );
+	if( display.IsEmpty() != false && lpwszTitle != NULL && lpwszTitle[ 0 ] != L'\0' )
+	{
+		display = lpwszTitle;
+		ReplaceVariablesEx( display );
+		display.Trim();
+	}
+	if( display.IsEmpty() != false )
+		display = keyName;
+
+	CSfxStringU uninstall = L"\"";
+	uninstall += exePath;
+	uninstall += L"\"";
+	CSfxStringU uninstallQuiet = uninstall;
+	uninstallQuiet += L" /silent";
+
+	SfxUninstRegStr( hKey, L"DisplayName", display );
+	SfxUninstRegStr( hKey, L"InstallLocation", plainDir );
+	SfxUninstRegStr( hKey, L"UninstallString", uninstall );
+	SfxUninstRegStr( hKey, L"QuietUninstallString", uninstallQuiet );
+
+	CSfxStringU icon = SfxUninstCfgText( CFG_UNINSTALLICON );
+	if( icon.IsEmpty() != false )
+		icon = exePath;
+	else
+	{
+		icon.Replace( L"%UninstallExe%", exePath );
+		icon.Replace( L"%InstallDir%", plainDir );
+	}
+	SfxUninstRegStr( hKey, L"DisplayIcon", icon );
+
+	CSfxStringU version = SfxUninstCfgText( CFG_UNINSTALLVERSION );
+	if( version.IsEmpty() == false )
+		SfxUninstRegStr( hKey, L"DisplayVersion", version );
+	CSfxStringU publisher = SfxUninstCfgText( CFG_UNINSTALLPUBLISHER );
+	if( publisher.IsEmpty() == false )
+		SfxUninstRegStr( hKey, L"Publisher", publisher );
+	CSfxStringU url = SfxUninstCfgText( CFG_HOMEPAGEURL );
+	if( url.IsEmpty() == false )
+		SfxUninstRegStr( hKey, L"URLInfoAbout", url );
+
+	SYSTEMTIME st;
+	::GetLocalTime( &st );
+	WCHAR wszDate[ 16 ];
+	wsprintfW( wszDate, L"%04u%02u%02u", st.wYear, st.wMonth, st.wDay );
+	SfxUninstRegStr( hKey, L"InstallDate", wszDate );
+
+	unsigned __int64 bytes = 0;
+	SfxUninstDirSize( (LPCWSTR)dir, bytes );
+	DWORD kb = (DWORD)( bytes / 1024 );
+	if( kb == 0 && bytes > 0 )
+		kb = 1;
+	SfxUninstRegDword( hKey, L"EstimatedSize", kb );
+	SfxUninstRegDword( hKey, L"NoModify", 1 );
+	SfxUninstRegDword( hKey, L"NoRepair", 1 );
+	::RegCloseKey( hKey );
+
+	CSfxStringU regPath = ( fAdmin != false ) ? L"HKLM\\" : L"HKCU\\";
+	regPath += sub;
+	SfxLogAppend( L"[uninstall] registered in Control Panel" );
+	return regPath;
+}
+
 int SfxUninstallPrepare()
 {
 	LPCWSTR lpwszValue = GetTextConfigValue( CFG_UNINSTALL );
@@ -1541,6 +1738,67 @@ int SfxUninstallPrepare()
 	CSfxStringU line = L"InstallDir=";
 	line += dir;
 	SfxUninstLine( out, line );
+	line = L"Admin=";
+	line += ( SfxIsElevated() != false ) ? L"1" : L"0";
+	SfxUninstLine( out, line );
+#ifdef _SFX_USE_BEGINPROMPTTIMEOUT
+	lpwszValue = GetTextConfigValue( CFG_BEGINPROMPTTIMEOUT );
+	if( lpwszValue != NULL && lpwszValue[0] != L'\0' )
+	{
+		long nCloseTimeout = StringToLong( lpwszValue );
+		if( nCloseTimeout > 0 )
+		{
+			WCHAR wszTimeout[ 16 ];
+			wsprintfW( wszTimeout, L"%d", (int)nCloseTimeout );
+			line = L"CloseTimeout=";
+			line += wszTimeout;
+			SfxUninstLine( out, line );
+		}
+	}
+#endif // _SFX_USE_BEGINPROMPTTIMEOUT
+	if( lpwszTitle != NULL && lpwszTitle[0] != L'\0' )
+	{
+		line = L"Name=";
+		line += lpwszTitle;
+		SfxUninstLine( out, line );
+	}
+	if( strStartMenuFolder.IsEmpty() == false && g_fStartMenuFolderChecked != false )
+	{
+		bool fCommon = false;
+		LPCWSTR lpwszShortcut;
+		int nShortcutIndex = 0;
+		while( (lpwszShortcut = GetTextConfigValue( CFG_SHORTCUT, &nShortcutIndex )) != NULL )
+		{
+			nShortcutIndex++;
+			if( (lpwszShortcut[0]|0x20) == L'p' && (lpwszShortcut[1]|0x20) != L'u' )
+				fCommon = true;
+		}
+		WCHAR wszBase[MAX_PATH + 1];
+		wszBase[0] = L'\0';
+		if( ::SHGetSpecialFolderPathW( NULL, wszBase, fCommon ? CSIDL_COMMON_PROGRAMS : CSIDL_PROGRAMS, FALSE ) != FALSE )
+		{
+			CSfxStringU smPath = wszBase;
+			smPath += L'\\';
+			smPath += strStartMenuFolder;
+			line = L"StartMenuFolder=";
+			line += smPath;
+			SfxUninstLine( out, line );
+		}
+	}
+	if( g_fDesktopShortcutChecked != false )
+	{
+		if( ( lpwszValue = GetTextConfigValue( CFG_DESKTOPSHORTCUT ) ) != NULL &&
+				lpwszValue[0] != L'\0' )
+		{
+			CSfxStringU dsPath;
+			if( ResolveShortcutPath( lpwszValue, dsPath ) != FALSE )
+			{
+				line = L"DesktopShortcut=";
+				line += dsPath;
+				SfxUninstLine( out, line );
+			}
+		}
+	}
 
 	CSfxStringU dataDir = SfxFileOpsDataDir();
 	if( dataDir.IsEmpty() == false )
@@ -1611,6 +1869,10 @@ int SfxUninstallPrepare()
 		SfxUninstAddKey( out, nKey, (LPCWSTR)fields[ 0 ], seenKeys );
 		nValue++;
 	}
+
+	CSfxStringU panelKey = SfxUninstRegisterPanel( dir, strName );
+	if( panelKey.IsEmpty() == false )
+		SfxUninstAddKey( out, nKey, (LPCWSTR)panelKey, seenKeys );
 
 	CSfxStringU iniFile = dir;
 	iniFile += L"\\uninstall.ini";

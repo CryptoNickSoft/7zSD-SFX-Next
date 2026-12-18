@@ -9,6 +9,9 @@ parameters.html	Параметры конфигурации
 prefixes.html	Префиксы команд запуска
 switches.html	Ключи командной строки
 loader.html	Режим лоадера
+nsis.html	NSIS-модуль
+screens.html	Экраны установщика
+uninstall.html	Деинсталлятор
 examples.html	Примеры использования
 history_b.html	История изменений: бета версии
 history_s.html	История изменений: стабильные версии
