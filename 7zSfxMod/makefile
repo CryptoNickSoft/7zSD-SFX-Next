@@ -363,13 +363,13 @@ $(INTERMEDIATE)\StdAfx1.obj: $(SOURCES_SFX)/stdafx.cpp
 $(INTERMEDIATE)\StdAfx2.obj: $(SOURCES_SFX)/stdafx.cpp
 	$(COMPL_PCH2)
 
-$(SFX_OBJS): $(SOURCES_SFX)/$(*B).cpp
+$(SFX_OBJS): $(SOURCES_SFX)/$(*B).cpp $(SOURCES_SFX)/version.h $(SOURCES_SFX)/7zSfxModInt.h
 	$(COMPL_CPP)
 
 $(SFX_OBJS_METHODS): $(SOURCES_SFX)/methods/$(*B).cpp
 	$(COMPL_METHODS)
 
-$(INTERMEDIATE)\7zSfxMod.res: $(SOURCES_SFX)/7zSfxMod.rc $(SOURCES_SFX)/res/7zSfxMod.rc2 $(SOURCES_SFX)/res/uninst32.exe $(SOURCES_SFX)/res/uninst64.exe
+$(INTERMEDIATE)\7zSfxMod.res: $(SOURCES_SFX)/7zSfxMod.rc $(SOURCES_SFX)/res/7zSfxMod.rc2 $(SOURCES_SFX)/version.h $(SOURCES_SFX)/7zSfxMod.h $(SOURCES_SFX)/res/uninst32.exe $(SOURCES_SFX)/res/uninst64.exe
 	@rc $(RFLAGS) -fo$@ $(SOURCES_SFX)/7zSfxMod.rc
 
 $(7ZIP_OBJS_WINDOWS): $(SOURCES_7ZIP)\CPP\Windows\$(*B).cpp
