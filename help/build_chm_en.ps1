@@ -128,6 +128,10 @@ Insert-Before $params '<TR id="InstallPath">' $extractOnlyListRow
 $rows4111 = [IO.File]::ReadAllText((Join-Path $root "en_rows\rows4111.txt"), [Text.Encoding]::UTF8)
 Insert-Before $params '<TR id="HelpText">' $rows4111
 
+# build 4112: configuration validation and component conditions (after Component1)
+$rows4112 = [IO.File]::ReadAllText((Join-Path $root "en_rows\rows_4112.txt"), [Text.Encoding]::UTF8)
+Insert-Before $params '<TR id="ShowStartMenu">' $rows4112
+
 $hhc = Join-Path $dst "7zSD_EN.hhc"
 
 $tocFileOps = (@(
@@ -342,6 +346,10 @@ Insert-Before (Join-Path $dst "history_b.html") '<TH class=hist colSpan=2><BR>1.
 $history4111 = [IO.File]::ReadAllText((Join-Path $root "en_rows\history_b_4111.txt"), [Text.Encoding]::UTF8)
 Insert-Before (Join-Path $dst "history_b.html") '<TH class=hist colSpan=2><BR>1.9.0 SCREENS AND UNINSTALLER' $history4111
 
+# build 4112 history entry
+$history4112 = [IO.File]::ReadAllText((Join-Path $root "en_rows\history_b_4112.txt"), [Text.Encoding]::UTF8)
+Insert-Before (Join-Path $dst "history_b.html") '<TH class=hist colSpan=2><BR>1.9.0 NSIS MODULE' $history4112
+
 $loaderPage = @'
 <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
 <HTML><HEAD><meta http-equiv="Content-Language" content="en">
@@ -403,7 +411,7 @@ $hhp += 'Contents file=7zSD_EN.hhc'
 $hhp += 'Default topic=intro.html'
 $hhp += 'Display compile progress=No'
 $hhp += 'Language=0x409 English (United States)'
-$hhp += 'Title=Modified 7z SFX Module (1.9.0 develop build 4111)'
+$hhp += 'Title=Modified 7z SFX Module (1.9.0 develop build 4112)'
 $hhp += 'Full-text search=No'
 $hhp += ''
 $hhp += '[FILES]'

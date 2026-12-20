@@ -260,6 +260,7 @@ protected:
 	virtual void CalculateDialogSize();
 	virtual void ResizeAndPosition();
 	void SaveSelection();
+	void UpdateComponentStates();
 	int		m_nCount;
 };
 
@@ -378,6 +379,28 @@ protected:
 	virtual BOOL	OnInitDialog();
 	virtual void	CalculateDialogSize();
 	virtual INT_PTR	DialogProc( UINT uMsg, WPARAM wParam, LPARAM lParam );
+};
+
+class CSfxDialog_ConfigView: public CSfxDialog_WithoutCancelPrompt
+{
+public:
+	CSfxDialog_ConfigView() { m_fAllowNsisUi = FALSE; m_fNsisWizardPage = FALSE; m_hEdit = NULL; m_hEditFont = NULL; m_hScrollV = NULL; m_hScrollH = NULL; m_pOldEditProc = NULL; };
+	INT_PTR ShowConfig( LPCWSTR lpwszCaption, const CSfxStringU &strText );
+protected:
+	virtual BOOL	OnInitDialog();
+	virtual void	OnDestroy();
+	virtual void	CalculateDialogSize();
+	virtual void	ResizeAndPosition();
+	virtual INT_PTR	DialogProc( UINT uMsg, WPARAM wParam, LPARAM lParam );
+	void	LayoutControls();
+	static LRESULT CALLBACK EditSubclassProc( HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam );
+	HWND	m_hEdit;
+	HFONT	m_hEditFont;
+	HWND	m_hScrollV;
+	HWND	m_hScrollH;
+	WNDPROC	m_pOldEditProc;
+	CSfxStringU	m_strText;
+	CSfxStringU	m_strCaption;
 };
 
 #ifdef SFX_CRYPTO

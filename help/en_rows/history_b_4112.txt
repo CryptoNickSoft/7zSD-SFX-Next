@@ -1,0 +1,17 @@
+<TR>
+    <TH class=hist colSpan=2><BR>1.9.0 CONFIGURATION, COMPONENTS AND TESTS  (Build 4112) 20.12.2026</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist><tt>-sfxconfig</tt> without a path opens a read-only window with the full SFX configuration: resizable window, custom scroll bars in the dark theme; export to a file saves the whole configuration including language sections, without the UTF-8 BOM</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Component conditions: <tt>ComponentN=&quot;Label|masks|state|conditions&quot;</tt> - <tt>admin</tt>, <tt>online</tt>, <tt>dotnet</tt>, <tt>java</tt>, <tt>os:X.Y</tt>, <tt>comp:N</tt> or <tt>comp:Label</tt>; several conditions separated by <tt>;</tt>, <tt>!</tt> negates; an unavailable component is disabled and unchecked, its state is restored when conditions are met</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Tests: <tt>-sfxtest:D:...a...q</tt> - visual test of all windows configured by the project with auto-close; <tt>-sfxtestreport:file</tt> - JSON report (windows, cases, exit code; <tt>-</tt> writes to stdout)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Configuration validation on startup: warnings to <tt>LogFile</tt> about unknown parameters, invalid values and conflicts (<tt>GUIMode=2</tt>, <tt>ExtractOnly=1</tt>, <tt>ShowComponents</tt>/<tt>ComponentN</tt>)</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Module build version raised to 1.9.0.4112; help, parameter rows and beta history updated</TD></TR>

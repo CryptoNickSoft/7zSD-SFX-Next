@@ -1,0 +1,17 @@
+<TR>
+    <TH class=hist colSpan=2><BR>1.9.0 КОНФИГУРАЦИЯ, КОМПОНЕНТЫ И ТЕСТЫ  (сборка 4112) 20.12.2026</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Ключ <tt>-sfxconfig</tt> без пути открывает окно просмотра полной конфигурации SFX: только чтение, растягиваемое окно, прокрутка в тёмной теме; экспорт в файл сохраняет конфигурацию целиком, включая языковые секции, без UTF-8 BOM</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Условия компонентов: <tt>ComponentN="Подпись|маски|состояние|условия"</tt> — <tt>admin</tt>, <tt>online</tt>, <tt>dotnet</tt>, <tt>java</tt>, <tt>os:X.Y</tt>, <tt>comp:N</tt> или <tt>comp:Подпись</tt>; несколько через <tt>;</tt>, отрицание <tt>!</tt>; недоступный компонент блокируется и снимается, отметка восстанавливается</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Тесты: <tt>-sfxtest:D:...a...q</tt> — визуальный тест всех окон из конфигурации с авто-закрытием; <tt>-sfxtestreport:файл</tt> — JSON-отчёт (окна, случаи, код возврата; <tt>-</tt> — в stdout)</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Проверка конфигурации при запуске: предупреждения в <tt>LogFile</tt> о неизвестных параметрах, неверных значениях и конфликтах (<tt>GUIMode=2</tt>, <tt>ExtractOnly=1</tt>, <tt>ShowComponents</tt>/<tt>ComponentN</tt>)</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Версия модулей поднята до 1.9.0.4112; обновлены справка, параметры и история бета-версии</TD></TR>

@@ -1,7 +1,7 @@
 7zSFX - modified module for installers
 Text version of the help (corresponds to 7zSD_EN_plus.chm)
 
-Module version: 1.9.0 develop, build 4111 (December 18, 2026)
+Module version: 1.9.0 develop, build 4112 (December 20, 2026)
 7-Zip core: 26.06 (November 6, 2026)
 
 What's new in this build:

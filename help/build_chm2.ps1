@@ -92,8 +92,28 @@ if ($ex -ge 0 -and $t.IndexOf("<A name=ExtractPathTitle></A>") -lt 0)
 {
     $t = $t.Insert($ex + $exAnchor.Length, "<A name=ExtractPathTitle></A>")
 }
+# build 4112: config validation and component conditions (after Component1)
+if ($t.IndexOf("<TR id=ConfigCheck>") -lt 0)
+{
+    $ccAnchor = "<TR id=ShowStartMenu>"
+    $ccIdx = $t.IndexOf($ccAnchor)
+    if ($ccIdx -lt 0) { throw "anchor not found: ShowStartMenu for 4112 row" }
+    $t = $t.Insert($ccIdx, (U8 "row_4112_utf8.txt") + "`r`n")
+}
 
 W1251 $p $t
+
+# build 4112: updated -sfxconfig and -sfxtest descriptions
+$swp = Join-Path $w "switches.html"
+$swt = R1251 $swp
+if ($swt.IndexOf("<TR id=sfxtestreport>") -lt 0)
+{
+    $swAnchor = "<TR id=sfxversion>"
+    $swIdx = $swt.IndexOf($swAnchor)
+    if ($swIdx -lt 0) { throw "anchor not found: sfxversion in switches.html" }
+    $swt = $swt.Insert($swIdx, (U8 "row_switches_4112_utf8.txt") + "`r`n")
+}
+W1251 $swp $swt
 
 # history: prepend new-functions entry before the first stable release
 $hp = Join-Path $w "history_s.html"
@@ -147,6 +167,17 @@ if ($htb.IndexOf('<TH class=hist colSpan=2><BR>1.9.0 NSIS') -lt 0)
     $row4111 = $htb.LastIndexOf("<TR>", $libScr4111)
     if ($row4111 -lt 0) { $row4111 = $libScr4111 }
     $htb = $htb.Insert($row4111, (U8 "row_history_b_4111_utf8.txt") + [Environment]::NewLine)
+}
+# history_b: 1.9.0 build 4112 on top of the 4111 block
+if ($htb.IndexOf("4112)") -lt 0)
+{
+    $m4111 = [regex]::Match($htb, 'colSpan=2><BR>[^<]*4111')
+    if ($m4111.Success)
+    {
+        $row4112 = $htb.LastIndexOf("<TR>", $m4111.Index)
+        if ($row4112 -lt 0) { $row4112 = $m4111.Index }
+        $htb = $htb.Insert($row4112, (U8 "row_history_b_4112_utf8.txt") + [Environment]::NewLine)
+    }
 }
 W1251 $hpb $htb
 
@@ -251,7 +282,9 @@ $h = Add-TocBeforeName $h "KillProcess" "Copy"
 foreach ($scrName in @("HomePageUrl","HomePageText","RunOnFinishText","RunOnFinish","ContentsText","ContentsTitle","ShowContents","LicenseRequired","LicenseAcceptText","LicenseText","LicenseTitle"))
 {
     $h = Add-TocBeforeName $h $scrName "HelpText"
-}W1251 $hhcFile $h
+}
+$h = InsertBeforeName $h "-sfxversion" (U8 "toc_switches_4112_utf8.txt")
+W1251 $hhcFile $h
 
 $fts = $false
 $dll = Join-Path $env:SystemRoot "SysWOW64\itircl.dll"

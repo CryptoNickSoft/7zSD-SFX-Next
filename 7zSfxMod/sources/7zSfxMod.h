@@ -258,7 +258,8 @@
 #define CMDLINE_SFXCONFIG			_CFG_PARAM_TYPE"sfxconfig"
 #define CMDLINE_SFXVERSION			_CFG_PARAM_TYPE"sfxversion"
 #define CMDLINE_SFXLANG				_CFG_PARAM_TYPE"sfxlang"
-#define	CMDLINE_SFXTEST				_CFG_PARAM_TYPE"sfxtest"
+#define CMDLINE_SFXTEST				_CFG_PARAM_TYPE"sfxtest"
+#define CMDLINE_SFXTESTREPORT		_CFG_PARAM_TYPE"sfxtestreport"
 
 #ifdef _SFX_USE_TEST
 
@@ -288,6 +289,8 @@
 #endif // SFX_CRYPTO
 	#define TSD_ERROR				L'z'
 	#define TSD_ERROR_FORCE			L'Z'
+	#define TSD_CONFIGWINDOWS		L'a'
+	#define TSD_AUTOCLOSE			L'q'
 
 	#define TMT_DIALOGS				1
 	#define TMT_ARCHIVE				2
@@ -349,6 +352,7 @@
 #define SDC_DESKTOPSHORTCUT			1218
 #define SDC_STARTMENUFOLDERCHECK	1219
 #define SDC_VISITSITE				1220
+#define SDC_CONFIGVIEWEDIT			1221
 #define SDC_COMPONENT_BASE				1300
 #define SDC_COMPONENT_MAX				10
 #define SDC_PASSWORDEDIT				SDC_EXTRACTPATHEDIT

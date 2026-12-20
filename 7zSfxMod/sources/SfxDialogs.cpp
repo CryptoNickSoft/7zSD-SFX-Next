@@ -663,6 +663,8 @@ static void SfxMakeButtonOwnerDraw( HWND hButton )
 	::InvalidateRect( hButton, NULL, TRUE );
 }
 
+static void SfxDarkScrollRefresh( HWND hwndDlg );
+
 static void SfxApplyDarkControls( HWND hwndDlg )
 {
 	if( hwndDlg == NULL )
@@ -1093,6 +1095,14 @@ INT_PTR CSfxDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
 		OnDestroy();
 		break;
 	case WM_TIMER:
+#ifdef _SFX_USE_TEST
+		if( wParam == 2 )
+		{
+			::KillTimer( GetHwnd(), 2 );
+			EndDialog( TRUE );
+			break;
+		}
+#endif // _SFX_USE_TEST
 		OnTimer();
 		break;
 	}
@@ -1886,6 +1896,10 @@ BOOL CSfxDialog::OnInitDialog()
 			::EnableWindow( hwndBack, fShowBack );
 		}
 		SetDialogPos();
+#ifdef _SFX_USE_TEST
+		if( TSD_AutoClose != FALSE && TSD_Flags.IsEmpty() == false )
+			::SetTimer( GetHwnd(), 2, 700, NULL );
+#endif // _SFX_USE_TEST
 		return FALSE;
 	}
 	
@@ -1940,6 +1954,10 @@ BOOL CSfxDialog::OnInitDialog()
 	ResizeAndPosition();
 	SetDialogPos();
 	::InvalidateRect( GetHwnd(), NULL, FALSE );
+#ifdef _SFX_USE_TEST
+	if( TSD_AutoClose != FALSE && TSD_Flags.IsEmpty() == false )
+		::SetTimer( GetHwnd(), 2, 700, NULL );
+#endif // _SFX_USE_TEST
 	
 	return FALSE;
 }
@@ -2119,6 +2137,7 @@ void CSfxDialog::ResizeAndPosition()
 	if( m_fNsisUi != FALSE )
 	{
 		NsisPositionControls( nButton1width, nButton2width, nButtonsWidth, nButtonsHeight );
+		SfxDarkScrollRefresh( GetHwnd() );
 		return;
 	}
 	
@@ -2160,6 +2179,7 @@ void CSfxDialog::ResizeAndPosition()
 			SetDlgItemPos( nOneButtonID, nBtnX, nBtnY, nW, nButtonsHeight, 0 );
 		}
 	}
+	SfxDarkScrollRefresh( GetHwnd() );
 }
 
 void CSfxDialog::ResizeAndPositionButton( int nButtonID, LPCWSTR lpwszText )
@@ -3860,6 +3880,7 @@ BOOL CSfxDialog_Components::OnInitDialog()
 					gSfxComponents[i].Checked != FALSE ? BST_CHECKED : BST_UNCHECKED, 0 );
 		}
 	}
+	UpdateComponentStates();
 	CalculateDialogSize();
 	ResizeAndPosition();
 	SetDialogPos();
@@ -3872,9 +3893,31 @@ void CSfxDialog_Components::SaveSelection()
 	for( int i = 0; i < m_nCount && i < (int)gSfxComponents.Size(); i++ )
 	{
 		HWND hChk = GetDlgItem( SDC_COMPONENT_BASE + i );
-		if( hChk != NULL )
-			gSfxComponents[i].Checked =
-				( ::SendMessageW( hChk, BM_GETCHECK, 0, 0 ) == BST_CHECKED ) ? TRUE : FALSE;
+		if( hChk == NULL )
+			continue;
+		if( gSfxComponents[i].Disabled != FALSE || ::IsWindowEnabled( hChk ) == FALSE )
+		{
+			gSfxComponents[i].Checked = FALSE;
+			continue;
+		}
+		gSfxComponents[i].Checked =
+			( ::SendMessageW( hChk, BM_GETCHECK, 0, 0 ) == BST_CHECKED ) ? TRUE : FALSE;
+		gSfxComponents[i].PrevChecked = gSfxComponents[i].Checked;
+	}
+}
+
+void CSfxDialog_Components::UpdateComponentStates()
+{
+	SfxComponentsRefreshDependencies();
+	for( int i = 0; i < m_nCount && i < (int)gSfxComponents.Size(); i++ )
+	{
+		HWND hChk = GetDlgItem( SDC_COMPONENT_BASE + i );
+		if( hChk == NULL )
+			continue;
+		BOOL fDisabled = gSfxComponents[i].Disabled != FALSE ? TRUE : FALSE;
+		::EnableWindow( hChk, fDisabled != FALSE ? FALSE : TRUE );
+		::SendMessageW( hChk, BM_SETCHECK,
+				( gSfxComponents[i].Checked != FALSE && fDisabled == FALSE ) ? BST_CHECKED : BST_UNCHECKED, 0 );
 	}
 }
 
@@ -3883,6 +3926,7 @@ void CSfxDialog_Components::OnCommand( int nControlID )
 	if( nControlID >= SDC_COMPONENT_BASE && nControlID < SDC_COMPONENT_BASE + SDC_COMPONENT_MAX )
 	{
 		SaveSelection();
+		UpdateComponentStates();
 		return;
 	}
 	CSfxDialog::OnCommand( nControlID );
@@ -4690,7 +4734,10 @@ void CSfxDialog_Extract::OnCancel()
 {
 #ifdef _SFX_USE_TEST
 	if( TSD_Flags.IsEmpty() == false )
+	{
 		EndDialog( FALSE );
+		return;
+	}
 	if( TSD_ExtractTimeout != 0 )
 	{
 		KillTimer( GetHwnd(), 1 );
@@ -5332,6 +5379,862 @@ INT_PTR CSfxDialog_Version::DialogProc( UINT uMsg, WPARAM wParam, LPARAM lParam 
 		}
 		::EndPaint( GetHwnd(), &ps );
 		return 1;
+	}
+	return CSfxDialog::DialogProc( uMsg, wParam, lParam );
+}
+
+#define SFX_CFG_SCROLL_CLASS	L"SfxConfigScrollBar"
+
+struct SfxConfigScrollState
+{
+	HWND	hwnd;
+	HWND	edit;
+	int		orient;
+	BOOL	dragging;
+	int		dragOffset;
+};
+
+static ATOM s_atomConfigScroll = 0;
+
+static void SfxConfigScrollMetrics( SfxConfigScrollState * st, RECT * prc,
+		int * pThumbStart, int * pThumbLen, int * pTrackStart, int * pTrackLen, int * pMaxPos )
+{
+	::GetClientRect( st->hwnd, prc );
+	int margin = 2;
+	int total = ( st->orient == SB_VERT ) ? ( prc->bottom - prc->top ) : ( prc->right - prc->left );
+	int trackLen = total - 2 * margin;
+	if( trackLen < 1 ) trackLen = 1;
+	SCROLLINFO si;
+	::ZeroMemory( &si, sizeof( si ) );
+	si.cbSize = sizeof( si );
+	si.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
+	if( ::GetScrollInfo( st->edit, st->orient, &si ) == FALSE )
+	{
+		si.nMin = 0;
+		si.nMax = 0;
+		si.nPage = 1;
+		si.nPos = 0;
+	}
+	int maxPos = si.nMax - (int)si.nPage + 1;
+	if( maxPos < si.nMin ) maxPos = si.nMin;
+	int range = si.nMax - si.nMin + 1;
+	int len = trackLen;
+	if( range > 0 && si.nPage > 0 && (int)si.nPage < range )
+	{
+		len = (int)( (LONGLONG)trackLen * (int)si.nPage / range );
+		int minLen = 22;
+		if( len < minLen ) len = minLen;
+		if( len > trackLen ) len = trackLen;
+	}
+	int start = 0;
+	if( maxPos > si.nMin && trackLen > len )
+	{
+		start = (int)( (LONGLONG)( trackLen - len ) * ( si.nPos - si.nMin ) / ( maxPos - si.nMin ) );
+		if( start < 0 ) start = 0;
+		if( start > trackLen - len ) start = trackLen - len;
+	}
+	if( pThumbStart ) *pThumbStart = margin + start;
+	if( pThumbLen ) *pThumbLen = len;
+	if( pTrackStart ) *pTrackStart = margin;
+	if( pTrackLen ) *pTrackLen = trackLen;
+	if( pMaxPos ) *pMaxPos = maxPos;
+}
+
+static void SfxConfigScrollNotify( SfxConfigScrollState * st, int cmd, int pos )
+{
+	WPARAM wp = (WPARAM)(WORD)cmd;
+	if( cmd == SB_THUMBTRACK || cmd == SB_THUMBPOSITION )
+		wp |= ( (WPARAM)(WORD)pos << 16 );
+	if( st->orient == SB_VERT )
+		::SendMessageW( st->edit, WM_VSCROLL, wp, 0 );
+	else
+		::SendMessageW( st->edit, WM_HSCROLL, wp, 0 );
+	if( ::IsWindow( st->hwnd ) )
+		::InvalidateRect( st->hwnd, NULL, FALSE );
+}
+
+static int SfxConfigScrollPosAt( SfxConfigScrollState * st, int coord, int dragOffset )
+{
+	RECT rc;
+	int start, len, tstart, tlen, maxPos;
+	SfxConfigScrollMetrics( st, &rc, &start, &len, &tstart, &tlen, &maxPos );
+	int avail = tlen - len;
+	if( avail <= 0 || maxPos <= 0 )
+		return 0;
+	int off = coord - dragOffset - tstart;
+	if( off < 0 ) off = 0;
+	if( off > avail ) off = avail;
+	return (int)( (LONGLONG)off * maxPos / avail );
+}
+
+static void SfxConfigScrollPaint( SfxConfigScrollState * st )
+{
+	PAINTSTRUCT ps;
+	HDC hdc = ::BeginPaint( st->hwnd, &ps );
+	if( hdc == NULL )
+		return;
+	RECT rc;
+	::GetClientRect( st->hwnd, &rc );
+	HBRUSH hTrack = ::CreateSolidBrush( RGB( 0x24, 0x24, 0x24 ) );
+	::FillRect( hdc, &rc, hTrack );
+	::DeleteObject( hTrack );
+	int start, len, tstart, tlen, maxPos;
+	SfxConfigScrollMetrics( st, &rc, &start, &len, &tstart, &tlen, &maxPos );
+	COLORREF clr = st->dragging ? RGB( 0x8A, 0x8A, 0x8A ) : RGB( 0x54, 0x54, 0x54 );
+	RECT tr;
+	if( st->orient == SB_VERT )
+	{
+		int w = rc.right - rc.left;
+		int pad = ( w >= 14 ) ? 4 : 2;
+		tr.left = pad;
+		tr.right = w - pad;
+		tr.top = start;
+		tr.bottom = start + len;
+	}
+	else
+	{
+		int h = rc.bottom - rc.top;
+		int pad = ( h >= 14 ) ? 4 : 2;
+		tr.top = pad;
+		tr.bottom = h - pad;
+		tr.left = start;
+		tr.right = start + len;
+	}
+	if( tr.right > tr.left && tr.bottom > tr.top )
+	{
+		HBRUSH hThumb = ::CreateSolidBrush( clr );
+		HPEN hPen = ::CreatePen( PS_SOLID, 1, clr );
+		HGDIOBJ hOldBrush = ::SelectObject( hdc, hThumb );
+		HGDIOBJ hOldPen = ::SelectObject( hdc, hPen );
+		int radius = ( st->orient == SB_VERT ) ? ( tr.right - tr.left ) : ( tr.bottom - tr.top );
+		if( radius > 8 ) radius = 8;
+		::RoundRect( hdc, tr.left, tr.top, tr.right, tr.bottom, radius, radius );
+		::SelectObject( hdc, hOldBrush );
+		::SelectObject( hdc, hOldPen );
+		::DeleteObject( hThumb );
+		::DeleteObject( hPen );
+	}
+	::EndPaint( st->hwnd, &ps );
+}
+
+static LRESULT CALLBACK SfxConfigScrollProc( HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam )
+{
+	SfxConfigScrollState * st = (SfxConfigScrollState *)::GetWindowLongPtrW( hwnd, GWLP_USERDATA );
+	if( uMsg == WM_NCCREATE )
+	{
+		CREATESTRUCTW * cs = (CREATESTRUCTW *)lParam;
+		st = (SfxConfigScrollState *)cs->lpCreateParams;
+		::SetWindowLongPtrW( hwnd, GWLP_USERDATA, (LONG_PTR)st );
+		if( st != NULL )
+			st->hwnd = hwnd;
+		return TRUE;
+	}
+	if( st == NULL )
+		return ::DefWindowProcW( hwnd, uMsg, wParam, lParam );
+	switch( uMsg )
+	{
+	case WM_ERASEBKGND:
+		return 1;
+	case WM_PAINT:
+		SfxConfigScrollPaint( st );
+		return 0;
+	case WM_LBUTTONDOWN:
+		{
+			int x = (short)LOWORD( lParam );
+			int y = (short)HIWORD( lParam );
+			RECT rc;
+			int start, len, tstart, tlen, maxPos;
+			SfxConfigScrollMetrics( st, &rc, &start, &len, &tstart, &tlen, &maxPos );
+			int coord = ( st->orient == SB_VERT ) ? y : x;
+			if( maxPos <= 0 )
+				return 0;
+			if( coord >= start && coord < start + len )
+			{
+				st->dragging = TRUE;
+				st->dragOffset = coord - start;
+				::SetCapture( hwnd );
+				::InvalidateRect( hwnd, NULL, FALSE );
+			}
+			else
+				SfxConfigScrollNotify( st, ( coord < start ) ? SB_PAGEUP : SB_PAGEDOWN, 0 );
+		}
+		return 0;
+	case WM_MOUSEMOVE:
+		if( st->dragging )
+		{
+			int x = (short)LOWORD( lParam );
+			int y = (short)HIWORD( lParam );
+			int coord = ( st->orient == SB_VERT ) ? y : x;
+			int pos = SfxConfigScrollPosAt( st, coord, st->dragOffset );
+			SfxConfigScrollNotify( st, SB_THUMBTRACK, pos );
+		}
+		return 0;
+	case WM_LBUTTONUP:
+		if( st->dragging )
+		{
+			int x = (short)LOWORD( lParam );
+			int y = (short)HIWORD( lParam );
+			int coord = ( st->orient == SB_VERT ) ? y : x;
+			int pos = SfxConfigScrollPosAt( st, coord, st->dragOffset );
+			st->dragging = FALSE;
+			::ReleaseCapture();
+			SfxConfigScrollNotify( st, SB_THUMBPOSITION, pos );
+			SfxConfigScrollNotify( st, SB_ENDSCROLL, 0 );
+		}
+		return 0;
+	case WM_CAPTURECHANGED:
+		if( st->dragging )
+		{
+			st->dragging = FALSE;
+			::InvalidateRect( hwnd, NULL, FALSE );
+		}
+		return 0;
+	case WM_MOUSEWHEEL:
+		if( st->edit != NULL && ::IsWindow( st->edit ) != FALSE )
+		{
+			::SendMessageW( st->edit, WM_MOUSEWHEEL, wParam, lParam );
+			::InvalidateRect( hwnd, NULL, FALSE );
+		}
+		return 0;
+	case WM_NCDESTROY:
+		if( ::GetCapture() == hwnd )
+			::ReleaseCapture();
+		::SetWindowLongPtrW( hwnd, GWLP_USERDATA, 0 );
+		delete st;
+		return ::DefWindowProcW( hwnd, uMsg, wParam, lParam );
+	}
+	return ::DefWindowProcW( hwnd, uMsg, wParam, lParam );
+}
+
+static BOOL SfxConfigScrollRegister()
+{
+	if( s_atomConfigScroll != 0 )
+		return TRUE;
+	WNDCLASSEXW wc;
+	::ZeroMemory( &wc, sizeof( wc ) );
+	wc.cbSize = sizeof( wc );
+	wc.lpfnWndProc = SfxConfigScrollProc;
+	wc.hInstance = ::GetModuleHandleW( NULL );
+	wc.hCursor = ::LoadCursor( NULL, IDC_ARROW );
+	wc.lpszClassName = SFX_CFG_SCROLL_CLASS;
+	s_atomConfigScroll = ::RegisterClassExW( &wc );
+	return s_atomConfigScroll != 0;
+}
+
+static HWND SfxConfigScrollCreate( HWND parent, HWND edit, int orient )
+{
+	if( SfxConfigScrollRegister() == FALSE )
+		return NULL;
+	SfxConfigScrollState * st = new SfxConfigScrollState;
+	if( st == NULL )
+		return NULL;
+	::ZeroMemory( st, sizeof( *st ) );
+	st->edit = edit;
+	st->orient = orient;
+	HWND h = ::CreateWindowExW( 0, SFX_CFG_SCROLL_CLASS, L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS,
+			0, 0, 10, 10, parent, NULL, ::GetModuleHandleW( NULL ), st );
+	if( h == NULL )
+		delete st;
+	return h;
+}
+
+/*--------------------------------------------------------------------------*/
+// Dark overlay scrollbars for the remaining edit/list controls in dark mode.
+// The native scrollbar is removed from the control style and two owner-drawn
+// bars (the same class as the -sfxconfig window) are placed over its band.
+/*--------------------------------------------------------------------------*/
+#define SFX_DARK_SCROLL_PROP	L"SfxDarkScrollSet"
+
+struct SfxDarkScrollSet
+{
+	HWND	target;
+	HWND	parent;
+	HWND	v;
+	HWND	h;
+	WNDPROC	oldProc;
+	int		left;
+	int		top;
+	int		right;
+	int		bottom;
+	int		barV;
+	int		barH;
+	BOOL	hadV;
+	BOOL	hadH;
+};
+
+static void SfxDarkScrollPlace( SfxDarkScrollSet * set )
+{
+	if( set == NULL || set->target == NULL || set->parent == NULL ||
+			::IsWindow( set->target ) == FALSE || ::IsWindow( set->parent ) == FALSE )
+		return;
+	RECT wr;
+	::GetWindowRect( set->target, &wr );
+	POINT pts[ 2 ] = { { wr.left, wr.top }, { wr.right, wr.bottom } };
+	::MapWindowPoints( NULL, set->parent, pts, 2 );
+	int winW = wr.right - wr.left;
+	int winH = wr.bottom - wr.top;
+	if( winW <= 0 || winH <= 0 )
+		return;
+	if( set->v != NULL && ::IsWindow( set->v ) != FALSE && set->hadV != FALSE )
+	{
+		int vw = set->barV;
+		int vh = winH - set->top - set->bottom - ( set->hadH != FALSE ? set->barH : 0 );
+		if( vw > 0 && vh > 1 )
+			::SetWindowPos( set->v, HWND_TOP, pts[ 0 ].x + winW - set->right - vw,
+					pts[ 0 ].y + set->top, vw, vh, SWP_SHOWWINDOW | SWP_NOACTIVATE );
+	}
+	if( set->h != NULL && ::IsWindow( set->h ) != FALSE && set->hadH != FALSE )
+	{
+		int hh = set->barH;
+		int hw = winW - set->left - set->right - ( set->hadV != FALSE ? set->barV : 0 );
+		if( hh > 0 && hw > 1 )
+			::SetWindowPos( set->h, HWND_TOP, pts[ 0 ].x + set->left,
+					pts[ 0 ].y + winH - set->bottom - hh, hw, hh, SWP_SHOWWINDOW | SWP_NOACTIVATE );
+	}
+}
+
+static void SfxDarkScrollInvalidate( SfxDarkScrollSet * set )
+{
+	if( set == NULL )
+		return;
+	if( set->v != NULL && ::IsWindow( set->v ) != FALSE )
+		::InvalidateRect( set->v, NULL, FALSE );
+	if( set->h != NULL && ::IsWindow( set->h ) != FALSE )
+		::InvalidateRect( set->h, NULL, FALSE );
+}
+
+static LRESULT CALLBACK SfxDarkScrollTargetProc( HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam )
+{
+	SfxDarkScrollSet * set = (SfxDarkScrollSet *)::GetPropW( hwnd, SFX_DARK_SCROLL_PROP );
+	if( uMsg == WM_NCDESTROY )
+	{
+		LRESULT lr = ( set != NULL && set->oldProc != NULL ) ?
+				::CallWindowProcW( set->oldProc, hwnd, uMsg, wParam, lParam ) :
+				::DefWindowProcW( hwnd, uMsg, wParam, lParam );
+		if( set != NULL )
+		{
+			::RemovePropW( hwnd, SFX_DARK_SCROLL_PROP );
+			if( set->v != NULL && ::IsWindow( set->v ) != FALSE )
+				::DestroyWindow( set->v );
+			if( set->h != NULL && ::IsWindow( set->h ) != FALSE )
+				::DestroyWindow( set->h );
+			delete set;
+		}
+		return lr;
+	}
+	LRESULT lr = ( set != NULL && set->oldProc != NULL ) ?
+			::CallWindowProcW( set->oldProc, hwnd, uMsg, wParam, lParam ) :
+			::DefWindowProcW( hwnd, uMsg, wParam, lParam );
+	if( set != NULL )
+	{
+		switch( uMsg )
+		{
+		case WM_WINDOWPOSCHANGED:
+		case WM_SIZE:
+		case WM_MOVE:
+			SfxDarkScrollPlace( set );
+			break;
+		case WM_VSCROLL:
+		case WM_HSCROLL:
+		case WM_MOUSEWHEEL:
+		case WM_KEYDOWN:
+		case WM_KEYUP:
+		case WM_CHAR:
+		case WM_LBUTTONDOWN:
+		case WM_LBUTTONUP:
+		case WM_LBUTTONDBLCLK:
+		case WM_SETTEXT:
+		case LB_SETTOPINDEX:
+		case LB_SETCURSEL:
+		case LB_ADDSTRING:
+		case LB_INSERTSTRING:
+		case LB_DELETESTRING:
+		case LB_RESETCONTENT:
+		case EM_SETSEL:
+		case EM_SCROLL:
+		case EM_SCROLLCARET:
+			SfxDarkScrollInvalidate( set );
+			break;
+		}
+	}
+	return lr;
+}
+
+static BOOL SfxDarkScrollClassSupported( HWND target )
+{
+	char szClass[64];
+	szClass[0] = '\0';
+	if( ::GetClassNameA( target, szClass, 64 ) == 0 )
+		return FALSE;
+	if( lstrcmpiA( szClass, "Edit" ) == 0 || lstrcmpiA( szClass, "ListBox" ) == 0 )
+		return TRUE;
+	CharLowerBuffA( szClass, lstrlenA( szClass ) );
+	return ( strstr( szClass, "richedit" ) != NULL ) ? TRUE : FALSE;
+}
+
+static void SfxDarkScrollAttach( HWND target )
+{
+	if( target == NULL || ::IsWindow( target ) == FALSE )
+		return;
+	if( SfxThemeIsDark() == FALSE )
+		return;
+	if( ::GetDlgCtrlID( target ) == SDC_CONFIGVIEWEDIT )
+		return;
+	if( ::GetPropW( target, SFX_DARK_SCROLL_PROP ) != NULL )
+		return;
+	if( SfxDarkScrollClassSupported( target ) == FALSE )
+		return;
+	LONG_PTR lStyle = ::GetWindowLongPtrW( target, GWL_STYLE );
+	BOOL hadV = ( lStyle & WS_VSCROLL ) != 0 ? TRUE : FALSE;
+	BOOL hadH = ( lStyle & WS_HSCROLL ) != 0 ? TRUE : FALSE;
+	if( hadV == FALSE && hadH == FALSE )
+		return;
+	HWND parent = ::GetParent( target );
+	if( parent == NULL )
+		return;
+	RECT wr, cr;
+	::GetWindowRect( target, &wr );
+	::GetClientRect( target, &cr );
+	POINT tl = { cr.left, cr.top };
+	POINT br = { cr.right, cr.bottom };
+	::ClientToScreen( target, &tl );
+	::ClientToScreen( target, &br );
+	int barV = ::GetSystemMetrics( SM_CXVSCROLL );
+	int barH = ::GetSystemMetrics( SM_CYHSCROLL );
+	if( barV < 1 ) barV = 17;
+	if( barH < 1 ) barH = 17;
+	int left = tl.x - wr.left;
+	int top = tl.y - wr.top;
+	int right = ( wr.right - br.x ) - ( hadV != FALSE ? barV : 0 );
+	int bottom = ( wr.bottom - br.y ) - ( hadH != FALSE ? barH : 0 );
+	if( left < 0 ) left = 0;
+	if( top < 0 ) top = 0;
+	if( right < 0 ) right = 0;
+	if( bottom < 0 ) bottom = 0;
+	LONG_PTR lNewStyle = lStyle & ~( (LONG_PTR)WS_VSCROLL | (LONG_PTR)WS_HSCROLL );
+	::SetWindowLongPtrW( target, GWL_STYLE, lNewStyle );
+	::SetWindowPos( target, NULL, 0, 0, 0, 0,
+			SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED );
+	SfxDarkScrollSet * set = new SfxDarkScrollSet;
+	if( set == NULL )
+		return;
+	::ZeroMemory( set, sizeof( *set ) );
+	set->target = target;
+	set->parent = parent;
+	set->left = left;
+	set->top = top;
+	set->right = right;
+	set->bottom = bottom;
+	set->barV = barV;
+	set->barH = barH;
+	set->hadV = hadV;
+	set->hadH = hadH;
+	if( hadV != FALSE )
+		set->v = SfxConfigScrollCreate( parent, target, SB_VERT );
+	if( hadH != FALSE )
+		set->h = SfxConfigScrollCreate( parent, target, SB_HORZ );
+	if( set->v == NULL && set->h == NULL )
+	{
+		delete set;
+		return;
+	}
+	::SetPropW( target, SFX_DARK_SCROLL_PROP, (HANDLE)set );
+	set->oldProc = (WNDPROC)::SetWindowLongPtrW( target, GWLP_WNDPROC, (LONG_PTR)SfxDarkScrollTargetProc );
+	SfxDarkScrollPlace( set );
+}
+
+static void SfxDarkScrollRefresh( HWND hwndDlg )
+{
+	if( hwndDlg == NULL || ::IsWindow( hwndDlg ) == FALSE || SfxThemeIsDark() == FALSE )
+		return;
+	HWND child = ::GetWindow( hwndDlg, GW_CHILD );
+	while( child != NULL )
+	{
+		HWND next = ::GetWindow( child, GW_HWNDNEXT );
+		LONG_PTR style = ::GetWindowLongPtrW( child, GWL_STYLE );
+		if( ( style & ( WS_VSCROLL | WS_HSCROLL ) ) != 0 )
+			SfxDarkScrollAttach( child );
+		child = next;
+	}
+}
+
+LRESULT CALLBACK CSfxDialog_ConfigView::EditSubclassProc( HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam )
+{
+	CSfxDialog_ConfigView * pThis = (CSfxDialog_ConfigView *)::GetWindowLongPtrW( hwnd, GWLP_USERDATA );
+	WNDPROC oldProc = ( pThis != NULL ) ? pThis->m_pOldEditProc : NULL;
+	LRESULT lr = ( oldProc != NULL ) ? ::CallWindowProcW( oldProc, hwnd, uMsg, wParam, lParam )
+									 : ::DefWindowProcW( hwnd, uMsg, wParam, lParam );
+	if( pThis != NULL )
+	{
+		switch( uMsg )
+		{
+		case WM_VSCROLL:
+		case WM_HSCROLL:
+		case WM_MOUSEWHEEL:
+		case WM_KEYDOWN:
+		case WM_CHAR:
+		case WM_LBUTTONDOWN:
+		case WM_LBUTTONUP:
+		case WM_SETTEXT:
+		case WM_SIZE:
+			if( pThis->m_hScrollV != NULL )
+				::InvalidateRect( pThis->m_hScrollV, NULL, FALSE );
+			if( pThis->m_hScrollH != NULL )
+				::InvalidateRect( pThis->m_hScrollH, NULL, FALSE );
+			break;
+		}
+	}
+	return lr;
+}
+
+/*--------------------------------------------------------------------------*/
+// CSfxDialog_ConfigView: resizable read-only window with the SFX configuration (-sfxconfig)
+/*--------------------------------------------------------------------------*/
+static int s_nCfgResizeEdge = 0;
+static BOOL s_fCfgMoving = FALSE;
+static POINT s_ptCfgDragStart = { 0, 0 };
+static RECT s_rcCfgDragStart = { 0, 0, 0, 0 };
+
+static BOOL SfxCfgIsResizeHit( int ht )
+{
+	return ( ht == HTLEFT || ht == HTRIGHT || ht == HTTOP || ht == HTTOPLEFT ||
+			ht == HTTOPRIGHT || ht == HTBOTTOM || ht == HTBOTTOMLEFT || ht == HTBOTTOMRIGHT ) ? TRUE : FALSE;
+}
+
+INT_PTR CSfxDialog_ConfigView::ShowConfig( LPCWSTR lpwszCaption, const CSfxStringU &strText )
+{
+	m_strCaption = ( lpwszCaption != NULL ) ? lpwszCaption : L"";
+	ReplaceVariablesEx( m_strCaption );
+	m_strText.Empty();
+	for( int i = 0; i < (int)strText.Len(); i++ )
+	{
+		WCHAR c = strText[i];
+		if( c == L'\r' )
+		{
+			m_strText += L'\r';
+			if( i + 1 < (int)strText.Len() && strText[i+1] == L'\n' )
+			{
+				m_strText += L'\n';
+				i++;
+			}
+			else
+				m_strText += L'\n';
+		}
+		else if( c == L'\n' )
+			m_strText += L"\r\n";
+		else
+			m_strText += c;
+	}
+	m_uType = SD_OK;
+	m_lpwszCaption = m_strCaption;
+	m_lpwszText = L"";
+	return ShowImpl( NULL );
+}
+
+BOOL CSfxDialog_ConfigView::OnInitDialog()
+{
+	s_nCfgResizeEdge = 0;
+	s_fCfgMoving = FALSE;
+	LONG_PTR style = ::GetWindowLongPtrW( GetHwnd(), GWL_STYLE );
+	style &= ~(LONG_PTR)DS_MODALFRAME;
+	style |= WS_THICKFRAME | WS_MAXIMIZEBOX | WS_MINIMIZEBOX;
+	::SetWindowLongPtrW( GetHwnd(), GWL_STYLE, style );
+	CSfxDialog::OnInitDialog();
+	ShowControl( SDC_ICON, FALSE );
+	ShowControl( SDC_TEXT, FALSE );
+	ShowControl( SDC_BUTTON1, FALSE );
+	::SetWindowPos( GetHwnd(), NULL, 0, 0, 0, 0,
+			SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED );
+
+	int nDpi = m_nDpi > 0 ? m_nDpi : 96;
+	LOGFONTW lf;
+	::ZeroMemory( &lf, sizeof(lf) );
+	if( m_hFont != NULL )
+		::GetObjectW( m_hFont, sizeof(lf), &lf );
+	lf.lfHeight = -::MulDiv( 13, nDpi, 96 );
+	lf.lfWidth = 0;
+	lf.lfWeight = FW_NORMAL;
+	lf.lfItalic = FALSE;
+	lf.lfUnderline = FALSE;
+	lf.lfStrikeOut = FALSE;
+	lf.lfCharSet = DEFAULT_CHARSET;
+	lf.lfPitchAndFamily = FIXED_PITCH | FF_MODERN;
+	lstrcpynW( lf.lfFaceName, L"Consolas", LF_FACESIZE );
+	m_hEditFont = ::CreateFontIndirectW( &lf );
+
+	m_hEdit = ::CreateWindowExW( WS_EX_CLIENTEDGE, L"EDIT", L"",
+			WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | WS_HSCROLL |
+			ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_NOHIDESEL,
+			0, 0, 100, 100, GetHwnd(), (HMENU)(INT_PTR)SDC_CONFIGVIEWEDIT,
+			::GetModuleHandleW( NULL ), NULL );
+	if( m_hEdit != NULL )
+	{
+		HFONT hFont = ( m_hEditFont != NULL ) ? m_hEditFont : m_hFont;
+		if( hFont != NULL )
+			::SendMessageW( m_hEdit, WM_SETFONT, (WPARAM)hFont, TRUE );
+		::SendMessageW( m_hEdit, EM_SETLIMITTEXT, 0, 0 );
+		::SetWindowTextW( m_hEdit, (LPCWSTR)m_strText );
+		::SendMessageW( m_hEdit, EM_SETSEL, 0, 0 );
+		SfxThemeApplyToWindow( m_hEdit );
+		if( SfxThemeIsDark() != FALSE )
+		{
+			m_hScrollV = SfxConfigScrollCreate( GetHwnd(), m_hEdit, SB_VERT );
+			m_hScrollH = SfxConfigScrollCreate( GetHwnd(), m_hEdit, SB_HORZ );
+		}
+		m_pOldEditProc = (WNDPROC)::SetWindowLongPtrW( m_hEdit, GWLP_WNDPROC, (LONG_PTR)EditSubclassProc );
+		::SetWindowLongPtrW( m_hEdit, GWLP_USERDATA, (LONG_PTR)this );
+	}
+	LayoutControls();
+	::InvalidateRect( GetHwnd(), NULL, FALSE );
+	return FALSE;
+}
+
+void CSfxDialog_ConfigView::OnDestroy()
+{
+	if( m_hEdit != NULL && ::IsWindow( m_hEdit ) != FALSE && m_pOldEditProc != NULL )
+		::SetWindowLongPtrW( m_hEdit, GWLP_WNDPROC, (LONG_PTR)m_pOldEditProc );
+	m_pOldEditProc = NULL;
+	if( m_hEditFont != NULL )
+	{
+		::DeleteObject( m_hEditFont );
+		m_hEditFont = NULL;
+	}
+	m_hEdit = NULL;
+	m_hScrollV = NULL;
+	m_hScrollH = NULL;
+	CSfxDialog::OnDestroy();
+}
+
+void CSfxDialog_ConfigView::CalculateDialogSize()
+{
+	int nDpi = m_nDpi > 0 ? m_nDpi : 96;
+	RECT rcWork;
+	::SystemParametersInfo( SPI_GETWORKAREA, 0, &rcWork, 0 );
+	int nW = ::MulDiv( 760, nDpi, 96 );
+	int nH = ::MulDiv( 520, nDpi, 96 );
+	int nMaxW = ( rcWork.right - rcWork.left ) - ::MulDiv( 80, nDpi, 96 );
+	int nMaxH = ( rcWork.bottom - rcWork.top ) - ::MulDiv( 80, nDpi, 96 );
+	if( nMaxW > 0 && nW > nMaxW ) nW = nMaxW;
+	if( nMaxH > 0 && nH > nMaxH ) nH = nMaxH;
+	if( nW < 280 ) nW = 280;
+	if( nH < 200 ) nH = 200;
+	m_dlgSize.cx = nW;
+	m_dlgSize.cy = nH;
+	m_rcText.left = m_rcText.top = m_rcText.right = m_rcText.bottom = 0;
+}
+
+void CSfxDialog_ConfigView::ResizeAndPosition()
+{
+	CSfxDialog::ResizeAndPosition();
+	LayoutControls();
+}
+
+void CSfxDialog_ConfigView::LayoutControls()
+{
+	if( m_hWnd == NULL || ::IsWindow( m_hWnd ) == FALSE )
+		return;
+	RECT rcClient;
+	GetClientRect( &rcClient );
+	int nDpi = m_nDpi > 0 ? m_nDpi : 96;
+	int pad = ::MulDiv( 12, nDpi, 96 );
+	int nBtnTop = rcClient.bottom - pad;
+	HWND hBtn = GetDlgItem( SDC_BUTTON1 );
+	if( hBtn != NULL && ::IsWindow( hBtn ) != FALSE && ::IsWindowVisible( hBtn ) != FALSE )
+	{
+		RECT rb;
+		GetDlgItemRect( SDC_BUTTON1, &rb );
+		int bw = rb.right - rb.left;
+		int bh = rb.bottom - rb.top;
+		int minW = ::MulDiv( 84, nDpi, 96 );
+		int minH = ::MulDiv( 28, nDpi, 96 );
+		if( bw < minW ) bw = minW;
+		if( bh < minH ) bh = minH;
+		int bx = rcClient.right - pad - bw;
+		int by = rcClient.bottom - pad - bh;
+		if( bx < pad ) bx = pad;
+		if( by < pad ) by = pad;
+		SetDlgItemPos( SDC_BUTTON1, bx, by, bw, bh, 0 );
+		nBtnTop = by;
+	}
+	if( m_hEdit != NULL && ::IsWindow( m_hEdit ) != FALSE )
+	{
+		int ex = pad;
+		int ey = pad;
+		int ew = rcClient.right - 2 * pad;
+		int eh = nBtnTop - pad - ey;
+		if( ew < 60 ) ew = 60;
+		if( eh < 40 ) eh = 40;
+		::MoveWindow( m_hEdit, ex, ey, ew, eh, TRUE );
+		if( SfxThemeIsDark() != FALSE && m_hScrollV != NULL && m_hScrollH != NULL )
+		{
+			RECT wr, cr;
+			::GetWindowRect( m_hEdit, &wr );
+			::GetClientRect( m_hEdit, &cr );
+			POINT tl = { cr.left, cr.top };
+			POINT br = { cr.right, cr.bottom };
+			::ClientToScreen( m_hEdit, &tl );
+			::ClientToScreen( m_hEdit, &br );
+			int winW = wr.right - wr.left;
+			int winH = wr.bottom - wr.top;
+			int leftBorder = tl.x - wr.left;
+			int topBorder = tl.y - wr.top;
+			int rightBar = wr.right - br.x;
+			int bottomBar = wr.bottom - br.y;
+			int vw = rightBar - leftBorder;
+			int vh = bottomBar - topBorder;
+			POINT pts[ 2 ] = { { wr.left, wr.top }, { wr.right, wr.bottom } };
+			::MapWindowPoints( NULL, GetHwnd(), pts, 2 );
+			if( vw > 0 )
+			{
+				int hgt = winH - topBorder - bottomBar;
+				if( hgt < 1 ) hgt = 1;
+				::SetWindowPos( m_hScrollV, HWND_TOP, pts[ 0 ].x + winW - rightBar, pts[ 0 ].y + topBorder,
+						vw, hgt, SWP_SHOWWINDOW | SWP_NOACTIVATE );
+			}
+			if( vh > 0 )
+			{
+				int wid = winW - leftBorder - rightBar;
+				if( wid < 1 ) wid = 1;
+				::SetWindowPos( m_hScrollH, HWND_TOP, pts[ 0 ].x + leftBorder, pts[ 0 ].y + winH - bottomBar,
+						wid, vh, SWP_SHOWWINDOW | SWP_NOACTIVATE );
+			}
+		}
+	}
+}
+
+INT_PTR CSfxDialog_ConfigView::DialogProc( UINT uMsg, WPARAM wParam, LPARAM lParam )
+{
+	switch( uMsg )
+	{
+	case WM_NCLBUTTONDOWN:
+		if( wParam == HTMAXBUTTON )
+		{
+			::ShowWindow( GetHwnd(), (::IsZoomed( GetHwnd() ) != FALSE) ? SW_RESTORE : SW_MAXIMIZE );
+			return 0;
+		}
+		if( wParam == HTMINBUTTON )
+		{
+			::ShowWindow( GetHwnd(), SW_MINIMIZE );
+			return 0;
+		}
+		if( wParam == HTCLOSE )
+		{
+			::PostMessageW( GetHwnd(), WM_CLOSE, 0, 0 );
+			return 0;
+		}
+		if( wParam == HTCAPTION )
+		{
+			::GetCursorPos( &s_ptCfgDragStart );
+			::GetWindowRect( GetHwnd(), &s_rcCfgDragStart );
+			s_fCfgMoving = TRUE;
+			s_nCfgResizeEdge = 0;
+			::SetCapture( GetHwnd() );
+			return 0;
+		}
+		if( SfxCfgIsResizeHit( (int)wParam ) != FALSE )
+		{
+			::GetCursorPos( &s_ptCfgDragStart );
+			::GetWindowRect( GetHwnd(), &s_rcCfgDragStart );
+			s_nCfgResizeEdge = (int)wParam;
+			s_fCfgMoving = FALSE;
+			::SetCapture( GetHwnd() );
+			return 0;
+		}
+		return ::DefWindowProcW( GetHwnd(), uMsg, wParam, lParam );
+	case WM_NCLBUTTONDBLCLK:
+		if( wParam == HTCAPTION )
+		{
+			s_fCfgMoving = FALSE;
+			s_nCfgResizeEdge = 0;
+			::ReleaseCapture();
+			::ShowWindow( GetHwnd(), (::IsZoomed( GetHwnd() ) != FALSE) ? SW_RESTORE : SW_MAXIMIZE );
+			return 0;
+		}
+		return ::DefWindowProcW( GetHwnd(), uMsg, wParam, lParam );
+	case WM_MOUSEMOVE:
+	case WM_NCMOUSEMOVE:
+		if( s_nCfgResizeEdge != 0 || s_fCfgMoving != FALSE )
+		{
+			POINT pt;
+			::GetCursorPos( &pt );
+			const int dx = pt.x - s_ptCfgDragStart.x;
+			const int dy = pt.y - s_ptCfgDragStart.y;
+			if( s_fCfgMoving != FALSE )
+			{
+				::SetWindowPos( GetHwnd(), NULL, s_rcCfgDragStart.left + dx, s_rcCfgDragStart.top + dy,
+						0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE );
+			}
+			else
+			{
+				RECT r = s_rcCfgDragStart;
+				int nDpi = m_nDpi > 0 ? m_nDpi : 96;
+				const int minW = ::MulDiv( 380, nDpi, 96 );
+				const int minH = ::MulDiv( 240, nDpi, 96 );
+				const int edge = s_nCfgResizeEdge;
+				if( edge == HTLEFT || edge == HTTOPLEFT || edge == HTBOTTOMLEFT )
+				{
+					int nl = s_rcCfgDragStart.left + dx;
+					if( nl > s_rcCfgDragStart.right - minW ) nl = s_rcCfgDragStart.right - minW;
+					r.left = nl;
+				}
+				if( edge == HTRIGHT || edge == HTTOPRIGHT || edge == HTBOTTOMRIGHT )
+				{
+					int nr = s_rcCfgDragStart.right + dx;
+					if( nr < s_rcCfgDragStart.left + minW ) nr = s_rcCfgDragStart.left + minW;
+					r.right = nr;
+				}
+				if( edge == HTTOP || edge == HTTOPLEFT || edge == HTTOPRIGHT )
+				{
+					int nt = s_rcCfgDragStart.top + dy;
+					if( nt > s_rcCfgDragStart.bottom - minH ) nt = s_rcCfgDragStart.bottom - minH;
+					r.top = nt;
+				}
+				if( edge == HTBOTTOM || edge == HTBOTTOMLEFT || edge == HTBOTTOMRIGHT )
+				{
+					int nb = s_rcCfgDragStart.bottom + dy;
+					if( nb < s_rcCfgDragStart.top + minH ) nb = s_rcCfgDragStart.top + minH;
+					r.bottom = nb;
+				}
+				::SetWindowPos( GetHwnd(), NULL, r.left, r.top, r.right - r.left, r.bottom - r.top,
+						SWP_NOZORDER | SWP_NOACTIVATE );
+			}
+			return 0;
+		}
+		break;
+	case WM_LBUTTONUP:
+	case WM_NCLBUTTONUP:
+		if( s_nCfgResizeEdge != 0 || s_fCfgMoving != FALSE )
+		{
+			s_nCfgResizeEdge = 0;
+			s_fCfgMoving = FALSE;
+			::ReleaseCapture();
+			return 0;
+		}
+		break;
+	case WM_CAPTURECHANGED:
+		s_nCfgResizeEdge = 0;
+		s_fCfgMoving = FALSE;
+		break;
+	case WM_NCRBUTTONDOWN:
+	case WM_NCRBUTTONUP:
+	case WM_NCRBUTTONDBLCLK:
+	case WM_SYSCOMMAND:
+		return ::DefWindowProcW( GetHwnd(), uMsg, wParam, lParam );
+	case WM_SIZE:
+		if( wParam != SIZE_MINIMIZED )
+			LayoutControls();
+		return 0;
+	case WM_GETMINMAXINFO:
+		{
+			LPMINMAXINFO p = (LPMINMAXINFO)lParam;
+			if( p != NULL )
+			{
+				int nDpi = m_nDpi > 0 ? m_nDpi : 96;
+				p->ptMinTrackSize.x = ::MulDiv( 380, nDpi, 96 );
+				p->ptMinTrackSize.y = ::MulDiv( 240, nDpi, 96 );
+			}
+		}
+		return 0;
 	}
 	return CSfxDialog::DialogProc( uMsg, wParam, lParam );
 }

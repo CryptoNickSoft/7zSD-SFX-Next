@@ -683,6 +683,12 @@ static bool SfxHasInternet()
 	return ::InternetGetConnectedState( NULL, 0 ) != FALSE;
 }
 
+BOOL SfxEnvIsElevated() { return SfxIsElevated() != false ? TRUE : FALSE; }
+BOOL SfxEnvOsAtLeast( int nMajor, int nMinor ) { return SfxOsAtLeast( nMajor, nMinor ) != false ? TRUE : FALSE; }
+BOOL SfxEnvHasDotNet4() { return SfxHasDotNet4() != false ? TRUE : FALSE; }
+BOOL SfxEnvHasJava() { return SfxHasJava() != false ? TRUE : FALSE; }
+BOOL SfxEnvHasInternet() { return SfxHasInternet() != false ? TRUE : FALSE; }
+
 int SfxApplyRequirements()
 {
 	LPCWSTR lpwszValue = NULL;

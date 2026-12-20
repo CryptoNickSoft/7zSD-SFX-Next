@@ -117,6 +117,17 @@ sfx.exe -InstallPath=&quot;%Path7z%\\7zSFX_Tools&quot; -FinishMessage=&quot;7z S
 	<li>-sfxconfig D:\DISTRIBUT\7-Zip\folder with spaces and Cyrillic\konfiguratsiya.cfg&nbsp; - save the file &quot;Configuration.cfg&quot; in the folder &quot;D:\DISTRIBUT\7-Zip\folder with spaces and the Cyrillic alphabet&quot;
 </ul>
 		<p>* On The Current Folder cm. <A href="configinfo.html#paths" class="int">Relative</A> Paths.</TD></TR>
+	<TR id="sfxconfigwindow">
+		<TD class="main"><tt><B>-sfxconfig</b></tt> (without a path)</TD>
+		<TD class="main"><P>Without a file path the switch opens a read-only window with the full SFX configuration: the window can be resized and maximized, it has scroll bars (custom ones in the dark theme). When a file path is given, the whole configuration is saved including language sections, without the UTF-8 BOM.</P></TD></TR>
+	<TR id="sfxtest4112">
+		<TD class="main"><tt><B>-sfxtest:D:...</b></tt></TD>
+		<TD class="main"><P>Additional letters for the dialog test list: <B>a</B> shows all windows that the project actually displays on startup according to its configuration (language, begin prompt, license, password, components, contents, extract path, Start Menu, progress, finish); <B>q</B> closes every shown window automatically (700 ms timer) so the test does not wait for the user.</P>
+		<PRE><B>module</B> -sfxtest:D:aq -sfxconfig:<B>path to the configuration file</B></PRE></TD></TR>
+	<TR id="sfxtestreport">
+		<TD class="main"><tt><B>-sfxtestreport:file</b></tt></TD>
+		<TD class="main"><P>Writes a JSON report of the <tt>-sfxtest:D:...</tt> run: mode, windows list (<tt>name</tt>, <tt>shown</tt>, <tt>result</tt>), test cases (<tt>cases</tt>) and <tt>exitCode</tt>. The file is written as UTF-8 with a BOM; value <tt>-</tt> or an empty path prints the report to stdout.</P>
+		<PRE><B>module</B> -sfxtest:D:aq -sfxtestreport:report.json -sfxconfig:<B>path</B></PRE></TD></TR>
 	<TR id="sfxversion">
 		<TD class="main"><tt><B>-sfxversion</b></tt></TD>
 		<TD class="main"><P>Displays a window with information about:

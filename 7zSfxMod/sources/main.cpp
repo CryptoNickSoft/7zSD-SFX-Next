@@ -504,9 +504,15 @@ bool SaveConfiguration( LPCWSTR lpwszFileName, CSfxStringA & CfgData )
 	}
 	CSfxStringA fullCfg;
 	fullCfg = (char *)utf8prefix;
-	fullCfg += kSignatureConfigStart;
-	fullCfg += (LPCSTR)CfgData;
-	fullCfg += kSignatureConfigEnd;
+	const int nStartLen = lstrlenA( kSignatureConfigStart );
+	if( CfgData.Len() >= nStartLen && memcmp( (LPCSTR)CfgData, kSignatureConfigStart, nStartLen ) == 0 )
+		fullCfg += (LPCSTR)CfgData;
+	else
+	{
+		fullCfg += kSignatureConfigStart;
+		fullCfg += (LPCSTR)CfgData;
+		fullCfg += kSignatureConfigEnd;
+	}
 	if( ((ISequentialOutStream *)&cfg)->Write(fullCfg, fullCfg.Len(), &writed) != S_OK || writed != fullCfg.Len() )
 		return false;
 	return true;
@@ -1382,6 +1388,8 @@ int APIENTRY WinMain( HINSTANCE hInstance,
 				lpwszValue += 3;
 				while( ((unsigned)*lpwszValue) > L' ' && *lpwszValue != L':' )
 				{
+					if( *lpwszValue == TSD_AUTOCLOSE )
+						TSD_AutoClose = TRUE;
 					TSD_Flags += *lpwszValue++;
 				}
 				if( TSD_Flags.IsEmpty() != false )
@@ -1443,6 +1451,14 @@ int APIENTRY WinMain( HINSTANCE hInstance,
 			if( nTestModeType != TMT_ARCHIVE )
 				strModulePathName = tmpstr;
 		}
+		if( (lpwszValue = IsSfxSwitch( str,CMDLINE_SFXTESTREPORT )) != NULL )
+		{
+			if( *lpwszValue == L':' ) lpwszValue++;
+			SKIP_WHITESPACES_W( lpwszValue );
+			tmpstr.Empty();
+			str = LoadQuotedString( lpwszValue, tmpstr );
+			SfxTestSetReportPath( (LPCWSTR)tmpstr );
+		}
 	}
 #else
 	{
@@ -1492,12 +1508,40 @@ int APIENTRY WinMain( HINSTANCE hInstance,
 	if( (lpwszValue = IsSfxSwitch( str,CMDLINE_SFXCONFIG )) != NULL )
 #endif // _SFX_USE_TEST
 	{
+		CSfxStringA fullCfg;
+		if( ReadFullConfig( gSfxArchive.GetStream(), fullCfg ) != false && fullCfg.IsEmpty() == false )
+			textConfig = fullCfg;
 		if( *lpwszValue == L':' ) lpwszValue++;
 		SKIP_WHITESPACES_W( lpwszValue );
-		if( *lpwszValue != L'\0' && SaveConfiguration( lpwszValue, textConfig ) == false )
+		if( *lpwszValue != L'\0' )
 		{
-			SfxErrorDialog( FALSE, ERR_WRITE_CONFIG );
-			return ERRC_CONFIG_DATA;
+			if( SaveConfiguration( lpwszValue, textConfig ) == false )
+			{
+				SfxErrorDialog( FALSE, ERR_WRITE_CONFIG );
+				return ERRC_CONFIG_DATA;
+			}
+		}
+		else
+		{
+			if( textConfig.IsEmpty() )
+			{
+				SfxErrorDialog( FALSE, ERR_READ_CONFIG );
+			}
+			else
+			{
+				CSfxStringA rawCfg = textConfig;
+				if( rawCfg.Len() >= 3 )
+				{
+					const unsigned char * pRaw = (const unsigned char *)(LPCSTR)rawCfg;
+					if( pRaw[0] == 0xEF && pRaw[1] == 0xBB && pRaw[2] == 0xBF )
+						rawCfg = ((LPCSTR)pRaw) + 3;
+				}
+				CSfxStringU strCfg = SfxMultiByteToUnicodeString( rawCfg, CP_UTF8 );
+				if( strCfg.Len() > 0 && strCfg[0] == 0xFEFF )
+					strCfg.Delete( 0, 1 );
+				CSfxDialog_ConfigView dlg;
+				dlg.ShowConfig( lpwszTitle, strCfg );
+			}
 		}
 		return ERRC_NONE;
 	}
@@ -1528,6 +1572,7 @@ SetConfigVariables();
 		gSfxArchive.Reopen( strModulePathName );
 #endif // SFX_VOLUMES && _SFX_USE_VOLUME_NAME_STYLE
 SfxLogInit();
+	SfxConfigValidate();
 
     // External archive mode:
     //   loader.exe archive.7z   (argument or drag & drop)
@@ -2141,6 +2186,9 @@ Loc_Components:
 			}
 			return ERRC_CANCELED;
 		}
+#ifdef _SFX_USE_EXTRACT_MASK
+		SfxComponentsRefreshDependencies();
+#endif // _SFX_USE_EXTRACT_MASK
 	}
 Loc_Contents:
 	// ShowContents=1 : list what is inside the archive before the extraction

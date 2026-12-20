@@ -196,6 +196,7 @@ extern bool gSfxExitRequested;			// a requirement asked to stop the module
 int		SfxRegImportConfig();			// RegistryImport= : apply a .reg file
 int		SfxRegExportConfig();			// RegistryExport= : write a .reg file
 int		LoadAndParseConfig( IInStream * inStream, bool compressed, CSfxStringA * data = NULL );
+bool	ReadFullConfig( IInStream * inStream, CSfxStringA & stringResult );
 HRESULT ExtractArchive( const CSfxStringU &folderName );
 LPCWSTR ParseCommandLineParameters();
 
@@ -242,13 +243,23 @@ struct SfxComponentItem
 {
 	CSfxStringU	Label;
 	CSfxStringU	Masks;
+	CSfxStringU	Conditions;
 	BOOL		DefaultChecked;
 	BOOL		Checked;
+	BOOL		PrevChecked;
+	BOOL		Disabled;
 };
 extern CObjectVector<SfxComponentItem> gSfxComponents;
 int		SfxComponentsLoad();
 bool	SfxComponentsPathSelected( LPCWSTR lpwszRelPath );
+bool	SfxComponentConditionMet( LPCWSTR lpwszCondition );
+void	SfxComponentsRefreshDependencies();
 #endif // _SFX_USE_EXTRACT_MASK
+BOOL SfxEnvIsElevated();
+BOOL SfxEnvOsAtLeast( int nMajor, int nMinor );
+BOOL SfxEnvHasDotNet4();
+BOOL SfxEnvHasJava();
+BOOL SfxEnvHasInternet();
 void	ExpandEnvironmentStrings( CSfxStringU & ustr );
 int		GetOverwriteMode( LPCWSTR lpwszPath, FILETIME * fileTime );
 int		MyStrincmp( LPCWSTR str1, LPCWSTR str2, int nLength );
@@ -324,10 +335,16 @@ CSfxStringU CreateTempName( LPCWSTR lpwszFormat );
 	extern	CSfxStringU	TSD_Flags;
 	extern	DWORD		TSD_ExtractTimeout;
 	extern	int			nTestModeType;
+	extern	BOOL		TSD_AutoClose;
 
 	int TestSfxDialogs();
 	int TestSfxDialogsToStdout();
 	void WriteStdoutChar( WCHAR wc );
+	void SfxTestSetReportPath( LPCWSTR lpwszPath );
+	void SfxTestReportBegin( LPCWSTR lpwszMode );
+	void SfxTestReportWindow( LPCWSTR lpwszName, BOOL fShown, LPCWSTR lpwszResult );
+	void SfxTestReportCase( LPCWSTR lpwszName, BOOL fOk );
+	void SfxTestReportFinish( int nExitCode );
 
 #endif // _SFX_USE_TEST
 
@@ -338,6 +355,7 @@ void SfxCleanup();
 void SfxLogInit();
 void SfxLogAppend( LPCWSTR lpwszLine );
 bool SfxLogReady();
+void SfxConfigValidate();
 void SfxOverwriteFileBeforeDelete( LPCWSTR lpwszPathName );
 // Wait window shown while external programs run (WaitWindow=); translucent, movable, closable
 void SfxWaitWindowShow( LPCWSTR lpwszText );

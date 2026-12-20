@@ -410,6 +410,120 @@ bool ReadConfig( IInStream * inStream, LPCSTR startID, LPCSTR endID, CSfxStringA
 	}
 }
 
+bool ReadFullConfig( IInStream * inStream, CSfxStringA &stringResult )
+{
+	inStream->Seek( 0, STREAM_SEEK_SET, NULL );
+	stringResult.Empty();
+	const UInt32 kLimit = 1 << 21;
+	Byte * data = new Byte[ kLimit ];
+	if( data == NULL )
+		return false;
+	UInt32 total = 0;
+	while( total < kLimit )
+	{
+		UInt32 processed = 0;
+		if( inStream->Read( data + total, kLimit - total, &processed ) != S_OK || processed == 0 )
+			break;
+		total += processed;
+	}
+	const UInt32 kStartLen = (UInt32)lstrlenA( kSignatureConfigStart ) - 1;
+	const UInt32 kEndLen = (UInt32)lstrlenA( kSignatureConfigEnd ) - 1;
+	UInt32 start = 0;
+	bool foundStart = false;
+	for( UInt32 i = 0; i + kStartLen <= total; ++i )
+	{
+		if( memcmp( data + i, kSignatureConfigStart, kStartLen ) == 0 )
+		{
+			start = i;
+			foundStart = true;
+			break;
+		}
+	}
+	bool ok = false;
+	UInt32 endPos = 0;
+	if( foundStart != false )
+	{
+		UInt32 p = start;
+		for( ;; )
+		{
+			UInt32 headerEnd = 0;
+			for( UInt32 i = p + kStartLen; i < total && i < p + kStartLen + 120; ++i )
+			{
+				if( data[ i ] == '!' )
+				{
+					headerEnd = i + 1;
+					break;
+				}
+			}
+			if( headerEnd == 0 )
+				break;
+			UInt32 q = 0;
+			for( UInt32 i = headerEnd; i + kEndLen <= total; ++i )
+			{
+				if( memcmp( data + i, kSignatureConfigEnd, kEndLen ) == 0 )
+				{
+					q = i;
+					break;
+				}
+			}
+			if( q == 0 )
+				break;
+			UInt32 markerEnd = 0;
+			const UInt32 after = q + kEndLen;
+			if( after < total && data[ after ] == '!' )
+			{
+				markerEnd = after + 1;
+				if( markerEnd < total && data[ markerEnd ] == ':' )
+				{
+					for( UInt32 i = markerEnd + 1; i < total && i < markerEnd + 120; ++i )
+					{
+						if( data[ i ] == '!' )
+						{
+							markerEnd = i + 1;
+							break;
+						}
+					}
+				}
+			}
+			else if( after < total && data[ after ] == ':' )
+			{
+				for( UInt32 i = after + 1; i < total && i < after + 120; ++i )
+				{
+					if( data[ i ] == '!' )
+					{
+						markerEnd = i + 1;
+						break;
+					}
+				}
+			}
+			if( markerEnd == 0 )
+				break;
+			endPos = markerEnd;
+			UInt32 n = endPos;
+			while( n < total && ( data[ n ] == '\r' || data[ n ] == '\n' || data[ n ] == ' ' || data[ n ] == '\t' ) )
+				++n;
+			if( n + kStartLen <= total && memcmp( data + n, kSignatureConfigStart, kStartLen ) == 0 )
+			{
+				p = n;
+				continue;
+			}
+			break;
+		}
+		if( endPos > start )
+		{
+			while( endPos > start && ( data[ endPos - 1 ] == '\r' || data[ endPos - 1 ] == '\n' ||
+					data[ endPos - 1 ] == ' ' || data[ endPos - 1 ] == '\t' ) )
+				--endPos;
+			stringResult.GetBuffer( endPos - start + 1 );
+			for( UInt32 i = start; i < endPos; ++i )
+				stringResult += (char)data[ i ];
+			ok = stringResult.IsEmpty() == false;
+		}
+	}
+	delete [] data;
+	return ok;
+}
+
 static int nCfgLineNumber = 1;
 
 static bool IsDelimitChar( char c )
@@ -2508,11 +2622,11 @@ int SfxComponentsLoad()
 		LPCWSTR lpwszValue = GetTextConfigValue( (LPCWSTR)strID );
 		if( lpwszValue == NULL )
 			break;
-		CSfxStringU fields[3];
+		CSfxStringU fields[4];
 		int nField = 0;
 		for( LPCWSTR p = lpwszValue; *p != L'\0'; p++ )
 		{
-			if( *p == L'|' && nField < 2 )
+			if( *p == L'|' && nField < 3 )
 				nField++;
 			else
 				fields[nField] += *p;
@@ -2520,11 +2634,13 @@ int SfxComponentsLoad()
 		fields[0].Trim();
 		fields[1].Trim();
 		fields[2].Trim();
+		fields[3].Trim();
 		if( fields[0].IsEmpty() != false || fields[1].IsEmpty() != false )
 			continue;
 		SfxComponentItem item;
 		item.Label = fields[0];
 		item.Masks = fields[1];
+		item.Conditions = fields[3];
 		item.DefaultChecked = TRUE;
 		if( nField >= 2 && fields[2].IsEmpty() == false )
 		{
@@ -2532,9 +2648,130 @@ int SfxComponentsLoad()
 				item.DefaultChecked = FALSE;
 		}
 		item.Checked = item.DefaultChecked;
+		item.PrevChecked = item.Checked;
+		item.Disabled = FALSE;
 		gSfxComponents.Add( item );
 	}
+	SfxComponentsRefreshDependencies();
 	return (int)gSfxComponents.Size();
+}
+
+static bool SfxComponentConditionSingle( LPCWSTR lpwszCondition )
+{
+	CSfxStringU cond = lpwszCondition;
+	cond.Trim();
+	if( cond.IsEmpty() != false )
+		return true;
+	BOOL fNegate = FALSE;
+	if( cond[0] == L'!' )
+	{
+		fNegate = TRUE;
+		cond = cond.Mid( 1, cond.Len() - 1 );
+		cond.Trim();
+	}
+	bool fResult = true;
+	if( lstrcmpiW( (LPCWSTR)cond, L"admin" ) == 0 )
+		fResult = SfxEnvIsElevated() != FALSE;
+	else if( lstrcmpiW( (LPCWSTR)cond, L"online" ) == 0 )
+		fResult = SfxEnvHasInternet() != FALSE;
+	else if( lstrcmpiW( (LPCWSTR)cond, L"dotnet" ) == 0 )
+		fResult = SfxEnvHasDotNet4() != FALSE;
+	else if( lstrcmpiW( (LPCWSTR)cond, L"java" ) == 0 )
+		fResult = SfxEnvHasJava() != FALSE;
+	else if( wcsncmp( (LPCWSTR)cond, L"os:", 3 ) == 0 )
+	{
+		int nMajor = 0, nMinor = 0;
+		LPCWSTR p = (LPCWSTR)cond + 3;
+		while( *p >= L'0' && *p <= L'9' ) { nMajor = nMajor * 10 + ( *p - L'0' ); p++; }
+		if( *p == L'.' )
+		{
+			p++;
+			while( *p >= L'0' && *p <= L'9' ) { nMinor = nMinor * 10 + ( *p - L'0' ); p++; }
+		}
+		fResult = SfxEnvOsAtLeast( nMajor, nMinor ) != FALSE;
+	}
+	else if( wcsncmp( (LPCWSTR)cond, L"comp:", 5 ) == 0 )
+	{
+		LPCWSTR p = (LPCWSTR)cond + 5;
+		int nIndex = -1;
+		if( *p >= L'0' && *p <= L'9' )
+		{
+			int nValue = 0;
+			while( *p >= L'0' && *p <= L'9' ) { nValue = nValue * 10 + ( *p - L'0' ); p++; }
+			if( nValue >= 1 && nValue <= (int)gSfxComponents.Size() )
+				nIndex = nValue - 1;
+		}
+		else
+		{
+			for( int i = 0; i < (int)gSfxComponents.Size(); i++ )
+			{
+				if( lstrcmpiW( (LPCWSTR)gSfxComponents[i].Label, p ) == 0 )
+				{
+					nIndex = i;
+					break;
+				}
+			}
+		}
+		fResult = ( nIndex >= 0 && gSfxComponents[nIndex].Checked != FALSE && gSfxComponents[nIndex].Disabled == FALSE ) ? true : false;
+	}
+	if( fNegate != FALSE )
+		fResult = !fResult;
+	return fResult;
+}
+
+bool SfxComponentConditionMet( LPCWSTR lpwszCondition )
+{
+	if( lpwszCondition == NULL || lpwszCondition[0] == L'\0' )
+		return true;
+	CSfxStringU cond = lpwszCondition;
+	for( int i = 0; i <= cond.Len(); i++ )
+	{
+		CSfxStringU part;
+		int start = i;
+		while( i < cond.Len() && cond[i] != L';' )
+			i++;
+		part = cond.Mid( start, i - start );
+		part.Trim();
+		if( part.IsEmpty() == false && SfxComponentConditionSingle( (LPCWSTR)part ) == false )
+			return false;
+	}
+	return true;
+}
+
+void SfxComponentsRefreshDependencies()
+{
+	int nCount = (int)gSfxComponents.Size();
+	for( int nPass = 0; nPass < nCount + 1; nPass++ )
+	{
+		bool fChanged = false;
+		for( int i = 0; i < nCount; i++ )
+		{
+			SfxComponentItem & item = gSfxComponents[i];
+			bool fMet = SfxComponentConditionMet( (LPCWSTR)item.Conditions );
+			if( fMet == false )
+			{
+				if( item.Disabled == FALSE )
+				{
+					item.PrevChecked = item.Checked;
+					item.Disabled = TRUE;
+					fChanged = true;
+				}
+				if( item.Checked != FALSE )
+				{
+					item.Checked = FALSE;
+					fChanged = true;
+				}
+			}
+			else if( item.Disabled != FALSE )
+			{
+				item.Disabled = FALSE;
+				item.Checked = item.PrevChecked;
+				fChanged = true;
+			}
+		}
+		if( fChanged == false )
+			break;
+	}
 }
 
 bool SfxComponentsPathSelected( LPCWSTR lpwszRelPath )
@@ -2578,6 +2815,186 @@ bool SfxComponentsPathSelected( LPCWSTR lpwszRelPath )
 	return true;
 }
 #endif // _SFX_USE_EXTRACT_MASK
+
+static BOOL SfxConfigIsKnownParam( LPCWSTR lpwszName )
+{
+	static LPCWSTR KnownParams[] = {
+		L"Title", L"ErrorTitle", L"WarningTitle", L"GUIMode", L"UIStyle", L"GUIFlags",
+		L"MiscFlags", L"BeginPrompt", L"InstallPath", L"SingleInstance", L"Archive",
+		L"ExtractOnly", L"ExtractOnlyList", L"SfxAuthor", L"ExtractTitle", L"ExtractCancelText",
+		L"ExtractDialogText", L"ExtractDialogWidth", L"RunProgram", L"AutoInstall", L"Shortcut",
+		L"Delete", L"SelfDelete", L"ExtractPathTitle", L"ExtractPathText", L"HelpText",
+		L"OverwriteMode", L"CancelPrompt", L"ExtractPathWidth", L"FinishMessage", L"ExecuteFile",
+		L"ExecuteParameters", L"Directory", L"Progress", L"SetEnvironment", L"BeginPromptTimeout",
+		L"LogFile", L"RetryAttempts", L"Language", L"PayloadCRC", L"CleanMode", L"TempPrefix",
+		L"CheckExitCode", L"RunAfter", L"RunOnFinish", L"RunOnFinishText", L"RunOnFinishChecked",
+		L"HomePageText", L"HomePageUrl", L"LicenseText", L"LicenseTitle", L"LicenseAcceptText",
+		L"LicenseRequired", L"ShowContents", L"ContentsTitle", L"ContentsText", L"ShowComponents",
+		L"ComponentsTitle", L"ComponentsText", L"Component", L"ShowLanguage", L"LanguageList",
+		L"LanguageTitle", L"LanguageText", L"ShowStartMenu", L"StartMenuTitle", L"StartMenuText",
+		L"StartMenuFolder", L"ReadMe", L"ReadMeText", L"ReadMeChecked", L"Reboot", L"RebootText",
+		L"DesktopShortcut", L"DesktopShortcutText", L"DesktopShortcutChecked",
+		L"StartMenuFolderChecked", L"StartMenuFolderCheckText", L"VisitSiteChecked", L"VisitSiteText",
+		L"VisitSiteRequired", L"WaitWindow", L"PayloadSHA256", L"Password", L"PasswordTitle",
+		L"PasswordText", L"PasswordWrongText", L"VolumeNameStyle", L"ExecuteOnLoad", L"PreExtract",
+		L"ExtractMaskInclude", L"ExtractMaskExclude", L"Move", L"Copy", L"KillProcess",
+		L"Registry", L"RegistryCleanup", L"RegistryRestore", L"RegistrySave", L"Portable",
+		L"KeepOnError", L"DataDir", L"PortableFallback", L"PortableApp", L"RegistryRestorePersist",
+		L"PortableProfile", L"PortableExclude", L"PathRestore", L"LinkDir", L"RequireAdmin",
+		L"RequireOS", L"RequireOnline", L"RequireDotNet", L"RequireJava", L"WaitProcess",
+		L"IniWrite", L"SystemRefresh", L"RegistryImport", L"RegistryExport", L"RegistryApply",
+		L"RegistryRestoreScope", L"Env", L"EnvUnset", L"TempDir", L"RegistryDelta", L"LockTimeout",
+		L"Uninstall", L"UninstallKeepData", L"UninstallName", L"UninstallControlPanel",
+		L"UninstallDisplayName", L"UninstallVersion", L"UninstallPublisher", L"UninstallIcon",
+		L"UninstallKey", NULL
+	};
+	static LPCWSTR MultiplePrefixes[] = {
+		L"GUIFlags", L"MiscFlags", L"RunProgram", L"AutoInstall", L"Shortcut", L"Delete",
+		L"ExecuteFile", L"SetEnvironment", L"Registry", L"RegistryCleanup", L"RegistryRestore",
+		L"RegistrySave", L"Env", L"EnvUnset", L"IniWrite", L"WaitProcess", L"LinkDir",
+		L"PathRestore", L"RegistryImport", L"RegistryExport", L"RegistryDelta",
+		L"ExecuteOnLoad", L"PreExtract", L"ExtractMaskInclude", L"ExtractMaskExclude",
+		L"Component", NULL
+	};
+	for( int i = 0; KnownParams[i] != NULL; i++ )
+	{
+		if( lstrcmpW( KnownParams[i], lpwszName ) == 0 )
+			return TRUE;
+	}
+	for( int i = 0; MultiplePrefixes[i] != NULL; i++ )
+	{
+		int nLen = lstrlenW( MultiplePrefixes[i] );
+		if( wcsncmp( lpwszName, MultiplePrefixes[i], nLen ) == 0 && lpwszName[nLen] != L'\0' )
+		{
+			LPCWSTR p = lpwszName + nLen;
+			while( *p >= L'0' && *p <= L'9' )
+				p++;
+			if( *p == L'\0' )
+				return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+static BOOL SfxConfigHasComponent()
+{
+	for( int i = 1; i <= SDC_COMPONENT_MAX; i++ )
+	{
+		WCHAR wszNum[16];
+		wsprintfW( wszNum, L"%d", i );
+		CSfxStringU strID = CFG_COMPONENT;
+		strID += wszNum;
+		if( GetTextConfigValue( (LPCWSTR)strID ) != NULL )
+			return TRUE;
+	}
+	return FALSE;
+}
+
+void SfxConfigValidate()
+{
+	if( SfxLogReady() == false )
+		return;
+	int nWarnings = 0;
+	SfxLogAppend( L"[config] validation start" );
+	for( int i = 0; i < (int)gConfig.Size(); i++ )
+	{
+		LPCWSTR lpwszID = gConfig[i].ID;
+		if( lpwszID == NULL || lpwszID[0] == L'\0' )
+			continue;
+		if( SfxConfigIsKnownParam( lpwszID ) == FALSE )
+		{
+			CSfxStringU line = L"[config] warning: unknown parameter: ";
+			line += lpwszID;
+			SfxLogAppend( (LPCWSTR)line );
+			nWarnings++;
+		}
+	}
+	LPCWSTR lpwszMode = GetTextConfigValue( CFG_GUIMODE );
+	if( lpwszMode != NULL && lpwszMode[0] != L'\0' )
+	{
+		long nMode = StringToLong( lpwszMode );
+		if( lstrcmpW( lpwszMode, L"0" ) != 0 && lstrcmpW( lpwszMode, L"1" ) != 0 &&
+				lstrcmpW( lpwszMode, L"2" ) != 0 )
+		{
+			CSfxStringU line = L"[config] warning: invalid GUIMode value: ";
+			line += lpwszMode;
+			SfxLogAppend( (LPCWSTR)line );
+			nWarnings++;
+		}
+		if( nMode == GUIMODE_HIDDEN )
+		{
+			static LPCWSTR DialogParams[] = {
+				CFG_BEGINPROMPT, CFG_LICENSETEXT, CFG_SHOWLANGUAGE,
+				CFG_SHOWCONTENTS, CFG_SHOWCOMPONENTS, CFG_SHOWSTARTMENU, NULL
+			};
+			for( int i = 0; DialogParams[i] != NULL; i++ )
+			{
+				LPCWSTR v = GetTextConfigValue( DialogParams[i] );
+				if( v != NULL && v[0] != L'\0' && lstrcmpW( v, L"0" ) != 0 )
+				{
+					CSfxStringU line = L"[config] warning: conflict: GUIMode=2 (hidden) suppresses ";
+					line += DialogParams[i];
+					SfxLogAppend( (LPCWSTR)line );
+					nWarnings++;
+				}
+			}
+		}
+	}
+	LPCWSTR lpwszStyle = GetTextConfigValue( CFG_UISTYLE );
+	if( lpwszStyle != NULL && lpwszStyle[0] != L'\0' &&
+			lstrcmpW( lpwszStyle, L"0" ) != 0 && lstrcmpW( lpwszStyle, L"1" ) != 0 )
+	{
+		CSfxStringU line = L"[config] warning: invalid UIStyle value: ";
+		line += lpwszStyle;
+		SfxLogAppend( (LPCWSTR)line );
+		nWarnings++;
+	}
+	LPCWSTR lpwszOverwrite = GetTextConfigValue( CFG_OVERWRITE_MODE );
+	if( lpwszOverwrite != NULL && lpwszOverwrite[0] != L'\0' )
+	{
+		long nOverwrite = StringToLong( lpwszOverwrite );
+		if( nOverwrite < 0 || nOverwrite > OVERWRITE_MODE_MAX )
+		{
+			CSfxStringU line = L"[config] warning: invalid OverwriteMode value: ";
+			line += lpwszOverwrite;
+			SfxLogAppend( (LPCWSTR)line );
+			nWarnings++;
+		}
+	}
+	LPCWSTR lpwszExtractOnly = GetTextConfigValue( CFG_EXTRACTONLY );
+	if( lpwszExtractOnly != NULL && lpwszExtractOnly[0] == L'1' )
+	{
+		static LPCWSTR Ignored[] = { CFG_RUNPROGRAM, CFG_AUTOINSTALL, CFG_EXECUTEFILE, CFG_RUNAFTER, NULL };
+		for( int i = 0; Ignored[i] != NULL; i++ )
+		{
+			if( GetTextConfigValue( Ignored[i] ) != NULL )
+			{
+				CSfxStringU line = L"[config] warning: conflict: ExtractOnly=1 with ";
+				line += Ignored[i];
+				SfxLogAppend( (LPCWSTR)line );
+				nWarnings++;
+			}
+		}
+	}
+	LPCWSTR lpwszShowComp = GetTextConfigValue( CFG_SHOWCOMPONENTS );
+	BOOL fShowComponents = ( lpwszShowComp != NULL && lpwszShowComp[0] == L'1' ) ? TRUE : FALSE;
+	BOOL fHasComponents = SfxConfigHasComponent();
+	if( fShowComponents != FALSE && fHasComponents == FALSE )
+	{
+		SfxLogAppend( L"[config] warning: conflict: ShowComponents=1 without any ComponentN" );
+		nWarnings++;
+	}
+	if( fShowComponents == FALSE && fHasComponents != FALSE )
+	{
+		SfxLogAppend( L"[config] warning: conflict: ComponentN is ignored because ShowComponents is not 1" );
+		nWarnings++;
+	}
+	CSfxStringU summary = L"[config] validation done: warnings=";
+	WCHAR wszNum[16];
+	wsprintfW( wszNum, L"%d", nWarnings );
+	summary += wszNum;
+	SfxLogAppend( (LPCWSTR)summary );
+}
 
 BOOL SfxRequestReboot()
 {

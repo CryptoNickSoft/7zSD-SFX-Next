@@ -390,6 +390,21 @@
 <param name="ImageNumber" value="11">
 </OBJECT>
 <LI><OBJECT type="text/sitemap">
+<param name="Name" value="-sfxconfig (window)">
+<param name="Local" value="switches.html#sfxconfigwindow">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="-sfxtest:D:...aq">
+<param name="Local" value="switches.html#sfxtest4112">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
+<param name="Name" value="-sfxtestreport">
+<param name="Local" value="switches.html#sfxtestreport">
+<param name="ImageNumber" value="11">
+</OBJECT>
+<LI><OBJECT type="text/sitemap">
 <param name="Name" value="-sfxversion">
 <param name="Local" value="switches.html#sfxversion">
 <param name="ImageNumber" value="11">

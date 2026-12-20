@@ -26,8 +26,8 @@
     <TD class="main"><P><B><tt>ComponentsText</tt></B></P></TD>
     <TD class="main"><P>Text above the component list.</P></TD></TR>
   <TR id="Component1">
-    <TD class="main"><P><B><tt>Component1</tt>=&quot;Label|mask1;mask2|1&quot;</B></P></TD>
-    <TD class="main"><P>Component description: label, masks separated by <tt>;</tt> and initial state (<tt>1</tt> checked, <tt>0</tt> unchecked). <tt>Component1</tt>&hellip;<tt>Component10</tt> are supported; numbering must be consecutive.</P></TD></TR>
+    <TD class="main"><P><B><tt>Component1</tt>=&quot;Label|mask1;mask2|1|conditions&quot;</B></P></TD>
+    <TD class="main"><P>Component description: label, masks separated by <tt>;</tt>, initial state (<tt>1</tt> checked, <tt>0</tt> unchecked) and optional availability conditions separated by <tt>;</tt>. Conditions: <tt>admin</tt> (elevated), <tt>online</tt> (network), <tt>dotnet</tt> (.NET Framework 4), <tt>java</tt> (JRE/JDK), <tt>os:X.Y</tt> (Windows version at least), <tt>comp:N</tt> or <tt>comp:Label</tt> (another component is checked); prefix <tt>!</tt> negates a condition. An unavailable component is disabled and unchecked; its previous state is restored when the conditions are met again. <tt>Component1</tt>&hellip;<tt>Component10</tt> are supported; numbering must be consecutive.</P></TD></TR>
   <TR id="ShowStartMenu">
     <TD class="main"><P><B><tt>ShowStartMenu</tt>=&quot;1&quot;</B></P></TD>
     <TD class="main"><P>Shows the Start Menu folder page with the folder name field, the Start Menu folder check box and the desktop shortcut check box (when <tt>DesktopShortcut</tt> is set).</P></TD></TR>
