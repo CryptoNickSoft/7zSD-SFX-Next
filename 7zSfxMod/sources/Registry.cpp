@@ -1802,6 +1802,10 @@ bool SfxPortablePrepareDataDir()
 	SfxLogAppend( strWarn );
 
 	LPCWSTR lpwszFallback = GetTextConfigValue( CFG_PORTABLEFALLBACK );
+	LPCWSTR lpwszLiveMode = GetTextConfigValue( CFG_LIVEMODE );
+	if( ( lpwszFallback == NULL || lpwszFallback[0] == L'\0' ) &&
+			lpwszLiveMode != NULL && lpwszLiveMode[0] == L'1' )
+		lpwszFallback = L"local";
 	if( lpwszFallback == NULL || lpwszFallback[0] == L'\0' ||
 			lstrcmpiW( lpwszFallback, L"none" ) == 0 )
 	{

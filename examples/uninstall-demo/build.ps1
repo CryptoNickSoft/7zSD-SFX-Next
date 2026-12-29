@@ -9,7 +9,7 @@ $examples = Split-Path $here -Parent
 $proj = Split-Path $examples -Parent
 
 $suffix = if ($x64) { '_x64' } else { '' }
-$module = Join-Path $proj ("port_2606\output\7zsd_LZMA_Dialogs" + $suffix + ".sfx")
+$module = Join-Path $proj ("output\7zsd_LZMA_Dialogs" + $suffix + ".sfx")
 if (-not (Test-Path $module)) {
     throw "Не найден модуль: $module`nСоберите его: build_port.cmd x86 Dialogs (или x64 Dialogs)."
 }

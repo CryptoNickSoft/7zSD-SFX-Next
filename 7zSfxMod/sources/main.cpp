@@ -69,11 +69,10 @@ LPCWSTR	lpwszExtractDialogText;
 #endif // _SFX_USE_VOLUME_NAME_STYLE
 
 int		GUIMode = 0;
-#ifdef _SFX_NSIS_DEFAULT
-int		UIStyle = UISTYLE_NSIS;
-#else
 int		UIStyle = UISTYLE_CLASSIC;
-#endif
+
+bool g_fInstallMachine = false;
+bool g_fInstallScopeEnabled = false;
 int		GUIFlags = -1;
 int		MiscFlags = 0;
 int		ExtractDialogWidth = 300;
@@ -619,6 +618,8 @@ static void SfxCreateUninstallShortcut()
 		if( ( ( lpwszValue[0] | 0x20 ) == L'p' ) && ( ( lpwszValue[1] | 0x20 ) != L'u' ) )
 			fCommon = true;
 	}
+	if( g_fInstallScopeEnabled != false )
+		fCommon = ( g_fInstallMachine != false );
 	LANGID lang = ( idSfxLang != 0 ) ? idSfxLang : (LANGID)::GetUserDefaultUILanguage();
 	CSfxStringU leaf = ( PRIMARYLANGID( lang ) == LANG_RUSSIAN ) ?
 			L"\x0423\x0434\x0430\x043b\x0435\x043d\x0438\x0435 " : L"Uninstall ";
@@ -913,21 +914,30 @@ void SetConfigVariables()
 		if( lpwszValue[0] >= L'0' && lpwszValue[0] <= L'0'+GUIMODE_MAX )
 			GUIMode = lpwszValue[0] - L'0';
 	}
-#ifdef _SFX_NSIS_DEFAULT
-	// UIStyle= is honoured only by the NSIS builds: dialog builds have no
-	// NSIS style and ignore the parameter in either direction
+#ifdef _SFX_WIZARD_DEFAULT
+	// UIStyle= is honoured by the Wizard builds: "Wizard" enables the wizard UI,
+	// classic stays the default; dialog builds ignore the parameter
 	if( (lpwszValue = GetTextConfigValue( CFG_UISTYLE )) != NULL )
 	{
-		if( lstrcmpiW( lpwszValue, L"NSIS" ) == 0 || lstrcmpiW( lpwszValue, L"MUI2" ) == 0 ||
+		if( lstrcmpiW( lpwszValue, L"Wizard" ) == 0 ||
 				lstrcmpiW( lpwszValue, L"1" ) == 0 )
-			UIStyle = UISTYLE_NSIS;
+			UIStyle = UISTYLE_WIZARD;
 		else if( lstrcmpiW( lpwszValue, L"Classic" ) == 0 || lstrcmpiW( lpwszValue, L"0" ) == 0 )
 			UIStyle = UISTYLE_CLASSIC;
 	}
 #else
 	UIStyle = UISTYLE_CLASSIC;
-#endif // _SFX_NSIS_DEFAULT
-	// Load OverwriteMode
+#endif // _SFX_WIZARD_DEFAULT
+
+	if( (lpwszValue = GetTextConfigValue( CFG_INSTALLSCOPE )) != NULL && lpwszValue[0] != L'\0' )
+	{
+		g_fInstallScopeEnabled = true;
+		g_fInstallMachine = ( lstrcmpiW( lpwszValue, L"machine" ) == 0 ||
+				lstrcmpiW( lpwszValue, L"all" ) == 0 ) ? true : false;
+	}
+	if( (lpwszValue = GetTextConfigValue( CFG_SHOWINSTALLSCOPE )) != NULL && lpwszValue[0] == L'1' )
+		g_fInstallScopeEnabled = true;
+// Load OverwriteMode
 	if( (lpwszValue = GetTextConfigValue( CFG_OVERWRITE_MODE)) != NULL )
 	{
 		UpdateOverwriteMode( lpwszValue );
@@ -1041,9 +1051,11 @@ static bool CheckPayloadCRC()
 		return false;
 	}
 
-	// The stub may embed the same signature, so keep the LAST occurrence.
+	// Collect signature candidates: the stub embeds the same signature bytes.
 	UInt64 basePos = 0;
 	UInt64 lastSigPos = (UInt64)(Int64)-1;
+	UInt64 cands[64];
+	UInt32 nCands = 0;
 	UInt32 tailLen = 0;
 	for( ;; )
 	{
@@ -1052,12 +1064,16 @@ static bool CheckPayloadCRC()
 		for( UInt32 i = 0; i + 6 <= dataLen; i++ )
 		{
 			if( memcmp( buf + i, kSig, 6 ) == 0 )
+			{
 				lastSigPos = basePos + i;
+				if( nCands < 64 )
+					cands[nCands++] = lastSigPos;
+			}
 		}
 		if( read == 0 )
 			break;
 		tailLen = (dataLen >= 5) ? 5 : dataLen;
-		memcpy( buf, buf + dataLen - tailLen, tailLen );
+		memmove( buf, buf + dataLen - tailLen, tailLen );
 		basePos += dataLen - tailLen;
 	}
 
@@ -1068,8 +1084,47 @@ static bool CheckPayloadCRC()
 		return false;
 	}
 
+	UInt64 streamSize = 0;
+	stream->Seek( 0, STREAM_SEEK_END, &streamSize );
 
-	if( stream->Seek( (Int64)lastSigPos, STREAM_SEEK_SET, NULL ) != S_OK )
+	// Prefer the real archive block: pick the first candidate with a valid 7z start
+	// header (CRC32 of the 20-byte start header) and hash exactly
+	// 32 + NextHeaderOffset + NextHeaderSize bytes. That ignores nested signatures
+	// inside the payload and a trailing Authenticode certificate. Fall back to the
+	// last signature to the end of stream when no valid header is found.
+	UInt64 hashPos = lastSigPos;
+	UInt64 hashLen = 0;
+	Byte hdr[32];
+	for( UInt32 ci = 0; ci < nCands; ci++ )
+	{
+		if( stream->Seek( (Int64)cands[ci], STREAM_SEEK_SET, NULL ) != S_OK ||
+				ReadFullStream( stream, hdr, 32 ) != 32 )
+			continue;
+		if( memcmp( hdr, kSig, 6 ) != 0 )
+			continue;
+		UInt32 storedCrc = (UInt32)hdr[8] | ((UInt32)hdr[9] << 8) |
+			((UInt32)hdr[10] << 16) | ((UInt32)hdr[11] << 24);
+		UInt32 hcrc = CRC_INIT_VAL;
+		hcrc = CrcUpdate( hcrc, hdr + 12, 20 );
+		if( CRC_GET_DIGEST( hcrc ) != storedCrc )
+			continue;
+		UInt64 nextOff = 0, nextSize = 0;
+		for( int k = 0; k < 8; k++ )
+		{
+			nextOff |= ((UInt64)hdr[12 + k]) << (8 * k);
+			nextSize |= ((UInt64)hdr[20 + k]) << (8 * k);
+		}
+		if( nextOff > ((UInt64)1 << 40) || nextSize > ((UInt64)1 << 40) )
+			continue;
+		UInt64 archLen = 32 + nextOff + nextSize;
+		if( streamSize != 0 && (cands[ci] > streamSize || streamSize - cands[ci] < archLen) )
+			continue;
+		hashPos = cands[ci];
+		hashLen = archLen;
+		break;
+	}
+
+	if( stream->Seek( (Int64)hashPos, STREAM_SEEK_SET, NULL ) != S_OK )
 	{
 		delete[] buf;
 		return false;
@@ -1080,11 +1135,22 @@ static bool CheckPayloadCRC()
 	Byte digest[32];
 	if( nPayloadSHA256Set != 0 )
 		Sha256_Init( &sha );
+	UInt64 left = hashLen;
 	for( ;; )
 	{
-		UInt32 read = ReadFullStream( stream, buf, kBufSize );
+		UInt32 want = kBufSize;
+		if( hashLen != 0 )
+		{
+			if( left == 0 )
+				break;
+			if( left < (UInt64)want )
+				want = (UInt32)left;
+		}
+		UInt32 read = ReadFullStream( stream, buf, want );
 		if( read == 0 )
 			break;
+		if( hashLen != 0 )
+			left -= read;
 		if( ulPayloadCRC != 0 )
 			crc = CrcUpdate( crc, buf, read );
 		if( nPayloadSHA256Set != 0 )
@@ -1744,7 +1810,9 @@ SfxLogInit();
 		strDataDir = lpwszValue;
 		ReplaceVariables( strDataDir );
 	}
-	if( nPortableMode != 0 && strDataDir.IsEmpty() != false )
+	// PortableApp= implies the Data folder next to the SFX; plain Portable=1
+	// must not create Data unless DataDir= was explicitly configured.
+	if( strPortableAppRoot.IsEmpty() == false && strDataDir.IsEmpty() != false )
 	{
 		strDataDir = strSfxFolder;
 		if( strDataDir.IsEmpty() == false )
@@ -1765,6 +1833,10 @@ SfxLogInit();
 		if( SfxPortablePrepareDataDir() == false && nPortableMode != 0 )
 			nPortableMode = 1;	// keep portable flow but without persistent storage
 	}
+
+	// LiveMode= : work on a local copy of DataDir, then sync the changes back
+	SfxLiveModeBegin();
+	struct SfxLiveModeScope { ~SfxLiveModeScope() { SfxLiveModeEnd(); } } liveModeScope;
 
 	// PortableProfile= : APPDATA / LOCALAPPDATA inside the prepared DataDir
 	SfxPortableProfileApply();
@@ -2273,6 +2345,28 @@ Loc_Destination:
 			return ERRC_CANCELED;
 		}
 	}
+	// "All users" was selected in the destination page: restart elevated and
+	// remember the chosen scope and destination folder.
+	if( g_fInstallScopeEnabled != false && g_fInstallMachine != false &&
+			SfxEnvIsElevated() == FALSE )
+	{
+		CSfxStringU strExtra = L"-InstallScope=machine -InstallPath=\"";
+		strExtra += extractPath;
+		strExtra += L"\"";
+		if( SfxRelaunchElevatedExtra( (LPCWSTR)strExtra ) == FALSE )
+		{
+			// the UAC prompt was cancelled: keep the installer open and go back
+			// to the destination page so the user can pick another scope
+			if( GUIMode == GUIMODE_HIDDEN )
+				return ERRC_NONE;
+			CSfxDialog_Warning dlgWarning;
+			dlgWarning.Show( SD_OK | SD_ICONWARNING, lpwszWarningTitle,
+					GetLanguageString( STR_ELEVATION_CANCELLED ), NULL );
+			goto Loc_Destination;
+		}
+		return ERRC_NONE;
+	}
+
 Loc_StartMenu:
 	if( gSfxArchive.GetAutoInstall() == false && gSfxArchive.GetAssumeYes() == false &&
 			fHasStartMenuPage != false &&
@@ -2312,6 +2406,11 @@ Loc_StartMenu:
 	g_fSfxWizardPageBack = FALSE;
 
 	// 
+		if( g_fInstallScopeEnabled != false && extractPath.IsEmpty() != false && nPortableMode == 0 )
+	{
+		extractPath = SfxInstallDefaultDir( g_fInstallMachine != false );
+		fUseInstallPath = true;
+	}
 	if( extractPath.IsEmpty() != false )
 	{
 		// create temp path
@@ -2664,9 +2763,9 @@ Loc_StartMenu:
 				DeleteSFX( strModulePathName );
 			break;
 		}
-		// portable profile: the launcher is a throw-away file
-		if( nPortableMode != 0 )
-			DeleteSFX( strModulePathName );
+		// Portable=1 extracts to a temporary folder and cleans up after the
+		// application exits, but the SFX file itself stays on disk. The SFX is
+		// deleted only when SelfDelete=1 is configured explicitly.
 	}
 	
 	// password configured but 7-Zip never asked for it: the archive is not encrypted

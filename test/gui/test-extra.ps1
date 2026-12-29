@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\sfx-gui-lib.ps1"
 
-. (Join-Path $PSScriptRoot "..\tools\sfx-common.ps1")
+. (Join-Path $PSScriptRoot "..\..\tools\sfx-common.ps1")
 if (-not $Module) { $Module = Join-Path (Get-SfxProjectRoot -StartPath $PSScriptRoot) 'output\7zsd_LZMA_Dialogs.sfx' }
 $sevenZip = Get-Sfx7zPath
 $json = [IO.File]::ReadAllText("$PSScriptRoot\dlg-text.json", [Text.Encoding]::UTF8) | ConvertFrom-Json
@@ -14,7 +14,7 @@ function Esc([string]$p) { return $p.Replace('\', '\\') }
 
 function Make-Sfx {
     param([string]$Title, [string[]]$Lines, [string]$Archive, [string]$ExePath, [string]$ArgList = '')
-    $cfg = ";!@Install@!UTF-8!`r`nTitle=`"$Title`"`r`nGUIMode=`"0`"`r`n" + ($Lines -join "`r`n") + "`r`n;!@InstallEnd@!`r`n"
+    $cfg = ";!@Install@!UTF-8!`r`nTitle=`"$Title`"`r`nGUIMode=`"0`"`r`nGUIFlags=`"0`"`r`n" + ($Lines -join "`r`n") + "`r`n;!@InstallEnd@!`r`n"
     $cfgPath = [IO.Path]::ChangeExtension($ExePath, '.txt')
     [IO.File]::WriteAllText($cfgPath, $cfg, $enc)
     cmd /c "copy /b `"$Module`" + `"$cfgPath`" + `"$Archive`" `"$ExePath`" >nul"
@@ -63,7 +63,7 @@ $p = Make-Sfx 'DLG ver' $lines "$work\p.7z" $exe '-sfxversion'
 $h = Wait-SfxDialog -ProcessId $p.Id -TimeoutMs 20000
 Start-Sleep -Milliseconds 400
 $rep = Get-DialogReport -Hwnd $h
-$txt = ($rep.Kids | Where-Object { $_.Text -match '1\.8\.0' } | Select-Object -First 1).Text
+$txt = ($rep.Kids | Where-Object { $_.Text -match '1\.9\.0' } | Select-Object -First 1).Text
 [SfxWin]::Shot($h, "$shots\extra-version.png") | Out-Null
 Write-Output ("VER: caption='{0}' versionLine='{1}'" -f $rep.Caption, $txt)
 [SfxWin]::Click([SfxWin]::ById($h, 1203))

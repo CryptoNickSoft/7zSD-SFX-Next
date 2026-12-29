@@ -1,29 +1,43 @@
 7zSFX — модифицированный модуль для установок
 Текстовая версия справки (соответствует 7zSD_RU_plus.chm)
 
-Версия модуля: 1.9.0 develop, сборка 4112 (20 декабря 2026)
+Версия модуля: 1.9.0 develop, сборка 4114 (23 декабря 2026)
 Ядро 7-Zip: 26.06 (6 ноября 2026)
 
 Что нового в этой сборке:
-  - NSIS-модули 7zsd_NSIS и 7zsd_NSIS_x64: мастер в стиле NSIS и
-    классический режим (UIStyle), страницы выбора языка, приветствия,
-    лицензии, пароля, компонентов, содержимого архива, пути установки,
-    меню «Пуск», прогресса и финала;
-  - параметры NSIS-мастера: ShowLanguage, LanguageTitle, LanguageText,
-    LanguageList, ShowComponents, ComponentsTitle, ComponentsText,
+  - мастер установки Wizard: модули 7zsd_Wizard и 7zsd_Wizard_x64 (все методы
+    сжатия), UIStyle="Wizard"/1 включает мастер, по умолчанию Classic;
+    диалоговые модули 7zsd_LZMA_Dialogs* всегда используют классические окна;
+  - параметры области установки:
+    * InstallScope="user|machine|all" — область по умолчанию; для machine/all
+      предварительное повышение прав (UAC) и перезапуск с
+      -InstallScope=machine -InstallPath="...";
+    * ShowInstallScope="1" — выбор «Только для меня (имя пользователя)» /
+      «Для всех пользователей» на странице «Папка установки»; путь по
+      умолчанию %LOCALAPPDATA%\Programs\<Title> или %ProgramFiles%\<Title>,
+      щит UAC на кнопке «Далее», возврат на страницу при отмене UAC;
+    * InstallScopeTitle и InstallScopeText — заголовок и пояснение области
+      установки;
+  - параметр LiveMode="1" — локальная копия DataDir в
+    %LOCALAPPDATA%\7zSFX\Live\... и синхронизация изменений после выхода
+    (для носителя только для чтения — %LOCALAPPDATA%\SfxPortable\<имя>\Data);
+  - диалог пароля: кнопка показа/скрытия пароля («глаз»); страница «Папка
+    установки»: имя текущего пользователя, требуемое и свободное место на
+    диске, обзор с пути в поле; сглаженные радиокнопки, полоса прокрутки по
+    системной теме;
+  - Portable="1" без DataDir больше не создаёт папку Data и по-прежнему удаляет
+    одноразовый exe; PortableApp сохраняет exe лаунчера;
+  - параметры Wizard-мастера предыдущих сборок: ShowLanguage, LanguageTitle,
+    LanguageText, LanguageList, ShowComponents, ComponentsTitle, ComponentsText,
     Component1..Component10, ShowStartMenu, StartMenuTitle, StartMenuText,
     StartMenuFolder, StartMenuFolderChecked, StartMenuFolderCheckText,
     DesktopShortcut, DesktopShortcutText, DesktopShortcutChecked, ReadMe,
     ReadMeText, ReadMeChecked, Reboot, RebootText, RunOnFinishChecked,
     VisitSiteChecked, VisitSiteText, VisitSiteRequired;
   - параметр PasswordWrongText — свой текст ошибки при неверном пароле;
-  - RTF-тексты ({\rtf) в диалогах и NSIS-мастере; примеры
-    rich-text-dialogs и rich-text-nsis;
-  - оформление диалогов и деинсталлятора по системной теме (светлая и
-    тёмная), прокручиваемая страница лицензии с полосой прокрутки в цвет
-    темы в классическом NSIS-режиме;
-  - исправления утечек памяти и ресурсов, стабильности извлечения;
-  - параметры ExtractOnly и ExtractOnlyList, портативный профиль и
+  - RTF-тексты ({\rtf) в диалогах и Wizard-мастере; примеры
+    rich-text-dialogs и rich-text-wizard;
+  - параметры ExtractOnly и ExtractOnlyList, портативный профиль, реестр и
     диалоговые модули 7zsd_LZMA_Dialogs (сохранены из предыдущих бет);
   - ядро 7-Zip 26.06, статический CRT, длинные пути \\?\.
 

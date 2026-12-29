@@ -1,4 +1,4 @@
-# Build the Aurora Notes example: setup = [dialog module] + nsis.ini + payload.7z
+# Build the Aurora Notes example: setup = [dialog module] + wizard.ini + payload.7z
 #
 # Usage:
 #   powershell -ExecutionPolicy Bypass -File .\build.ps1
@@ -41,7 +41,7 @@ finally { Pop-Location }
 if (-not (Test-Path $archive)) { throw "archive build failed" }
 
 Remove-Item $exe -Force -ErrorAction SilentlyContinue
-cmd /c "copy /b `"$Module`" + `"$(Join-Path $here 'nsis.ini')`" + `"$archive`" `"$exe`"" | Out-Null
+cmd /c "copy /b `"$Module`" + `"$(Join-Path $here 'wizard.ini')`" + `"$archive`" `"$exe`"" | Out-Null
 if (-not (Test-Path $exe)) { throw "setup build failed" }
 
 "OK"

@@ -1,0 +1,3 @@
+<TR id="LiveMode">
+    <TD class="main"><P><B><tt>LiveMode</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Works with <tt>DataDir</tt> through a local copy: data is copied to <tt>%LOCALAPPDATA%\7zSFX\Live\&lt;name&gt;_&lt;pid&gt;\Data</tt> and the changes are synchronized back on exit. On read-only media the working data is placed in <tt>%LOCALAPPDATA%\SfxPortable\&lt;name&gt;\Data</tt>. Requires <tt>DataDir</tt>.</P></TD></TR>

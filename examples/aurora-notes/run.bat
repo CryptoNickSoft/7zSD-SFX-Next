@@ -1,0 +1,1 @@
+aurora-notes-setup.exe -sfxversion

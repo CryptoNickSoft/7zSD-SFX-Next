@@ -1,0 +1,29 @@
+<TR>
+    <TH class=hist colSpan=2><BR>1.9.0 INSTALL SCOPE, WIZARD AND LIVEMODE  (Build 4114) 23.12.2026</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Wizard installer: <tt>7zsd_Wizard.sfx</tt> and <tt>7zsd_Wizard_x64.sfx</tt> modules (all compression methods), build target <tt>Wizard</tt>; <tt>UIStyle</tt> defaults to <tt>Classic</tt>, <tt>Wizard</tt>/<tt>1</tt> enables the wizard; dialog modules always use classic windows</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter <tt>InstallScope</tt> (<tt>user|machine|all</tt>) - installation scope; for <tt>machine</tt>/<tt>all</tt> a UAC elevation is requested in advance and the installer restarts with <tt>-InstallScope=machine -InstallPath="..."</tt>; command line switch <tt>-InstallScope=machine</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter <tt>ShowInstallScope="1"</tt> - &quot;Only for me (user name)&quot; / &quot;For all users&quot; choice on the Destination Folder page; default paths <tt>%LOCALAPPDATA%\Programs\&lt;Title&gt;</tt> and <tt>%ProgramFiles%\&lt;Title&gt;</tt>, UAC shield on Next, cancelled UAC shows a warning and returns to the page; shortcuts and Control Panel registration follow the scope; parameters <tt>InstallScopeTitle</tt> and <tt>InstallScopeText</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Parameter <tt>LiveMode="1"</tt> - local copy of <tt>DataDir</tt> in <tt>%LOCALAPPDATA%\7zSFX\Live\...</tt> synchronized back on exit; on read-only media - <tt>%LOCALAPPDATA%\SfxPortable\&lt;name&gt;\Data</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Password dialog: show/hide password button (&quot;eye&quot;); Destination Folder page: current user name, required and free disk space, browse starts from the path in the field, titled frame, anti-aliased radio buttons</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Appearance: native scroll bar in the system theme in the license and configuration view windows; light and dark theme support</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Fixed: <tt>Portable="1"</tt> without <tt>DataDir</tt> no longer creates the <tt>Data</tt> folder next to the package; one-shot <tt>Portable="1"</tt> still deletes its exe, <tt>PortableApp</tt> keeps the launcher exe and sets <tt>Data</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>RU/EN help: new installation scope and <tt>LiveMode</tt> parameters, updated Wizard and portable profile pages</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Module build version raised to 1.9.0.4114; all 14 modules rebuilt, help and beta history updated</TD></TR>

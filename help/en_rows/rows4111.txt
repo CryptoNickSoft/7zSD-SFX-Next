@@ -1,6 +1,6 @@
   <TR id="UIStyle">
-    <TD class="main"><P><B><tt>UIStyle</tt>=&quot;NSIS&quot;</B></P></TD>
-    <TD class="main"><P>Interface style of the NSIS builds: <tt>NSIS</tt>, <tt>MUI2</tt> or <tt>1</tt> selects the NSIS wizard (default); <tt>Classic</tt> or <tt>0</tt> selects separate classic dialogs. Ignored by the dialog builds <tt>7zsd_LZMA_Dialogs*</tt>.</P></TD></TR>
+    <TD class="main"><P><B><tt>UIStyle</tt>=&quot;Wizard&quot;</B></P></TD>
+    <TD class="main"><P>Interface style of the Wizard builds: <tt>Classic</tt> or <tt>0</tt> (default) selects separate classic dialogs; <tt>Wizard</tt> or <tt>1</tt> enables the wizard installer UI. Ignored by the dialog builds <tt>7zsd_LZMA_Dialogs*</tt>.</P></TD></TR>
   <TR id="PasswordWrongText">
     <TD class="main"><P><B><tt>PasswordWrongText</tt></B></P></TD>
     <TD class="main"><P>Custom text shown when the entered password is wrong. If not set, the built-in language string is used.</P></TD></TR>

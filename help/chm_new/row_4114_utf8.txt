@@ -1,0 +1,12 @@
+  <TR id=InstallScope>
+    <TD class=main><P><B><TT>InstallScope</TT>="user|machine|all"</B></P></TD>
+    <TD class=main><P>Область установки по умолчанию: <TT>user</TT> — только текущий пользователь, <TT>machine</TT> или <TT>all</TT> — для всех пользователей. Для <TT>machine</TT>/<TT>all</TT> модуль заранее запрашивает повышение прав (UAC) и перезапускается с ключами <TT>-InstallScope=machine -InstallPath="..."</TT>; при отмене UAC установка не продолжается. Ключ командной строки <TT>-InstallScope=machine</TT> поддерживается.</P></TD></TR>
+  <TR id=ShowInstallScope>
+    <TD class=main><P><B><TT>ShowInstallScope</TT>="1"</B></P></TD>
+    <TD class=main><P>Показывает на странице «Папка установки» выбор области установки: «Только для меня (имя пользователя)» и «Для всех пользователей (требуются права администратора)». Путь по умолчанию: <TT>%LOCALAPPDATA%\Programs\&lt;Title&gt;</TT> или <TT>%ProgramFiles%\&lt;Title&gt;</TT>; на кнопке «Далее» появляется щит UAC, при отмене UAC мастер показывает предупреждение и возвращается на страницу. Ярлыки, ярлык удаления и запись в «Панели управления» учитывают выбранную область.</P></TD></TR>
+  <TR id=InstallScopeTitle>
+    <TD class=main><P><B><TT>InstallScopeTitle</TT></B></P></TD>
+    <TD class=main><P>Заголовок диалога области установки (принимается конфигурацией; на странице мастера используется заголовок страницы «Папка установки»).</P></TD></TR>
+  <TR id=InstallScopeText>
+    <TD class=main><P><B><TT>InstallScopeText</TT></B></P></TD>
+    <TD class=main><P>Поясняющий текст диалога области установки (принимается конфигурацией; на странице мастера используются встроенные подсказки языка).</P></TD></TR>

@@ -79,6 +79,9 @@ extern LPCWSTR	lpwszExtractDialogText;
 extern LPCWSTR	lpwszCancelPrompt;
 extern int		GUIMode;
 extern int		UIStyle;
+
+extern bool g_fInstallMachine;
+extern bool g_fInstallScopeEnabled;
 extern int		GUIFlags;
 extern int		MiscFlags;
 extern LANGID	idSfxLang;
@@ -174,6 +177,8 @@ int		SfxPortableDataOverlay( bool fSaveBack );
 bool	SfxPortablePrepareDataDir();	// validate/create DataDir, optional fallback
 bool	SfxPortableAppApply();			// PortableApp= : derive root, enable portable mode
 bool	SfxPortableProfileApply();		// PortableProfile= : APPDATA/LOCALAPPDATA in DataDir
+void	SfxLiveModeBegin();			// LiveMode= : local working copy of DataDir
+void	SfxLiveModeEnd();				// LiveMode= : sync the working copy back
 
 int		SfxApplyRequirements();			// RequireAdmin/OS/Online/DotNet/Java
 int		SfxApplyLinkDir();				// LinkDir= : junction redirection
@@ -256,6 +261,9 @@ bool	SfxComponentConditionMet( LPCWSTR lpwszCondition );
 void	SfxComponentsRefreshDependencies();
 #endif // _SFX_USE_EXTRACT_MASK
 BOOL SfxEnvIsElevated();
+BOOL	SfxRelaunchElevatedExtra( LPCWSTR lpwszExtraParams );
+CSfxStringU SfxInstallDefaultDir( bool fMachine );
+void	ReplaceVariables( CSfxStringU& str );
 BOOL SfxEnvOsAtLeast( int nMajor, int nMinor );
 BOOL SfxEnvHasDotNet4();
 BOOL SfxEnvHasJava();
@@ -268,6 +276,7 @@ BOOL	GetChildRect( HWND hwnd, LPRECT rc );
 void	ReplaceHexChars( CSfxStringU& str );
 #ifdef _SFX_USE_RTF_CONTROL
 	HWND RecreateAsRichEdit( HWND hwndStatic );
+void SfxWizardLoadRtf( HWND hRich, LPCWSTR lpwszText );
 BOOL SfxOpenUrlFromWindow( HWND hwnd );
 BOOL SfxOpenUrl( LPCWSTR lpwszUrl );
 BOOL SfxLinkAttach( HWND hwnd );
@@ -302,7 +311,7 @@ CSfxStringA SfxUnicodeStringToMultiByte( const CSfxStringU &srcString, UINT code
 LPCWSTR LoadQuotedString( LPCWSTR lpwszSrc, CSfxStringU & result );
 BOOL SfxExecute( LPCWSTR lpwszCmdLine, DWORD dwFlags, LPCWSTR lpwszDirectory, DWORD * pdwExitCode = NULL );
 DWORD Child_ExecuteSfxWaitAll( LPCWSTR lpwszCmdLine );
-BOOL ExecuteConfigProgram( CSfxStringU& ustrConfigString, LPCWSTR lpwszCurrentFolder, bool fUseExecuteFile, CSfxStringU& ustrDirPrefix, LPCWSTR cmdline );
+BOOL ExecuteConfigProgram( CSfxStringU& ustrConfigString, LPCWSTR lpwszCurrentFolder, bool fUseExecuteFile, CSfxStringU& ustrDirPrefix, LPCWSTR cmdline, BOOL * pfExecuted = NULL );
 BOOL ExecuteBatch( LPCWSTR lpwszKey, LPCWSTR lpwszCurrentFolder, LPCWSTR lpwszBatch, CSfxStringU& ustrDirPrefix, LPCWSTR cmdline );
 DWORD GetPlatform();
 LPCWSTR IsPrefixCurrentPlatform( LPCWSTR lpwszString );

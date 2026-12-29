@@ -1,0 +1,1 @@
+Optional component file: extracted only when "Optional extras" is checked.

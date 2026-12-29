@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 . (Join-Path $PSScriptRoot "..\tools\sfx-common.ps1")
 $projRoot = Get-SfxProjectRoot -StartPath $PSScriptRoot
@@ -124,13 +124,19 @@ $extractOnlyListRow = @'
 Insert-Before $params '<TR id="InstallPath">' $extractOnlyRow
 Insert-Before $params '<TR id="InstallPath">' $extractOnlyListRow
 
-# NSIS module / build 4111 parameter rows
+# Wizard module / build 4111 parameter rows
 $rows4111 = [IO.File]::ReadAllText((Join-Path $root "en_rows\rows4111.txt"), [Text.Encoding]::UTF8)
 Insert-Before $params '<TR id="HelpText">' $rows4111
 
 # build 4112: configuration validation and component conditions (after Component1)
 $rows4112 = [IO.File]::ReadAllText((Join-Path $root "en_rows\rows_4112.txt"), [Text.Encoding]::UTF8)
 Insert-Before $params '<TR id="ShowStartMenu">' $rows4112
+
+# build 4114: installation scope and LiveMode parameters
+$rows4114 = [IO.File]::ReadAllText((Join-Path $root "en_rows\rows_4114.txt"), [Text.Encoding]::UTF8)
+Insert-Before $params '<TR id="ShowStartMenu">' $rows4114
+$rowLiveMode = [IO.File]::ReadAllText((Join-Path $root "en_rows\row_livemode_4114.txt"), [Text.Encoding]::UTF8)
+Insert-Before $params '<TR id="KeepOnError">' $rowLiveMode
 
 $hhc = Join-Path $dst "7zSD_EN.hhc"
 
@@ -272,14 +278,27 @@ $tocScreens = (@(
 ) -join "`r`n")
 Insert-Toc $hhc "Examples" $tocScreens
 
-$tocNsis = @'
+$tocWizard = @'
 <LI><OBJECT type="text/sitemap">
-<param name="Name" value="NSIS Module">
-<param name="Local" value="nsis.html">
+<param name="Name" value="Wizard Module">
+<param name="Local" value="wizard.html">
 <param name="ImageNumber" value="1">
 </OBJECT>
 '@
-Insert-Toc $hhc "Examples" $tocNsis
+Insert-Toc $hhc "Examples" $tocWizard
+
+# build 4114: installation scope and LiveMode parameter entries
+foreach ($pname in @("LiveMode","InstallScope","ShowInstallScope","InstallScopeTitle","InstallScopeText"))
+{
+    $frag = (@(
+        '<LI><OBJECT type="text/sitemap">',
+        ('<param name="Name" value="' + $pname + '">'),
+        ('<param name="Local" value="parameters.html#' + $pname + '">'),
+        '<param name="ImageNumber" value="11">',
+        '</OBJECT>'
+    ) -join "`r`n")
+    Insert-Toc $hhc "HelpText" $frag
+}
 
 # license / contents / finish / footer parameter entries (parameters.html anchors)
 foreach ($pname in @("HomePageUrl","HomePageText","RunOnFinishText","RunOnFinish","ContentsText","ContentsTitle","ShowContents","LicenseRequired","LicenseAcceptText","LicenseText","LicenseTitle"))
@@ -299,8 +318,8 @@ $introAdd = @'
 <P><B>This Build Adds:</B></P>
 <UL>
 <LI><B>Loader mode</B> - the archive is supplied as a separate file and can be replaced without rebuilding the module. See <A class=int href="loader.html">Loader Mode</A>.
-<LI><B>NSIS module</B> - <TT>7zsd_NSIS.sfx</TT> and <TT>7zsd_NSIS_x64.sfx</TT> provide the NSIS-style wizard (<TT>UIStyle</TT>) with language, components, Start Menu and finish pages. See <A class=int href="nsis.html">NSIS Module</A>.
-<LI><B>New parameters</B> - <A class=int href="parameters.html#Archive">Archive</A>, <A class=int href="parameters.html#Password">Password</A>, <A class=int href="parameters.html#PasswordWrongText">PasswordWrongText</A>, <A class=int href="parameters.html#SfxAuthor">SfxAuthor</A>, <A class=int href="parameters.html#UIStyle">UIStyle</A> and the NSIS wizard parameters.
+<LI><B>Wizard module</B> - <TT>7zsd_Wizard.sfx</TT> and <TT>7zsd_Wizard_x64.sfx</TT> provide the Wizard-style wizard (<TT>UIStyle</TT>) with language, components, Start Menu and finish pages. See <A class=int href="wizard.html">Wizard Module</A>.
+<LI><B>New parameters</B> - <A class=int href="parameters.html#Archive">Archive</A>, <A class=int href="parameters.html#Password">Password</A>, <A class=int href="parameters.html#PasswordWrongText">PasswordWrongText</A>, <A class=int href="parameters.html#SfxAuthor">SfxAuthor</A>, <A class=int href="parameters.html#UIStyle">UIStyle</A>, installation scope parameters <A class=int href="parameters.html#InstallScope">InstallScope</A>, <A class=int href="parameters.html#ShowInstallScope">ShowInstallScope</A>, <A class=int href="parameters.html#InstallScopeTitle">InstallScopeTitle</A>, <A class=int href="parameters.html#InstallScopeText">InstallScopeText</A>, <A class=int href="parameters.html#LiveMode">LiveMode</A> and the Wizard installer parameters.
 </UL>
 '@
 
@@ -348,7 +367,11 @@ Insert-Before (Join-Path $dst "history_b.html") '<TH class=hist colSpan=2><BR>1.
 
 # build 4112 history entry
 $history4112 = [IO.File]::ReadAllText((Join-Path $root "en_rows\history_b_4112.txt"), [Text.Encoding]::UTF8)
-Insert-Before (Join-Path $dst "history_b.html") '<TH class=hist colSpan=2><BR>1.9.0 NSIS MODULE' $history4112
+Insert-Before (Join-Path $dst "history_b.html") '<TH class=hist colSpan=2><BR>1.9.0 Wizard MODULE' $history4112
+
+# build 4114 history entry
+$history4114 = [IO.File]::ReadAllText((Join-Path $root "en_rows\history_b_4114.txt"), [Text.Encoding]::UTF8)
+Insert-Before (Join-Path $dst "history_b.html") '<TH class=hist colSpan=2><BR>1.9.0 CONFIGURATION, COMPONENTS AND TESTS' $history4114
 
 $loaderPage = @'
 <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
@@ -411,7 +434,7 @@ $hhp += 'Contents file=7zSD_EN.hhc'
 $hhp += 'Default topic=intro.html'
 $hhp += 'Display compile progress=No'
 $hhp += 'Language=0x409 English (United States)'
-$hhp += 'Title=Modified 7z SFX Module (1.9.0 develop build 4112)'
+$hhp += 'Title=Modified 7z SFX Module (1.9.0 develop build 4114)'
 $hhp += 'Full-text search=No'
 $hhp += ''
 $hhp += '[FILES]'

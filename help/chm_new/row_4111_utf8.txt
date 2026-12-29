@@ -1,10 +1,8 @@
 <TR>
-    <TH class=main colSpan=2><P>NSIS-модуль, RTF и параметры сборки 4111</P></TH></TR>
+    <TH class=main colSpan=2><P>Wizard-модуль, RTF и параметры сборки 4111</P></TH></TR>
   <TR id=UIStyle>
-    <TD class=main><P><B><TT>UIStyle</TT>="NSIS"</B></P></TD>
-    <TD class=main><P>Стиль интерфейса NSIS-сборки: <TT>NSIS</TT>,
-    <TT>MUI2</TT> или <TT>1</TT> — мастер в стиле NSIS (по умолчанию);
-    <TT>Classic</TT> или <TT>0</TT> — классические отдельные окна. В
+    <TD class=main><P><B><TT>UIStyle</TT>="Wizard"</B></P></TD>
+    <TD class=main><P>Стиль интерфейса Wizard-сборки: <TT>Classic</TT> или <TT>0</TT> — классические отдельные окна (по умолчанию); <TT>Wizard</TT> или <TT>1</TT> — мастер установки приложений. В
     диалоговых сборках <TT>7zsd_LZMA_Dialogs*</TT> параметр игнорируется.</P></TD></TR>
   <TR id=PasswordWrongText>
     <TD class=main><P><B><TT>PasswordWrongText</TT>="текст"</B></P></TD>

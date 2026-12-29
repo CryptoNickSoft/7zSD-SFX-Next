@@ -9,7 +9,7 @@ parameters.html	Параметры конфигурации
 prefixes.html	Префиксы команд запуска
 switches.html	Ключи командной строки
 loader.html	Режим лоадера
-nsis.html	NSIS-модуль
+wizard.html	Wizard-модуль
 screens.html	Экраны установщика
 uninstall.html	Деинсталлятор
 examples.html	Примеры использования

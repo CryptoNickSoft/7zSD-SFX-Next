@@ -181,7 +181,7 @@ BOOL SfxExecute( LPCWSTR lpwszCmdLine, DWORD dwFlags, LPCWSTR lpwszDirectory, DW
 		execInfo.lpVerb = L"runas";
 	if( (dwFlags&SFXEXEC_NOWAIT) == 0 )
 		execInfo.fMask |= SEE_MASK_NOASYNC;
-	// NSIS wizard: the persistent host window is already on screen, use it as
+	// Wizard wizard: the persistent host window is already on screen, use it as
 	// the ShellExecute owner instead of flashing the hidden dummy tooltip window
 	HWND hwndWizardOwner = SfxGetWizardHostWindow();
 	if( hwndWizardOwner != NULL )
@@ -238,8 +238,10 @@ BOOL SfxExecute( LPCWSTR lpwszCmdLine, DWORD dwFlags, LPCWSTR lpwszDirectory, DW
 	return FALSE;
 }
 
-BOOL ExecuteConfigProgram( CSfxStringU& ustrConfigString, LPCWSTR lpwszCurrentFolder, bool fUseExecuteFile, CSfxStringU& ustrDirPrefix, LPCWSTR cmdline )
+BOOL ExecuteConfigProgram( CSfxStringU& ustrConfigString, LPCWSTR lpwszCurrentFolder, bool fUseExecuteFile, CSfxStringU& ustrDirPrefix, LPCWSTR cmdline, BOOL * pfExecuted )
 {
+	if( pfExecuted != NULL )
+		*pfExecuted = FALSE;
 	DWORD dwExecFlags = 0;
 	int		ShortcutDefault = -1;
 	int		DeleteDefault = -1;
@@ -351,24 +353,39 @@ BOOL ExecuteConfigProgram( CSfxStringU& ustrConfigString, LPCWSTR lpwszCurrentFo
 	else
 	{
 		// 'RunProgram' or 'AutoInstall'
-		// A bare file name that exists in the extraction folder is resolved
-		// there: without InstallPath the process directory is not the payload.
+		// A bare executable name that exists in the extraction folder is
+		// resolved there: without InstallPath the process directory is not the
+		// payload. Only the executable token is replaced; arguments stay intact.
 		CSfxStringU strProgram = lpwszValue;
-		if( strProgram.IsEmpty() == false &&
-				strProgram.Find( L'\\' ) < 0 && strProgram.Find( L'/' ) < 0 &&
-				strProgram.Find( L':' ) < 0 && strProgram.Find( L'%' ) < 0 &&
-				strProgram.Find( L'"' ) < 0 && extractPath.IsEmpty() == false )
+		if( ustrDirPrefix.IsEmpty() != false && strProgram.IsEmpty() == false &&
+				extractPath.IsEmpty() == false )
 		{
-			CSfxStringU strCandidate = extractPath;
-			strCandidate += L'\\';
-			strCandidate += strProgram;
-			if( ::GetFileAttributesW( (LPCWSTR)strCandidate ) != (DWORD)-1 )
+			LPCWSTR lpwszProgram = lpwszValue;
+			SKIP_WHITESPACES_W( lpwszProgram );
+			CSfxStringU strFile;
+			LPCWSTR lpwszRest = LoadQuotedString( lpwszProgram, strFile );
+			if( strFile.IsEmpty() == false &&
+					strFile.Find( L'\\' ) < 0 && strFile.Find( L'/' ) < 0 &&
+					strFile.Find( L':' ) < 0 && strFile.Find( L'%' ) < 0 &&
+					strFile.Find( L'"' ) < 0 )
 			{
-				// quote the resolved path: it may contain spaces and
-				// LoadQuotedString would cut it at the first one
-				strProgram = L"\"";
-				strProgram += strCandidate;
-				strProgram += L"\"";
+				CSfxStringU strCandidate = extractPath;
+				strCandidate += L'\\';
+				strCandidate += strFile;
+				if( ::GetFileAttributesW( (LPCWSTR)strCandidate ) != (DWORD)-1 )
+				{
+					// quote the resolved path: it may contain spaces and
+					// LoadQuotedString would cut it at the first one
+					CSfxStringU strResolved = L"\"";
+					strResolved += strCandidate;
+					strResolved += L"\"";
+					if( lpwszRest != NULL && lpwszRest[0] != L'\0' )
+					{
+						strResolved += L' ';
+						strResolved += lpwszRest;
+					}
+					strProgram = strResolved;
+				}
 			}
 		}
 		ustrRunProgram = ustrDirPrefix; ustrRunProgram += strProgram;
@@ -388,6 +405,8 @@ BOOL ExecuteConfigProgram( CSfxStringU& ustrConfigString, LPCWSTR lpwszCurrentFo
 		if( SfxPrepareExecute( nPlatform ) != FALSE )
 		{
 #endif // _SFX_USE_PREFIX_PLATFORM
+			if( pfExecuted != NULL )
+				*pfExecuted = TRUE;
 			if( *cmdline != L'\0' )
 			{
 				fileParams += cmdline;
@@ -470,8 +489,10 @@ BOOL ExecuteBatch( LPCWSTR lpwszKey, LPCWSTR lpwszCurrentFolder, LPCWSTR lpwszBa
 			}
 			break;
 		}
-		ExecuteConfigProgram( CSfxStringU(lpwszValue), lpwszCurrentFolder, false, ustrDirPrefix, cmdline );
-		cmdline = L"";
+		BOOL fExecuted = FALSE;
+		ExecuteConfigProgram( CSfxStringU(lpwszValue), lpwszCurrentFolder, false, ustrDirPrefix, cmdline, &fExecuted );
+		if( fExecuted != FALSE )
+			cmdline = L"";
 		ustrDirPrefix.Empty();
 		nExecuteIndex++;
 	}

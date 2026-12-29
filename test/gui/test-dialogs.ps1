@@ -51,7 +51,7 @@ function New-Sfx {
 
 function Make-Config {
     param([string]$Title, [string[]]$Lines)
-    return ";!@Install@!UTF-8!`r`nTitle=`"$Title`"`r`nGUIMode=`"0`"`r`n" + ($Lines -join "`r`n") + "`r`n;!@InstallEnd@!`r`n"
+    return ";!@Install@!UTF-8!`r`nTitle=`"$Title`"`r`nGUIMode=`"0`"`r`nGUIFlags=`"0`"`r`n" + ($Lines -join "`r`n") + "`r`n;!@InstallEnd@!`r`n"
 }
 
 function Run-Case {

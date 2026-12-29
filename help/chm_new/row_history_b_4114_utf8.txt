@@ -1,0 +1,29 @@
+<TR>
+    <TH class=hist colSpan=2><BR>1.9.0 ОБЛАСТЬ УСТАНОВКИ, WIZARD И LIVEMODE  (сборка 4114) 23.12.2026</TH></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Мастер установки Wizard: модули <tt>7zsd_Wizard.sfx</tt> и <tt>7zsd_Wizard_x64.sfx</tt> (все методы сжатия), цель сборки <tt>Wizard</tt>; <tt>UIStyle</tt> по умолчанию <tt>Classic</tt>, значение <tt>Wizard</tt>/<tt>1</tt> включает мастер; диалоговые модули всегда классические</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр <tt>InstallScope</tt> (<tt>user|machine|all</tt>) — область установки; для <tt>machine</tt>/<tt>all</tt> предварительное повышение прав (UAC) и перезапуск с <tt>-InstallScope=machine -InstallPath="..."</tt>, ключ <tt>-InstallScope=machine</tt> в командной строке</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр <tt>ShowInstallScope="1"</tt> — выбор «Только для меня (имя пользователя)» / «Для всех пользователей» на странице «Папка установки»; пути по умолчанию <tt>%LOCALAPPDATA%\Programs\&lt;Title&gt;</tt> и <tt>%ProgramFiles%\&lt;Title&gt;</tt>, щит UAC на кнопке «Далее», при отмене UAC предупреждение и возврат на страницу; ярлыки и запись в «Панели управления» учитывают область; параметры <tt>InstallScopeTitle</tt> и <tt>InstallScopeText</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Параметр <tt>LiveMode="1"</tt> — локальная копия <tt>DataDir</tt> в <tt>%LOCALAPPDATA%\7zSFX\Live\...</tt> с синхронизацией изменений после выхода; для носителя только для чтения — <tt>%LOCALAPPDATA%\SfxPortable\&lt;имя&gt;\Data</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Диалог пароля: кнопка показа/скрытия пароля («глаз»); страница «Папка установки»: имя текущего пользователя, требуемое и свободное место на диске, обзор с пути в поле, рамка с заголовком, сглаженные радиокнопки</TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Оформление: нативная полоса прокрутки в цвет системной темы в окнах лицензии и просмотра конфигурации; поддержка светлой и тёмной темы</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Исправлено: <tt>Portable="1"</tt> без <tt>DataDir</tt> больше не создаёт папку <tt>Data</tt> рядом с пакетом; одноразовый <tt>Portable="1"</tt> по-прежнему удаляет exe, <tt>PortableApp</tt> сохраняет exe лаунчера и подставляет <tt>Data</tt></TD></TR>
+  <TR>
+    <TD class=hist>+</TD>
+    <TD class=hist>Справка RU/EN: новые параметры области установки и <tt>LiveMode</tt>, обновлены страницы Wizard и портативного профиля</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Версия модулей поднята до 1.9.0.4114; собраны все 14 модулей, обновлены справка и история бета-версии</TD></TR>

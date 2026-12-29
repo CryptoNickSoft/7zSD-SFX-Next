@@ -76,6 +76,8 @@ CSfxCurrentDirectory::CSfxCurrentDirectory( LPCWSTR lpwszNewFolder )
 	if( dwSize != 0 )
 		::GetCurrentDirectory( dwSize, m_strDirectory.GetBuffer( dwSize ) );
 	m_strDirectory.ReleaseBuffer();
+	if( lpwszNewFolder != NULL && lpwszNewFolder[0] != L'\0' )
+		::SetCurrentDirectory( lpwszNewFolder );
 }
 
 CSfxCurrentDirectory::~CSfxCurrentDirectory()
@@ -1154,7 +1156,11 @@ LPCTSTR FetchShortcutSubstring( LPCWSTR src, CSfxStringU& result )
 BOOL CreateShortcut( LPCTSTR lpszShortcutData )
 {
 	int nFolder;
-	if( *lpszShortcutData >= L'0' && *lpszShortcutData <= L'9' )
+
+	BOOL fUserShortcut = ( (lpszShortcutData[1]|0x20) == L'u' ) ? TRUE : FALSE;
+	if( g_fInstallScopeEnabled != false )
+		fUserShortcut = ( g_fInstallMachine != false ) ? FALSE : TRUE;
+if( *lpszShortcutData >= L'0' && *lpszShortcutData <= L'9' )
 		nFolder = StringToLong( lpszShortcutData );
 	else
 	{
@@ -1162,28 +1168,28 @@ BOOL CreateShortcut( LPCTSTR lpszShortcutData )
 		{
 		case 'd':
 			// desktop
-			if( (lpszShortcutData[1]|0x20) == L'u' )
+			if( fUserShortcut != FALSE )
 				nFolder = CSIDL_DESKTOPDIRECTORY;
 			else
 				nFolder = CSIDL_COMMON_DESKTOPDIRECTORY;
 			break;
 		case 's':
 			// "Start" menu
-			if( (lpszShortcutData[1]|0x20) == L'u' )
+			if( fUserShortcut != FALSE )
 				nFolder = CSIDL_STARTMENU;
 			else
 				nFolder = CSIDL_COMMON_STARTMENU;
 			break;
 		case 'p':
 			// "Start"->"Programs"
-			if( (lpszShortcutData[1]|0x20) == L'u' )
+			if( fUserShortcut != FALSE )
 				nFolder = CSIDL_PROGRAMS;
 			else
 				nFolder = CSIDL_COMMON_PROGRAMS;
 			break;
 		case 't':
 			// "Start"->"Startup"
-			if( (lpszShortcutData[1]|0x20) == L'u' )
+			if( fUserShortcut != FALSE )
 				nFolder = CSIDL_STARTUP;
 			else
 				nFolder = CSIDL_COMMON_STARTUP;
@@ -1856,6 +1862,64 @@ COLORREF SfxLinkColor( HWND hwnd )
 		SFX_LINK_HOVER_COLOR : SFX_LINK_COLOR;
 }
 
+CSfxStringU SfxInstallDefaultDir( bool fMachine )
+{
+	CSfxStringU strDir = ( fMachine != false ) ?
+			L"%ProgramFiles%\\" : L"%LOCALAPPDATA%\\Programs\\";
+	if( lpwszTitle != NULL && lpwszTitle[0] != L'\0' )
+		strDir += lpwszTitle;
+	ReplaceVariables( strDir );
+	return strDir;
+}
+
+struct SfxRtfStreamInData { const char* data; size_t size; size_t pos; };
+
+static DWORD CALLBACK SfxRtfStreamInCb( DWORD_PTR dwCookie, LPBYTE pbBuff, LONG cb, LONG* pcb )
+{
+	SfxRtfStreamInData* in = (SfxRtfStreamInData*)dwCookie;
+	if( in == NULL || cb <= 0 ) { if( pcb ) *pcb = 0; return 0; }
+	const size_t remain = in->size - in->pos;
+	const size_t n = remain < (size_t)cb ? remain : (size_t)cb;
+	if( n > 0 ) memcpy( pbBuff, in->data + in->pos, n );
+	in->pos += n;
+	if( pcb ) *pcb = (LONG)n;
+	return 0;
+}
+
+void SfxWizardLoadRtf( HWND hRich, LPCWSTR lpwszText )
+{
+	if( hRich == NULL || lpwszText == NULL )
+		return;
+	// Raw Unicode characters inside RTF (e.g. a project stored as UTF-8)
+	// cannot be passed through the RTF ANSI parser as-is; escape them.
+	CSfxStringU safeRtf;
+	for( LPCWSTR p = lpwszText; *p != L'\0'; ++p )
+	{
+		if( (unsigned)*p < 0x80 )
+		{
+			safeRtf += *p;
+		}
+		else
+		{
+			int v = (int)(unsigned short)*p;
+			if( v > 32767 ) v -= 65536;
+			WCHAR buf[16];
+			wsprintfW( buf, L"\\u%d?", v );
+			safeRtf += buf;
+		}
+	}
+	CSfxStringA utf8Text = SfxUnicodeStringToMultiByte( safeRtf, CP_UTF8 );
+	SfxRtfStreamInData in;
+	in.data = (LPCSTR)utf8Text;
+	in.size = (size_t)utf8Text.Length();
+	in.pos = 0;
+	EDITSTREAM es;
+	::ZeroMemory( &es, sizeof( es ) );
+	es.dwCookie = (DWORD_PTR)&in;
+	es.pfnCallback = SfxRtfStreamInCb;
+	::SendMessageW( hRich, EM_STREAMIN, SF_RTF, (LPARAM)&es );
+}
+
 HWND RecreateAsRichEdit( HWND hwndStatic )
 {
 	char szClassName[64];
@@ -1884,11 +1948,7 @@ HWND RecreateAsRichEdit( HWND hwndStatic )
 	::DestroyWindow( hwndStatic );
 	::SendMessage( hwndRichEdit, EM_SETTEXTMODE, TM_RICHTEXT|TM_MULTICODEPAGE, 0 );
 	::SendMessage( hwndRichEdit, EM_SETBKGNDCOLOR, 0, GetSysColor(COLOR_3DFACE) );
-	SETTEXTEX stex;
-	stex.codepage = CP_UTF8;
-	stex.flags = ST_DEFAULT;
-	CSfxStringA utf8WndText = SfxUnicodeStringToMultiByte( wndText, CP_UTF8 );
-	::SendMessage( hwndRichEdit, EM_SETTEXTEX, (WPARAM)&stex, (LPARAM)((LPCSTR)utf8WndText) );
+	SfxWizardLoadRtf( hwndRichEdit, (LPCWSTR)wndText );
 	WNDPROC pfnOld = (WNDPROC)::SetWindowLongPtrW( hwndRichEdit, GWLP_WNDPROC, (LONG_PTR)SfxLinkWindowProc );
 	::SetWindowLongPtrW( hwndRichEdit, GWLP_USERDATA, (LONG_PTR)pfnOld );
 	return hwndRichEdit;
@@ -2839,8 +2899,8 @@ static BOOL SfxConfigIsKnownParam( LPCWSTR lpwszName )
 		L"PasswordText", L"PasswordWrongText", L"VolumeNameStyle", L"ExecuteOnLoad", L"PreExtract",
 		L"ExtractMaskInclude", L"ExtractMaskExclude", L"Move", L"Copy", L"KillProcess",
 		L"Registry", L"RegistryCleanup", L"RegistryRestore", L"RegistrySave", L"Portable",
-		L"KeepOnError", L"DataDir", L"PortableFallback", L"PortableApp", L"RegistryRestorePersist",
-		L"PortableProfile", L"PortableExclude", L"PathRestore", L"LinkDir", L"RequireAdmin",
+		L"KeepOnError", L"DataDir", L"PortableFallback", L"PortableApp", L"RegistryRestorePersist", L"LiveMode",
+		L"PortableProfile", L"PortableExclude", L"PathRestore", L"LinkDir", L"RequireAdmin", L"InstallScope", L"ShowInstallScope", L"InstallScopeTitle", L"InstallScopeText",
 		L"RequireOS", L"RequireOnline", L"RequireDotNet", L"RequireJava", L"WaitProcess",
 		L"IniWrite", L"SystemRefresh", L"RegistryImport", L"RegistryExport", L"RegistryApply",
 		L"RegistryRestoreScope", L"Env", L"EnvUnset", L"TempDir", L"RegistryDelta", L"LockTimeout",
@@ -2942,6 +3002,8 @@ void SfxConfigValidate()
 	}
 	LPCWSTR lpwszStyle = GetTextConfigValue( CFG_UISTYLE );
 	if( lpwszStyle != NULL && lpwszStyle[0] != L'\0' &&
+			lstrcmpiW( lpwszStyle, L"Wizard" ) != 0 &&
+			lstrcmpiW( lpwszStyle, L"Classic" ) != 0 &&
 			lstrcmpW( lpwszStyle, L"0" ) != 0 && lstrcmpW( lpwszStyle, L"1" ) != 0 )
 	{
 		CSfxStringU line = L"[config] warning: invalid UIStyle value: ";

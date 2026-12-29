@@ -52,15 +52,15 @@ protected:
 	void	SetButtonTimer( int nTimer );
 	void	DisableTimer();
 	virtual INT_PTR	ShowImpl( HWND hwndParent );
-	INT_PTR	ShowNsisPersistent( HWND hwndParent );
+	INT_PTR	ShowWizardPersistent( HWND hwndParent );
 #ifdef _SFX_CLASSIC
 	INT_PTR	ShowClassicModal( HMODULE hInst, LPCDLGTEMPLATE lpTemplate, HWND hwndParent );
 	BOOL	m_fClassicModal;
 	BOOL	m_fClassicModalDone;
 	INT_PTR	m_nClassicModalResult;
 #endif
-	void	NsisPreparePageReuse();
-	void	NsisCleanupPage();
+	void	WizardPreparePageReuse();
+	void	WizardCleanupPage();
 	void	ResizeAndPositionButton( int nButtonID, LPCWSTR lpwszText );
 	void	SetDialogPos();
 	void	DisableXPStyles();
@@ -103,34 +103,35 @@ protected:
 	UINT	m_uDlgResourceId;
 	void	ApplyModernFont();
 	void	ApplyRoundedCorners();
-	BOOL	SfxUiIsNsis() const { return m_fNsisUi; }
-	int		NsisScale( int n ) const { return ::MulDiv( n, m_nDpi, 96 ); }
-	int		NsisHeaderH() const { return NsisScale( 56 ); }
-	int		NsisFooterH() const { return NsisScale( 48 ); }
-	int		NsisPadX() const { return NsisScale( 20 ); }
-	int		NsisPadTop() const { return NsisScale( 16 ); }
-	int		NsisPadBottom() const { return NsisScale( 16 ); }
-	int		NsisMinWidth() const { return NsisScale( m_fNsisFixedPage != FALSE ? 487 : 480 ); }
-	int		NsisPageHeight() const { return NsisScale( 354 ); }
-	int		NsisMinBodyH() const { return NsisScale( 120 ); }
-	int		NsisMeasureText( LPCWSTR lpwszText, LPRECT lpRect, HFONT hFont, int nWidth );
-	void	NsisPaint( HDC hdc );
-	void	NsisPositionControls( int nButton1width, int nButton2width, int nButtonsWidth, int nButtonsHeight );
-	void	NsisFinishSize( int nBodyH );
-	HWND	NsisEnsureControl( int nID, LPCWSTR lpszClass, DWORD dwStyle, DWORD dwExStyle = 0 );
-	void	NsisApplyButtonStyles();
-	void	NsisSetNextButtonText();
-	BOOL	m_fNsisUi;
-	BOOL	m_fAllowNsisUi;
-	BOOL	m_fNsisFixedPage;
-	BOOL	m_fNsisNextButton;
-	BOOL	m_fNsisWizardPage;
-	BOOL	m_fNsisPersistentPage;
-	BOOL	m_fNsisDestroyOnEnd;
-	BOOL	m_fNsisShowBack;
-	BOOL	m_fNsisDirectoryPage;
-	INT_PTR	m_nNsisPageResult;
-	HFONT	m_hNsisTitleFont;
+	BOOL	SfxUiIsWizard() const { return m_fWizardUi; }
+	int		WizardScale( int n ) const { return ::MulDiv( n, m_nDpi, 96 ); }
+	int		WizardHeaderH() const { return WizardScale( 56 ); }
+	int		WizardFooterH() const { return WizardScale( 48 ); }
+	int		WizardPadX() const { return WizardScale( 20 ); }
+	int		WizardPadTop() const { return WizardScale( 16 ); }
+	int		WizardPadBottom() const { return WizardScale( 16 ); }
+	int		WizardMinWidth() const { return WizardScale( m_fWizardFixedPage != FALSE ? 487 : 480 ); }
+	int		WizardPageHeight() const { return WizardScale( 354 ); }
+	int		WizardMinBodyH() const { return WizardScale( 120 ); }
+	int		WizardMeasureText( LPCWSTR lpwszText, LPRECT lpRect, HFONT hFont, int nWidth );
+	void	WizardPaint( HDC hdc );
+	virtual void	WizardPaintExtra( HDC ) {};
+	void	WizardPositionControls( int nButton1width, int nButton2width, int nButtonsWidth, int nButtonsHeight );
+	void	WizardFinishSize( int nBodyH );
+	HWND	WizardEnsureControl( int nID, LPCWSTR lpszClass, DWORD dwStyle, DWORD dwExStyle = 0 );
+	void	WizardApplyButtonStyles();
+	void	WizardSetNextButtonText();
+	BOOL	m_fWizardUi;
+	BOOL	m_fAllowWizardUi;
+	BOOL	m_fWizardFixedPage;
+	BOOL	m_fWizardNextButton;
+	BOOL	m_fWizardWizardPage;
+	BOOL	m_fWizardPersistentPage;
+	BOOL	m_fWizardDestroyOnEnd;
+	BOOL	m_fWizardShowBack;
+	BOOL	m_fWizardDirectoryPage;
+	INT_PTR	m_nWizardPageResult;
+	HFONT	m_hWizardTitleFont;
 	int		m_nDpi;
 // Def button timer
 	CSfxStringU	m_strDefButtonText;
@@ -157,7 +158,7 @@ protected:
 class CSfxDialog_BeginPromptClassic : public CSfxDialog
 {
 public:
-	CSfxDialog_BeginPromptClassic() { m_uDlgResourceId = IDD_BEGINPROMT_CLASSIC; m_fNsisNextButton = TRUE; };
+	CSfxDialog_BeginPromptClassic() { m_uDlgResourceId = IDD_BEGINPROMT_CLASSIC; m_fWizardNextButton = TRUE; };
 #ifdef _SFX_USE_BEGINPROMPTTIMEOUT
 protected:
 	virtual BOOL	OnInitDialog();
@@ -167,24 +168,26 @@ protected:
 class CSfxDialog_ExtractPath : public CSfxDialog
 {
 public:
-	CSfxDialog_ExtractPath() { m_uDlgResourceId = IDD_EXTRACTPATH; m_fNsisNextButton = TRUE; m_fNsisDirectoryPage = TRUE; };
+	CSfxDialog_ExtractPath() { m_uDlgResourceId = IDD_EXTRACTPATH; m_fWizardNextButton = TRUE; m_fWizardDirectoryPage = TRUE; };
 protected:
 	void			SetPathText();
 	virtual BOOL	OnInitDialog();
 	virtual void	ResizeAndPosition();
 	virtual void	CalculateDialogSize();
 	virtual void	OnCommand( int nControlID );
+	virtual void	WizardPaintExtra( HDC hdc );
 	void			BrowseExtractPath();
 	static INT_PTR CALLBACK ButtonIconProc( HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam );
 	HICON	m_hBrowseIcon;
 	WNDPROC	m_pfnOldButtonProc;
 	int		m_nBrowseButtonSize;
+	RECT	m_rcGroup;
 };
 
 class CSfxDialog_BeginPromptWithExtractPath : public CSfxDialog_ExtractPath
 {
 public:
-	CSfxDialog_BeginPromptWithExtractPath() { m_uDlgResourceId = IDD_BEGINPROMT_EXTRACTPATH; m_fNsisNextButton = TRUE; m_fNsisDirectoryPage = FALSE; };
+	CSfxDialog_BeginPromptWithExtractPath() { m_uDlgResourceId = IDD_BEGINPROMT_EXTRACTPATH; m_fWizardNextButton = TRUE; m_fWizardDirectoryPage = FALSE; };
 protected:
 	virtual BOOL	OnInitDialog();
 	virtual void	ResizeAndPosition();
@@ -227,7 +230,7 @@ class CSfxDialog_FinishMessage : public CSfxDialog_WithoutCancelPrompt
 public:
 	CSfxDialog_FinishMessage() { m_uDlgResourceId = IDD_FINISHMESSAGE; m_fRunOnFinish = FALSE; m_fRunOnFinishChecked = FALSE;
 		m_fReadMe = FALSE; m_fReadMeChecked = FALSE; m_fReboot = FALSE; m_fRebootChecked = FALSE;
-		m_fVisitSite = FALSE; m_fVisitSiteChecked = FALSE; m_fVisitSiteRequired = FALSE; m_fNsisDestroyOnEnd = TRUE; };
+		m_fVisitSite = FALSE; m_fVisitSiteChecked = FALSE; m_fVisitSiteRequired = FALSE; m_fWizardDestroyOnEnd = TRUE; };
 	BOOL IsRunOnFinishChecked() const { return m_fRunOnFinishChecked; };
 	BOOL IsReadMeChecked() const { return m_fReadMeChecked; };
 	BOOL IsRebootChecked() const { return m_fRebootChecked; };
@@ -252,7 +255,7 @@ protected:
 class CSfxDialog_Components : public CSfxDialog
 {
 public:
-	CSfxDialog_Components() { m_uDlgResourceId = 0; m_fNsisNextButton = TRUE; m_nCount = 0; };
+	CSfxDialog_Components() { m_uDlgResourceId = 0; m_fWizardNextButton = TRUE; m_nCount = 0; };
 protected:
 	virtual BOOL OnInitDialog();
 	virtual void OnCommand( int nControlID );
@@ -270,9 +273,9 @@ class CSfxDialog_Language : public CSfxDialog
 {
 public:
 #ifdef _SFX_CLASSIC
-	CSfxDialog_Language() { m_uDlgResourceId = IDD_LANGUAGE; m_fNsisNextButton = TRUE; m_nCount = 0; m_dwSelected = 0; };
+	CSfxDialog_Language() { m_uDlgResourceId = IDD_LANGUAGE; m_fWizardNextButton = TRUE; m_nCount = 0; m_dwSelected = 0; };
 #else
-	CSfxDialog_Language() { m_uDlgResourceId = 0; m_fNsisNextButton = TRUE; m_nCount = 0; m_dwSelected = 0; };
+	CSfxDialog_Language() { m_uDlgResourceId = 0; m_fWizardNextButton = TRUE; m_nCount = 0; m_dwSelected = 0; };
 #endif
 	DWORD GetSelectedLanguage() const { return m_dwSelected; };
 protected:
@@ -289,11 +292,23 @@ protected:
 class CSfxDialog_StartMenu : public CSfxDialog
 {
 public:
-	CSfxDialog_StartMenu() { m_uDlgResourceId = 0; m_fNsisNextButton = TRUE; m_fNsisDirectoryPage = FALSE; };
+	CSfxDialog_StartMenu() { m_uDlgResourceId = 0; m_fWizardNextButton = TRUE; m_fWizardDirectoryPage = FALSE; };
 protected:
 	virtual BOOL OnInitDialog();
 	virtual void OnCommand( int nControlID );
 	virtual void OnOK();
+	virtual void CalculateDialogSize();
+	virtual void ResizeAndPosition();
+};
+
+class CSfxDialog_InstallScope : public CSfxDialog
+{
+public:
+	CSfxDialog_InstallScope() { m_uDlgResourceId = 0; m_fWizardNextButton = TRUE; m_fWizardDirectoryPage = FALSE; };
+protected:
+	virtual BOOL OnInitDialog();
+	virtual void OnOK();
+	virtual void OnCommand( int nControlID );
 	virtual void CalculateDialogSize();
 	virtual void ResizeAndPosition();
 };
@@ -302,12 +317,14 @@ protected:
 BOOL SfxComponentsDialog( LPCWSTR lpwszTitle, LPCWSTR lpwszText );
 BOOL SfxLanguageDialog( LPCWSTR lpwszTitle, LPCWSTR lpwszText );
 BOOL SfxStartMenuDialog( LPCWSTR lpwszTitle, LPCWSTR lpwszText );
+
+BOOL SfxInstallScopeDialog( LPCWSTR lpwszTitle, LPCWSTR lpwszText );
 BOOL SfxConfirmDialog( LPCWSTR lpwszText );
 
 class CSfxDialog_Confirm : public CSfxDialog_WithoutCancelPrompt
 {
 public:
-	CSfxDialog_Confirm() { m_fNsisFixedPage = FALSE; m_fNsisWizardPage = FALSE; };
+	CSfxDialog_Confirm() { m_fWizardFixedPage = FALSE; m_fWizardWizardPage = FALSE; };
 };
 
 class CSfxDialog_License : public CSfxDialog
@@ -339,7 +356,7 @@ BOOL SfxContentsDialog();
 class CSfxDialog_CancelPrompt : public CSfxDialog_WithoutCancelPrompt
 {
 public:
-	CSfxDialog_CancelPrompt() { m_fNsisFixedPage = FALSE; m_fNsisWizardPage = FALSE; };
+	CSfxDialog_CancelPrompt() { m_fWizardFixedPage = FALSE; m_fWizardWizardPage = FALSE; };
 	BOOL IsCancel( CSfxDialog * pParent );
 protected:
 	virtual BOOL OnInitDialog();
@@ -348,7 +365,7 @@ protected:
 class CSfxDialog_Error : public CSfxDialog_WithoutCancelPrompt
 {
 public:
-	CSfxDialog_Error() { m_fNsisFixedPage = TRUE; m_fNsisWizardPage = FALSE; };
+	CSfxDialog_Error() { m_fWizardFixedPage = TRUE; m_fWizardWizardPage = FALSE; };
 protected:
 	virtual BOOL OnInitDialog();
 };
@@ -357,7 +374,7 @@ protected:
 class CSfxDialog_Warning : public CSfxDialog_WithoutCancelPrompt
 {
 public:
-	CSfxDialog_Warning() { m_fNsisFixedPage = FALSE; m_fNsisWizardPage = FALSE; };
+	CSfxDialog_Warning() { m_fWizardFixedPage = FALSE; m_fWizardWizardPage = FALSE; };
 protected:
 	virtual BOOL OnInitDialog();
 };
@@ -366,7 +383,7 @@ protected:
 class CSfxDialog_HelpText : public CSfxDialog_WithoutCancelPrompt
 {
 public:
-	CSfxDialog_HelpText() { m_uDlgResourceId = IDD_HELPTEXT; m_fNsisWizardPage = FALSE; };
+	CSfxDialog_HelpText() { m_uDlgResourceId = IDD_HELPTEXT; m_fWizardWizardPage = FALSE; };
 private:
 	int dummy;
 };
@@ -374,7 +391,7 @@ private:
 class CSfxDialog_Version: public CSfxDialog_WithoutCancelPrompt
 {
 public:
-	CSfxDialog_Version() { m_fAllowNsisUi = FALSE; m_fNsisWizardPage = FALSE; };
+	CSfxDialog_Version() { m_fAllowWizardUi = FALSE; m_fWizardWizardPage = FALSE; };
 protected:
 	virtual BOOL	OnInitDialog();
 	virtual void	CalculateDialogSize();
@@ -384,7 +401,7 @@ protected:
 class CSfxDialog_ConfigView: public CSfxDialog_WithoutCancelPrompt
 {
 public:
-	CSfxDialog_ConfigView() { m_fAllowNsisUi = FALSE; m_fNsisWizardPage = FALSE; m_hEdit = NULL; m_hEditFont = NULL; m_hScrollV = NULL; m_hScrollH = NULL; m_pOldEditProc = NULL; };
+	CSfxDialog_ConfigView() { m_fAllowWizardUi = FALSE; m_fWizardWizardPage = FALSE; m_hEdit = NULL; m_hEditFont = NULL; m_hScrollV = NULL; m_hScrollH = NULL; m_pOldEditProc = NULL; };
 	INT_PTR ShowConfig( LPCWSTR lpwszCaption, const CSfxStringU &strText );
 protected:
 	virtual BOOL	OnInitDialog();
@@ -407,14 +424,23 @@ protected:
 	class CSfxDialog_Password: public CSfxDialog_ExtractPath
 	{
 	public:
-		CSfxDialog_Password() { m_uDlgResourceId = IDD_PASSWORD; m_fNsisDirectoryPage = FALSE; };
+		CSfxDialog_Password() { m_uDlgResourceId = IDD_PASSWORD; m_fWizardDirectoryPage = FALSE;
+				m_fPasswordShown = FALSE; m_wchPasswordChar = 0; };
 		LPCWSTR GetPassword() { return m_strPassword; }
 	protected:
 		virtual BOOL	OnInitDialog();
 		virtual void	OnCommand( int nControlID );
 		virtual void	OnOK();
+		virtual void	ResizeAndPosition();
+		void			InitPasswordReveal();
+		void			PositionPasswordReveal();
+		void			PositionPasswordText();
+		void			TogglePasswordReveal();
 	private:
 		CSfxStringU		m_strPassword;
+		CSfxStringU		m_strPasswordPrompt;
+		BOOL			m_fPasswordShown;
+		WCHAR			m_wchPasswordChar;
 	};
 #endif // SFX_CRYPTO
 
@@ -426,7 +452,7 @@ protected:
 	class CSfxDialog_SfxApiPrepare : public CSfxDialog
 	{
 	public:
-		CSfxDialog_SfxApiPrepare() { m_uDlgResourceId = IDD_SFXAPI_PREPARE; m_fAllowNsisUi = FALSE; m_fNsisWizardPage = FALSE; };
+		CSfxDialog_SfxApiPrepare() { m_uDlgResourceId = IDD_SFXAPI_PREPARE; m_fAllowWizardUi = FALSE; m_fWizardWizardPage = FALSE; };
 		void Show();
 		void Hide();
 	protected:

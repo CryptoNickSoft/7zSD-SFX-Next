@@ -5,7 +5,7 @@ parameters.html	Configuration Parameters
 prefixes.html	Command Prefixes
 switches.html	Command Line Switches
 loader.html	Loader Mode
-nsis.html	NSIS Module
+wizard.html	Wizard Module
 screens.html	Installer Screens
 uninstall.html	Uninstaller
 examples.html	Usage Examples

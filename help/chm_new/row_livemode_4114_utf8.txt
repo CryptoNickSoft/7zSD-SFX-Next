@@ -1,0 +1,3 @@
+  <TR id=LiveMode>
+    <TD class=main><P><B><TT>LiveMode</TT>="1"</B></P></TD>
+    <TD class=main><P>Работа с <TT>DataDir</TT> через локальную копию: данные копируются в <TT>%LOCALAPPDATA%\7zSFX\Live\&lt;имя&gt;_&lt;pid&gt;\Data</TT>, после выхода изменения синхронизируются обратно. Если носитель только для чтения, рабочие данные размещаются в <TT>%LOCALAPPDATA%\SfxPortable\&lt;имя&gt;\Data</TT>. Требует заданного <TT>DataDir</TT>.</P></TD></TR>

@@ -1,0 +1,12 @@
+<TR id="InstallScope">
+    <TD class="main"><P><B><tt>InstallScope</tt>=&quot;user|machine|all&quot;</B></P></TD>
+    <TD class="main"><P>Default installation scope: <tt>user</tt> - the current user only, <tt>machine</tt> or <tt>all</tt> - all users. For <tt>machine</tt>/<tt>all</tt> the module requests elevation (UAC) in advance and restarts with <tt>-InstallScope=machine -InstallPath="..."</tt>; cancelling UAC stops the installation. The <tt>-InstallScope=machine</tt> command line switch is supported.</P></TD></TR>
+<TR id="ShowInstallScope">
+    <TD class="main"><P><B><tt>ShowInstallScope</tt>=&quot;1&quot;</B></P></TD>
+    <TD class="main"><P>Shows the installation scope choice on the Destination Folder page: &quot;Only for me (user name)&quot; and &quot;For all users (requires administrator rights)&quot;. Default paths are <tt>%LOCALAPPDATA%\Programs\&lt;Title&gt;</tt> and <tt>%ProgramFiles%\&lt;Title&gt;</tt>; the Next button gets a UAC shield, and a cancelled UAC prompt shows a warning and returns to the page. Shortcuts, the uninstall shortcut and the Control Panel entry follow the selected scope.</P></TD></TR>
+<TR id="InstallScopeTitle">
+    <TD class="main"><P><B><tt>InstallScopeTitle</tt></B></P></TD>
+    <TD class="main"><P>Title of the installation scope dialog (accepted by the configuration; the wizard page uses the Destination Folder title).</P></TD></TR>
+<TR id="InstallScopeText">
+    <TD class="main"><P><B><tt>InstallScopeText</tt></B></P></TD>
+    <TD class="main"><P>Explanatory text of the installation scope dialog (accepted by the configuration; the wizard page uses the built-in language strings).</P></TD></TR>

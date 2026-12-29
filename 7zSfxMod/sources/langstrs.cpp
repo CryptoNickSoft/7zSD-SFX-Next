@@ -215,5 +215,31 @@ LANGSTRING SfxLangStrings[] = {
 								"Создать папку в меню «Пуск»", NULL },
 	{ STR_VISIT_SITE,		"Visit the author's website",
 								"Посетить сайт автора", NULL },
+	{ STR_INSTALLSCOPE_TITLE,	"Installation scope",
+								"Область установки", NULL },
+	{ STR_INSTALLSCOPE_TEXT,	"Choose who will be able to use the program:",
+								"Выберите, для кого установить программу:", NULL },
+	{ STR_INSTALLSCOPE_USER,	"Only for me (current user)",
+								"Только для меня (текущий пользователь)", NULL },
+	{ STR_INSTALLSCOPE_ALL,		"For all users (requires administrator rights)",
+								"Для всех пользователей (требуются права администратора)", NULL },
+	{ STR_DISK_REQUIRED,		"Required on disk:",
+								"Требуется на диске:", NULL },
+	{ STR_DISK_AVAILABLE,		"Available on disk:",
+								"Доступно на диске:", NULL },
+	{ STR_UNIT_KB,				"KB",
+								"КБ", NULL },
+	{ STR_UNIT_MB,				"MB",
+								"МБ", NULL },
+	{ STR_UNIT_GB,				"GB",
+								"ГБ", NULL },
+	{ STR_UNIT_B,				"bytes",
+								"байт", NULL },
+	{ STR_ELEVATION_CANCELLED,	"Installing for all users requires administrator rights.\n"
+								"Elevation was cancelled.\n"
+								"Choose \"Only for me\" or close the installer.",
+								"При установке для всех пользователей требуются права администратора.\n"
+								"Запуск от имени администратора был отменён.\n"
+								"Выберите «Только для меня» или закройте установщик.", NULL },
 	{ 0, "", "", NULL }
 };

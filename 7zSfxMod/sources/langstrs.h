@@ -125,6 +125,18 @@
 #define STR_STARTMENU_CREATE	63
 #define STR_VISIT_SITE			64
 
+#define STR_INSTALLSCOPE_TITLE	65
+#define STR_INSTALLSCOPE_TEXT	66
+#define STR_INSTALLSCOPE_USER	67
+#define STR_INSTALLSCOPE_ALL	68
+#define STR_DISK_REQUIRED		69
+#define STR_DISK_AVAILABLE	70
+#define STR_UNIT_KB			71
+#define STR_UNIT_MB			72
+#define STR_UNIT_GB			73
+#define STR_UNIT_B			74
+#define STR_ELEVATION_CANCELLED	75
+
 LPCWSTR GetLanguageString( UINT id );
 void FreeLanguageStrings();
 

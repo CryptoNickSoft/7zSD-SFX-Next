@@ -584,7 +584,7 @@ static bool SfxIsElevated()
 	return ok != FALSE && elevation.TokenIsElevated != 0;
 }
 
-static void SfxRelaunchElevated()
+BOOL SfxRelaunchElevatedExtra( LPCWSTR lpwszExtraParams )
 {
 	LPCWSTR p = ::GetCommandLineW();
 	if( *p == L'"' )
@@ -599,23 +599,37 @@ static void SfxRelaunchElevated()
 	}
 	while( *p == L' ' ) p++;
 
+	CSfxStringU strParams = p;
+	if( lpwszExtraParams != NULL && lpwszExtraParams[0] != L'\0' )
+	{
+		if( strParams.IsEmpty() == false && strParams[ strParams.Len() - 1 ] != L' ' )
+			strParams += L' ';
+		strParams += lpwszExtraParams;
+	}
+
 	SHELLEXECUTEINFOW sei;
 	::ZeroMemory( &sei, sizeof(sei) );
 	sei.cbSize = sizeof(sei);
 	sei.fMask = SEE_MASK_NOCLOSEPROCESS;
 	sei.lpVerb = L"runas";
 	sei.lpFile = (LPCWSTR)strModulePathName;
-	sei.lpParameters = p;
+	sei.lpParameters = (LPCWSTR)strParams;
 	sei.nShow = SW_SHOWNORMAL;
 	if( ::ShellExecuteExW( &sei ) != FALSE )
 	{
 		SfxLogAppend( L"[require] admin: elevated copy started" );
 		if( sei.hProcess != NULL )
 			::CloseHandle( sei.hProcess );
+		gSfxExitRequested = true;
+		return TRUE;
 	}
-	else
-		SfxLogAppend( L"[require] admin: elevation was cancelled" );
-	gSfxExitRequested = true;
+	SfxLogAppend( L"[require] admin: elevation was cancelled" );
+	return FALSE;
+}
+
+static void SfxRelaunchElevated()
+{
+	SfxRelaunchElevatedExtra( NULL );
 }
 
 typedef LONG (WINAPI * SFX_RTLGETVERSION)( OSVERSIONINFOW * );
@@ -692,7 +706,18 @@ BOOL SfxEnvHasInternet() { return SfxHasInternet() != false ? TRUE : FALSE; }
 int SfxApplyRequirements()
 {
 	LPCWSTR lpwszValue = NULL;
-	if( ( lpwszValue = GetTextConfigValue( CFG_REQUIREADMIN ) ) != NULL && lpwszValue[0] == L'1' )
+
+	if( ( lpwszValue = GetTextConfigValue( CFG_INSTALLSCOPE ) ) != NULL &&
+			( lstrcmpiW( lpwszValue, L"machine" ) == 0 || lstrcmpiW( lpwszValue, L"all" ) == 0 ) )
+	{
+		if( SfxIsElevated() == false )
+		{
+			SfxRelaunchElevated();
+			return ERRC_NONE;
+		}
+		SfxLogAppend( L"[require] install scope: machine" );
+	}
+if( ( lpwszValue = GetTextConfigValue( CFG_REQUIREADMIN ) ) != NULL && lpwszValue[0] == L'1' )
 	{
 		if( SfxIsElevated() == false )
 		{
@@ -1336,6 +1361,216 @@ void SfxReleasePortableLock()
 	}
 }
 
+/*---------------------------------------------------------------------------*/
+// LiveMode= : work on a local copy of DataDir, sync the changes back on exit
+/*---------------------------------------------------------------------------*/
+static bool gLiveModeActive = false;
+static CSfxStringU gLiveOrigDataDir;
+static CSfxStringU gLiveWorkDir;
+static CSfxStringU gLiveWorkRoot;
+static CObjectVector<CSfxStringU> gLiveBaseline;
+
+static bool SfxLiveSkipped( const CSfxStringU & rel )
+{
+	return lstrcmpiW( (LPCWSTR)rel, L"settings\\.lock" ) == 0;
+}
+
+static void SfxLiveMirror( LPCWSTR lpwszSrc, LPCWSTR lpwszDst, LPCWSTR lpwszRel,
+		CObjectVector<CSfxStringU> * pBaseline, int & nFailures )
+{
+	CreateFolderTreeQuiet( lpwszDst );
+	CSfxStringU mask = lpwszSrc;
+	mask += L"\\*";
+	WIN32_FIND_DATAW fd;
+	HANDLE hFind = ::FindFirstFileW( (LPCWSTR)mask, &fd );
+	if( hFind == INVALID_HANDLE_VALUE )
+		return;
+	do
+	{
+		if( lstrcmpW( fd.cFileName, L"." ) == 0 || lstrcmpW( fd.cFileName, L".." ) == 0 )
+			continue;
+		if( ( fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT ) != 0 )
+			continue;
+		CSfxStringU rel = ( lpwszRel != NULL && lpwszRel[ 0 ] != L'\0' ) ? lpwszRel : L"";
+		if( rel.IsEmpty() == false )
+			rel += L'\\';
+		rel += fd.cFileName;
+		if( SfxLiveSkipped( rel ) != false )
+			continue;
+		CSfxStringU src = lpwszSrc;
+		src += L'\\';
+		src += fd.cFileName;
+		CSfxStringU dst = lpwszDst;
+		dst += L'\\';
+		dst += fd.cFileName;
+		if( ( fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY ) != 0 )
+		{
+			SfxLiveMirror( (LPCWSTR)src, (LPCWSTR)dst, (LPCWSTR)rel, pBaseline, nFailures );
+			continue;
+		}
+		DWORD dwAttr = ::GetFileAttributesW( (LPCWSTR)dst );
+		if( dwAttr != (DWORD)-1 && ( dwAttr & FILE_ATTRIBUTE_READONLY ) != 0 )
+			::SetFileAttributesW( (LPCWSTR)dst, FILE_ATTRIBUTE_NORMAL );
+		if( ::CopyFileW( (LPCWSTR)src, (LPCWSTR)dst, FALSE ) == FALSE )
+		{
+			nFailures++;
+			continue;
+		}
+		if( pBaseline != NULL )
+			pBaseline->Add( rel );
+	}
+	while( ::FindNextFileW( hFind, &fd ) != FALSE );
+	::FindClose( hFind );
+}
+
+static CSfxStringU SfxLivePackageName()
+{
+	CSfxStringU name = SfxLeafName( (LPCWSTR)strModulePathName );
+	int nDot = name.ReverseFind( L'.' );
+	if( nDot > 0 )
+		name.ReleaseBuffer( nDot );
+	if( name.IsEmpty() != false )
+		name = L"SfxPackage";
+	return name;
+}
+
+static bool SfxLiveEnvDir( LPCWSTR lpwszVar, CSfxStringU & out )
+{
+	WCHAR * psz = NULL;
+	size_t nLen = 0;
+	if( _wdupenv_s( &psz, &nLen, lpwszVar ) != 0 || psz == NULL )
+		return false;
+	if( psz[ 0 ] == L'\0' )
+	{
+		free( psz );
+		return false;
+	}
+	out = psz;
+	free( psz );
+	return true;
+}
+
+void SfxLiveModeBegin()
+{
+	gLiveModeActive = false;
+	gLiveBaseline.Clear();
+	LPCWSTR lpwszLive = GetTextConfigValue( CFG_LIVEMODE );
+	if( lpwszLive == NULL || lpwszLive[ 0 ] != L'1' )
+		return;
+	if( strDataDir.IsEmpty() != false )
+		return;
+	CSfxStringU name = SfxLivePackageName();
+	CSfxStringU orig = strDataDir;
+	CreateFolderTreeQuiet( (LPCWSTR)orig );
+	if( SfxDirWritable( (LPCWSTR)orig ) == false )
+	{
+		CSfxStringU base;
+		if( SfxLiveEnvDir( L"LOCALAPPDATA", base ) == false &&
+				SfxLiveEnvDir( L"TEMP", base ) == false )
+		{
+			SfxLogAppend( L"[live] no local folder for the working copy" );
+			return;
+		}
+		CSfxStringU fallback = base;
+		fallback += L"\\SfxPortable\\";
+		fallback += name;
+		fallback += L"\\Data";
+		if( CreateFolderTreeQuiet( (LPCWSTR)fallback ) == FALSE )
+		{
+			SfxLogAppend( L"[live] local fallback is not writable" );
+			return;
+		}
+		SfxMakeLongPath( fallback );
+		orig = fallback;
+		CSfxStringU line = L"[live] DataDir is read-only, using ";
+		line += orig;
+		SfxLogAppend( line );
+	}
+	CSfxStringU base;
+	if( SfxLiveEnvDir( L"LOCALAPPDATA", base ) == false &&
+			SfxLiveEnvDir( L"TEMP", base ) == false )
+	{
+		SfxLogAppend( L"[live] no local folder for the working copy" );
+		return;
+	}
+	CSfxStringU workRoot = base;
+	workRoot += L"\\7zSFX\\Live\\";
+	workRoot += name;
+	workRoot += L"_";
+	WCHAR wszPid[ 32 ];
+	wsprintfW( wszPid, L"%u", (unsigned)::GetCurrentProcessId() );
+	workRoot += wszPid;
+	CSfxStringU work = workRoot;
+	work += L"\\Data";
+	if( CreateFolderTreeQuiet( (LPCWSTR)work ) == FALSE )
+	{
+		SfxLogAppend( L"[live] cannot create the working copy" );
+		return;
+	}
+	SfxMakeLongPath( workRoot );
+	SfxMakeLongPath( work );
+	int nFailures = 0;
+	SfxLiveMirror( (LPCWSTR)orig, (LPCWSTR)work, L"", &gLiveBaseline, nFailures );
+	gLiveOrigDataDir = orig;
+	gLiveWorkDir = work;
+	gLiveWorkRoot = workRoot;
+	gLiveModeActive = true;
+	strDataDir = work;
+	CSfxStringU line = L"[live] DataDir -> ";
+	line += work;
+	SfxLogAppend( line );
+	if( nFailures > 0 )
+	{
+		WCHAR wszNum[ 64 ];
+		wsprintfW( wszNum, L"[live] %d file(s) were not copied to the working folder", nFailures );
+		SfxLogAppend( wszNum );
+	}
+}
+
+void SfxLiveModeEnd()
+{
+	if( gLiveModeActive == false )
+		return;
+	gLiveModeActive = false;
+	int nFailures = 0;
+	CreateFolderTreeQuiet( (LPCWSTR)gLiveOrigDataDir );
+	SfxLiveMirror( (LPCWSTR)gLiveWorkDir, (LPCWSTR)gLiveOrigDataDir, L"", NULL, nFailures );
+	for( int i = 0; i < (int)gLiveBaseline.Size(); i++ )
+	{
+		CSfxStringU wf = gLiveWorkDir;
+		wf += L'\\';
+		wf += gLiveBaseline[ i ];
+		if( ::GetFileAttributesW( (LPCWSTR)wf ) != (DWORD)-1 )
+			continue;
+		CSfxStringU of = gLiveOrigDataDir;
+		of += L'\\';
+		of += gLiveBaseline[ i ];
+		DWORD attr = ::GetFileAttributesW( (LPCWSTR)of );
+		if( attr != (DWORD)-1 )
+		{
+			if( ( attr & FILE_ATTRIBUTE_READONLY ) != 0 )
+				::SetFileAttributesW( (LPCWSTR)of, FILE_ATTRIBUTE_NORMAL );
+			::DeleteFileW( (LPCWSTR)of );
+		}
+	}
+	if( nFailures == 0 )
+	{
+		SfxDeletePathTree( (LPCWSTR)gLiveWorkRoot );
+		SfxLogAppend( L"[live] changes saved back" );
+	}
+	else
+	{
+		WCHAR wszNum[ 64 ];
+		wsprintfW( wszNum, L"[live] %d file(s) failed to save; working copy kept", nFailures );
+		SfxLogAppend( wszNum );
+	}
+	gLiveBaseline.Clear();
+	strDataDir = gLiveOrigDataDir;
+	gLiveOrigDataDir.Empty();
+	gLiveWorkDir.Empty();
+	gLiveWorkRoot.Empty();
+}
+
 static void SfxEnvLog( LPCWSTR lpwszName, bool fOk )
 {
 	CSfxStringU line = ( fOk != false ) ? L"[env] set " : L"[env] FAILED ";
@@ -1599,7 +1834,8 @@ static CSfxStringU SfxUninstRegisterPanel( const CSfxStringU & dir,
 	if( lpwszValue != NULL && lpwszValue[ 0 ] == L'0' )
 		return CSfxStringU();
 
-	bool fAdmin = SfxIsElevated();
+	bool fAdmin = ( g_fInstallScopeEnabled != false ) ?
+			( g_fInstallMachine != false ) : ( SfxIsElevated() != false );
 	CSfxStringU keyName = SfxUninstKeyName();
 	CSfxStringU sub = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\";
 	sub += keyName;
@@ -1745,7 +1981,7 @@ int SfxUninstallPrepare()
 	line += dir;
 	SfxUninstLine( out, line );
 	line = L"Admin=";
-	line += ( SfxIsElevated() != false ) ? L"1" : L"0";
+	line += ( ( g_fInstallScopeEnabled != false ) ? ( g_fInstallMachine != false ) : ( SfxIsElevated() != false ) ) ? L"1" : L"0";
 	SfxUninstLine( out, line );
 #ifdef _SFX_USE_BEGINPROMPTTIMEOUT
 	lpwszValue = GetTextConfigValue( CFG_BEGINPROMPTTIMEOUT );

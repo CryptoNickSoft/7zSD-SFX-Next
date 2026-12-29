@@ -28,7 +28,7 @@ W1251 (Join-Path $w "portable.html") (FixCharset (U8 "portable_page_utf8.html"))
 W1251 (Join-Path $w "porting.html") (FixCharset (U8 "porting_page_utf8.html"))
 W1251 (Join-Path $w "uninstall.html") (FixCharset (U8 "uninstall_page_utf8.html"))
 W1251 (Join-Path $w "screens.html") (FixCharset (U8 "screens_page_utf8.html"))
-W1251 (Join-Path $w "nsis.html") (FixCharset (U8 "nsis_page_utf8.html"))
+W1251 (Join-Path $w "wizard.html") (FixCharset (U8 "wizard_page_utf8.html"))
 
 $p = Join-Path $w "parameters.html"
 $t = R1251 $p
@@ -57,7 +57,7 @@ $note = U8 "row_extractmask_note_utf8.txt"
 if ($t.IndexOf("<TR><TD class=main colSpan=2>") -lt 0) { }
 $t = $t.Insert($mi, $note + "`r`n")
 
-# NSIS module and build 4111 parameters
+# Wizard module and build 4111 parameters
 $nsRowAnchor = "<TR id=ExtractDialogWidth>"
 $na = $t.IndexOf($nsRowAnchor)
 if ($na -lt 0) { throw "anchor not found: ExtractDialogWidth for 4111 rows" }
@@ -99,6 +99,22 @@ if ($t.IndexOf("<TR id=ConfigCheck>") -lt 0)
     $ccIdx = $t.IndexOf($ccAnchor)
     if ($ccIdx -lt 0) { throw "anchor not found: ShowStartMenu for 4112 row" }
     $t = $t.Insert($ccIdx, (U8 "row_4112_utf8.txt") + "`r`n")
+}
+# build 4114: installation scope parameters
+if ($t.IndexOf("<TR id=InstallScope>") -lt 0)
+{
+    $isAnchor = "<TR id=ShowStartMenu>"
+    $isIdx = $t.IndexOf($isAnchor)
+    if ($isIdx -lt 0) { throw "anchor not found: ShowStartMenu for 4114 rows" }
+    $t = $t.Insert($isIdx, (U8 "row_4114_utf8.txt") + "`r`n")
+}
+# build 4114: LiveMode parameter
+if ($t.IndexOf("<TR id=LiveMode>") -lt 0)
+{
+    $lmAnchor = "<TR id=KeepOnError>"
+    $lmIdx = $t.IndexOf($lmAnchor)
+    if ($lmIdx -lt 0) { throw "anchor not found: KeepOnError for LiveMode row" }
+    $t = $t.Insert($lmIdx, (U8 "row_livemode_4114_utf8.txt") + "`r`n")
 }
 
 W1251 $p $t
@@ -159,10 +175,10 @@ if ($htb.IndexOf('<TH class=hist colSpan=2><BR>1.9.0 SCREENS') -lt 0)
     if ($rowScr -lt 0) { $rowScr = $libScr }
     $htb = $htb.Insert($rowScr, (U8 "row_history_b_screens_utf8.txt") + [Environment]::NewLine)
 }
-# history_b: 1.9.0 NSIS module / RTF / beta 4111 on top of the screens block
+# history_b: 1.9.0 Wizard module / RTF / beta 4111 on top of the screens block
 $libScr4111 = $htb.IndexOf('<TH class=hist colSpan=2><BR>1.9.0 SCREENS')
 if ($libScr4111 -lt 0) { throw "history_b anchor not found: 1.9.0 SCREENS" }
-if ($htb.IndexOf('<TH class=hist colSpan=2><BR>1.9.0 NSIS') -lt 0)
+if ($htb.IndexOf('<TH class=hist colSpan=2><BR>1.9.0 Wizard') -lt 0)
 {
     $row4111 = $htb.LastIndexOf("<TR>", $libScr4111)
     if ($row4111 -lt 0) { $row4111 = $libScr4111 }
@@ -178,6 +194,15 @@ if ($htb.IndexOf("4112)") -lt 0)
         if ($row4112 -lt 0) { $row4112 = $m4111.Index }
         $htb = $htb.Insert($row4112, (U8 "row_history_b_4112_utf8.txt") + [Environment]::NewLine)
     }
+}
+# history_b: 1.9.0 build 4114 on top of the 4112 block
+if ($htb.IndexOf("4114)") -lt 0)
+{
+    $m4112 = [regex]::Match($htb, 'colSpan=2><BR>[^<]*4112')
+    if (-not $m4112.Success) { throw "history_b anchor not found: 4112" }
+    $row4114 = $htb.LastIndexOf("<TR>", $m4112.Index)
+    if ($row4114 -lt 0) { $row4114 = $m4112.Index }
+    $htb = $htb.Insert($row4114, (U8 "row_history_b_4114_utf8.txt") + [Environment]::NewLine)
 }
 W1251 $hpb $htb
 
@@ -235,7 +260,7 @@ $h = InsertAfterLocal $h "fileops.html" (U8 "toc_portable_utf8.txt")
 $h = InsertAfterLocal $h "portable.html" (U8 "toc_porting_utf8.txt")
 $h = InsertAfterLocal $h "porting.html" (U8 "toc_uninstall_utf8.txt")
 $h = InsertAfterLocal $h "uninstall.html" (U8 "toc_screens_utf8.txt")
-$h = InsertAfterLocal $h "screens.html" (U8 "toc_nsis_utf8.txt")
+$h = InsertAfterLocal $h "screens.html" (U8 "toc_wizard_utf8.txt")
 # --- TOC entries for the new functions (inserted into the parameters book) ---
 function New-TocEntry([string]$name)
 {
@@ -278,6 +303,12 @@ $h = Add-TocBeforeName $h "ExtractOnlyList" "SingleInstance"
 $h = Add-TocBeforeName $h "Move"        "ExtractOnly"
 $h = Add-TocBeforeName $h "Copy"        "Move"
 $h = Add-TocBeforeName $h "KillProcess" "Copy"
+# --- build 4114: installation scope and LiveMode entries ---
+$h = Add-TocBeforeName $h "LiveMode" "Portable"
+$h = Add-TocBeforeName $h "InstallScope" "HelpText"
+$h = Add-TocBeforeName $h "ShowInstallScope" "HelpText"
+$h = Add-TocBeforeName $h "InstallScopeTitle" "HelpText"
+$h = Add-TocBeforeName $h "InstallScopeText" "HelpText"
 # --- TOC entries for license / contents / finish / footer parameters ---
 foreach ($scrName in @("HomePageUrl","HomePageText","RunOnFinishText","RunOnFinish","ContentsText","ContentsTitle","ShowContents","LicenseRequired","LicenseAcceptText","LicenseText","LicenseTitle"))
 {

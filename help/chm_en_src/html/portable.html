@@ -28,7 +28,7 @@ archive extraction
   -&gt; RegistryRestore (rollback)
   -&gt; RunAfter
   -&gt; Delete
-  -&gt; Portable: extracted folder and the exe removed
+  -&gt; Portable: extracted folder and one-shot exe removed (PortableApp keeps the launcher exe)
 </PRE>
 
 <H3>Quick start</H3>
@@ -130,6 +130,21 @@ PortableFallback="local"</PRE>
 <P>No dialog appears in any mode: <TT>DataDir</TT> and <TT>PortableFallback</TT> report
 only through <TT>LogFile</TT>. This matters for <TT>RegistryRestore</TT>: the key snapshot
 lives in the process memory, so a crash skips the rollback.</P>
+<H3><TT>LiveMode</TT>: local copy of <TT>DataDir</TT></H3>
+
+<P><TT>LiveMode="1"</TT> works on a local copy of the portable settings: the contents
+of <TT>DataDir</TT> are copied to
+<TT>%LOCALAPPDATA%\7zSFX\Live\&lt;name&gt;_&lt;pid&gt;\Data</TT>, the application works
+with that copy, and the changes are synchronized back to <TT>DataDir</TT> on exit.
+On read-only media the working data is placed in
+<TT>%LOCALAPPDATA%\SfxPortable\&lt;name&gt;\Data</TT>. The parameter requires
+<TT>DataDir</TT>; details are written to <TT>LogFile</TT> as <TT>[live] ...</TT> lines.</P>
+
+<PRE class=pre40>
+DataDir="Data"
+LiveMode="1"
+</PRE>
+
 <H3><TT>Portable</TT></H3>
 
 <P><TT>Portable="1"</TT> enables the whole profile:</P>
@@ -139,13 +154,13 @@ lives in the process memory, so a crash skips the rollback.</P>
 <LI><TT>RunProgram</TT> always waits for the application (like the <TT>waitall:</TT> prefix);</LI>
 <LI>after exit <TT>DataDir</TT>, <TT>RegistrySave</TT>, <TT>RegistryCleanup</TT> and
 <TT>RegistryRestore</TT> run;</LI>
-<LI>the temporary folder and the exe itself are removed.</LI>
+<LI>the temporary folder and the one-shot exe are removed; <TT>PortableApp</TT> keeps the launcher exe.</LI>
 </UL>
 
 <H3>One line: <TT>PortableApp</TT></H3>
 <P><TT>PortableApp="Vendor\App"</TT> replaces four parameters at once: it enables the
 portable profile, uses <TT>Data</TT> next to the package, and saves/restores the key
-<TT>HKCU\Software\Vendor\App</TT>.</P>
+<TT>HKCU\Software\Vendor\App</TT>; the launcher exe is not deleted.</P>
 <PRE>PortableApp="MyVendor\MyApp"
 PortableProfile="1"
 PortableExclude="cache;*.log"

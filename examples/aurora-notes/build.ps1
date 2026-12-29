@@ -1,8 +1,8 @@
-# Build the Aurora Notes example: setup = [NSIS module] + nsis.ini + payload.7z
+# Build the Aurora Notes example: setup = [Wizard module] + wizard.ini + payload.7z
 #
 # Usage:
 #   powershell -ExecutionPolicy Bypass -File .\build.ps1
-#   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Module "..\..\output\7zsd_NSIS_x64.sfx" -Out aurora-notes-setup-x64.exe
+#   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Module "..\..\output\7zsd_Wizard_x64.sfx" -Out aurora-notes-setup-x64.exe
 
 param(
     [string]$Module = "",
@@ -14,7 +14,7 @@ param(
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 $root = Split-Path -Parent (Split-Path -Parent $here)
-if (-not $Module) { $Module = Join-Path $root "output\7zsd_NSIS.sfx" }
+if (-not $Module) { $Module = Join-Path $root "output\7zsd_Wizard.sfx" }
 if (-not (Test-Path $Module)) { throw "Module not found: $Module" }
 
 if (-not $SevenZip) {
@@ -41,7 +41,7 @@ finally { Pop-Location }
 if (-not (Test-Path $archive)) { throw "archive build failed" }
 
 Remove-Item $exe -Force -ErrorAction SilentlyContinue
-cmd /c "copy /b `"$Module`" + `"$(Join-Path $here 'nsis.ini')`" + `"$archive`" `"$exe`"" | Out-Null
+cmd /c "copy /b `"$Module`" + `"$(Join-Path $here 'wizard.ini')`" + `"$archive`" `"$exe`"" | Out-Null
 if (-not (Test-Path $exe)) { throw "setup build failed" }
 
 "OK"
