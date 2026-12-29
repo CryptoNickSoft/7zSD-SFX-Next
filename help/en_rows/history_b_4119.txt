@@ -1,0 +1,14 @@
+<TR>
+    <TH class=hist colSpan=2><BR>1.9.0 RTF, COMMAND LINE AND RUNPROGRAM FIXES  (Build 4119) 29.12.2026</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>RTF in Wizard and classic dialogs of all modules; RTF for <tt>PasswordText</tt> and <tt>PasswordWrongText</tt>, correct layout of password windows</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Command line arguments (including the path to a file dragged onto the SFX) are passed only to the <tt>RunProgram</tt> command that is actually launched; a skipped x86/x64 line no longer resets the command line for the next one</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Relative <tt>RunProgram</tt>/<tt>AutoInstall</tt> commands with arguments (for example, <tt>install.bat 2</tt>) are found in the extraction folder again; the executable path is resolved separately from the arguments</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Module build version raised to 1.9.0.4119; all 14 x86/x64 modules rebuilt</TD></TR>

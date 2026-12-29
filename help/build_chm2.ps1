@@ -204,6 +204,15 @@ if ($htb.IndexOf("4114)") -lt 0)
     if ($row4114 -lt 0) { $row4114 = $m4112.Index }
     $htb = $htb.Insert($row4114, (U8 "row_history_b_4114_utf8.txt") + [Environment]::NewLine)
 }
+# history_b: 1.9.0 build 4119 on top of the 4114 block
+if ($htb.IndexOf("4119)") -lt 0)
+{
+    $m4114 = [regex]::Match($htb, 'colSpan=2><BR>[^<]*4114')
+    if (-not $m4114.Success) { throw "history_b anchor not found: 4114" }
+    $row4119 = $htb.LastIndexOf("<TR>", $m4114.Index)
+    if ($row4119 -lt 0) { $row4119 = $m4114.Index }
+    $htb = $htb.Insert($row4119, (U8 "row_history_b_4119_utf8.txt") + [Environment]::NewLine)
+}
 W1251 $hpb $htb
 
 # configinfo: note the new parameters

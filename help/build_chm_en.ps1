@@ -373,6 +373,10 @@ Insert-Before (Join-Path $dst "history_b.html") '<TH class=hist colSpan=2><BR>1.
 $history4114 = [IO.File]::ReadAllText((Join-Path $root "en_rows\history_b_4114.txt"), [Text.Encoding]::UTF8)
 Insert-Before (Join-Path $dst "history_b.html") '<TH class=hist colSpan=2><BR>1.9.0 CONFIGURATION, COMPONENTS AND TESTS' $history4114
 
+# build 4119 history entry
+$history4119 = [IO.File]::ReadAllText((Join-Path $root "en_rows\history_b_4119.txt"), [Text.Encoding]::UTF8)
+Insert-Before (Join-Path $dst "history_b.html") '<TH class=hist colSpan=2><BR>1.9.0 INSTALL SCOPE, WIZARD AND LIVEMODE' $history4119
+
 $loaderPage = @'
 <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
 <HTML><HEAD><meta http-equiv="Content-Language" content="en">
@@ -434,7 +438,7 @@ $hhp += 'Contents file=7zSD_EN.hhc'
 $hhp += 'Default topic=intro.html'
 $hhp += 'Display compile progress=No'
 $hhp += 'Language=0x409 English (United States)'
-$hhp += 'Title=Modified 7z SFX Module (1.9.0 develop build 4114)'
+$hhp += 'Title=Modified 7z SFX Module (1.9.0 develop build 4119)'
 $hhp += 'Full-text search=No'
 $hhp += ''
 $hhp += '[FILES]'

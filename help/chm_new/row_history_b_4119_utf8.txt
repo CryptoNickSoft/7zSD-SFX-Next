@@ -1,0 +1,14 @@
+<TR>
+    <TH class=hist colSpan=2><BR>1.9.0 ИСПРАВЛЕНИЯ RTF, КОМАНДНОЙ СТРОКИ И RUNPROGRAM  (сборка 4119) 29.12.2026</TH></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>RTF в окнах Wizard и классических диалогах всех модулей; RTF для <tt>PasswordText</tt> и <tt>PasswordWrongText</tt>, корректная раскладка окон пароля</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Аргументы командной строки (включая путь к файлу, перетащенному на SFX) передаются только реально запускаемой команде <tt>RunProgram</tt>; пропущенная строка x86/x64 больше не сбрасывает командную строку для следующей</TD></TR>
+  <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Относительные <tt>RunProgram</tt>/<tt>AutoInstall</tt> с аргументами (например, <tt>install.bat 2</tt>) снова ищутся в папке распаковки; путь к исполняемому файлу разрешается отдельно от аргументов</TD></TR>
+  <TR>
+    <TD class=hist>#</TD>
+    <TD class=hist>Версия модулей поднята до 1.9.0.4119; пересобраны все 14 модулей x86/x64</TD></TR>
