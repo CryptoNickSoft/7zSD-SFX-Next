@@ -95,7 +95,7 @@ foreach ($m in @('7zsd_LZMA.sfx','7zsd_LZMA_x64.sfx','7zsd_All.sfx','7zsd_All_x6
     $rc = RunExe $exe @('-RegistryRemove','-y')
     $row['D_remove'] = if ((-not (Test-Path 'HKCU:\Software\SfxT9rm')) -and (Test-Path 'HKCU:\Software\SfxT9\KeepMe') -and $rc -eq 0) { 'PASS' } else { "FAIL rc=$rc" }
 
-    # --- E: portable waits, drops temp and deletes itself
+    # --- E: portable waits, drops temp and registry, keeps the SFX on disk
     CleanReg
     $cfg = Cfg 'cfgE.txt' @(
         'Portable="1"',
@@ -109,9 +109,30 @@ foreach ($m in @('7zsd_LZMA.sfx','7zsd_LZMA_x64.sfx','7zsd_All.sfx','7zsd_All_x6
     $after = @(Get-ChildItem $env:TEMP -Directory | ForEach-Object Name)
     $leaked = @($after | Where-Object { $before -notcontains $_ })
     Start-Sleep -Seconds 2
-    $row['E_portable'] = if ((-not (Test-Path $exe)) -and ($leaked.Count -eq 0) -and (-not (Test-Path 'HKCU:\Software\SfxP9')) -and $rc -eq 0) { 'PASS' }
-                        elseif ((-not (Test-Path $exe)) -and $leaked.Count -eq 0 -and (-not (Test-Path 'HKCU:\Software\SfxP9'))) { 'PASS' }
-                        else { "FAIL rc=$rc leaked=$($leaked -join ',')" }
+    $row['E_portable'] = if ((Test-Path $exe) -and ($leaked.Count -eq 0) -and (-not (Test-Path 'HKCU:\Software\SfxP9')) -and $rc -eq 0) { 'PASS' }
+                        else { "FAIL rc=$rc exists=$(Test-Path $exe) leaked=$($leaked -join ',')" }
+
+    # --- F: portable with explicit SelfDelete=1 deletes the SFX
+    CleanReg
+    $cfg = Cfg 'cfgF.txt' @(
+        'Portable="1"',
+        'SelfDelete="1"',
+        'Registry="HKCU\\Software\\SfxP9,Seen,REG_SZ,yes"',
+        'RegistryCleanup="HKCU\\Software\\SfxP9"',
+        'RunProgram="hidcon:waitall:cmd /c exit"'
+    )
+    $exe = Build $mod $cfg 'f.exe'
+    $before = @(Get-ChildItem $env:TEMP -Directory | ForEach-Object Name)
+    $rc = RunExe $exe $null
+    $gone = $false
+    for ($k = 0; $k -lt 24; $k++) {
+        if (-not (Test-Path $exe)) { $gone = $true; break }
+        Start-Sleep -Milliseconds 250
+    }
+    $after = @(Get-ChildItem $env:TEMP -Directory | ForEach-Object Name)
+    $leaked = @($after | Where-Object { $before -notcontains $_ })
+    $row['F_portable_selfdelete'] = if ($gone -and ($leaked.Count -eq 0) -and (-not (Test-Path 'HKCU:\Software\SfxP9')) -and $rc -eq 0) { 'PASS' }
+                                   else { "FAIL rc=$rc exists=$(Test-Path $exe) leaked=$($leaked -join ',')" }
 
     $results += [pscustomobject]$row
     CleanReg

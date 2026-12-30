@@ -25,8 +25,8 @@
     установки»: имя текущего пользователя, требуемое и свободное место на
     диске, обзор с пути в поле; сглаженные радиокнопки, полоса прокрутки по
     системной теме;
-  - Portable="1" без DataDir больше не создаёт папку Data и по-прежнему удаляет
-    одноразовый exe; PortableApp сохраняет exe лаунчера;
+  - Portable="1" без DataDir больше не создаёт папку Data; файл SFX при Portable="1"
+    остаётся на диске (удаляется только при SelfDelete="1"); PortableApp сохраняет exe лаунчера;
   - параметры Wizard-мастера предыдущих сборок: ShowLanguage, LanguageTitle,
     LanguageText, LanguageList, ShowComponents, ComponentsTitle, ComponentsText,
     Component1..Component10, ShowStartMenu, StartMenuTitle, StartMenuText,

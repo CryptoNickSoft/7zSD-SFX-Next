@@ -28,7 +28,7 @@
   -&gt; RegistryRestore (откат)
   -&gt; RunAfter
   -&gt; Delete
-  -&gt; Portable: удаление распакованной папки и одноразового exe (PortableApp сохраняет exe лаунчера)
+  -&gt; Portable: удаление распакованной папки; файл SFX остаётся на диске (удаляется только при SelfDelete="1"), PortableApp сохраняет exe лаунчера
 </PRE>
 
 <H3>Быстрый старт</H3>
@@ -50,7 +50,8 @@ RegistryCleanup="HKCU\Software\Vendor\MyApp\Cache"
 
 <P>Распаковали во временную папку, записали ключи, подложили настройки из <TT>Data</TT>,
 запустили приложение и дождались его закрытия, вернули реестр в исходное состояние,
-удалили временную папку и одноразовый exe (для <TT>PortableApp</TT> exe лаунчера сохраняется).</P>
+удалили временную папку; файл SFX остаётся на диске (удаляется только при <TT>SelfDelete="1"</TT>;
+для <TT>PortableApp</TT> exe лаунчера сохраняется).</P>
 
 <H3>Синтаксис <TT>Registry</TT></H3>
 
@@ -158,7 +159,7 @@ LiveMode="1"
 <LI><TT>RunProgram</TT> принудительно ждёт завершения приложения (как префикс <TT>waitall:</TT>);</LI>
 <LI>после выхода выполняются <TT>DataDir</TT>, <TT>RegistrySave</TT>,
 <TT>RegistryCleanup</TT> и <TT>RegistryRestore</TT>;</LI>
-<LI>временная папка и одноразовый exe удаляются; для <TT>PortableApp</TT> exe лаунчера сохраняется.</LI>
+<LI>временная папка удаляется; файл SFX остаётся на диске и удаляется только при <TT>SelfDelete="1"</TT>; для <TT>PortableApp</TT> exe лаунчера сохраняется.</LI>
 </UL>
 
 <H3>Одна строка: <TT>PortableApp</TT></H3>

@@ -10,5 +10,8 @@
     <TD class=hist>*</TD>
     <TD class=hist>Относительные <tt>RunProgram</tt>/<tt>AutoInstall</tt> с аргументами (например, <tt>install.bat 2</tt>) снова ищутся в папке распаковки; путь к исполняемому файлу разрешается отдельно от аргументов</TD></TR>
   <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Изменено: <tt>Portable="1"</tt> больше не удаляет файл SFX после выхода; файл остаётся на диске, самоудаление — только при <tt>SelfDelete="1"</tt> (<tt>PortableApp</tt> сохраняет exe лаунчера)</TD></TR>
+  <TR>
     <TD class=hist>#</TD>
     <TD class=hist>Версия модулей поднята до 1.9.0.4119; пересобраны все 14 модулей x86/x64</TD></TR>

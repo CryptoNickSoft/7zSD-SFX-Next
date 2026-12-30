@@ -1,7 +1,7 @@
 #ifndef _PORT_COMPAT_H_INCLUDED_
 #define _PORT_COMPAT_H_INCLUDED_
 
-/* Compatibility layer: 7zSFX (2016 API) -> 7-Zip 26.06 */
+/* Compatibility layer: 7zSFX (2016 API) -> 7-Zip 26.07 */
 
 /* The modern Z7 macros end with "private:", while the old MY_* macros
    left the following members public. Restore the old behaviour. */

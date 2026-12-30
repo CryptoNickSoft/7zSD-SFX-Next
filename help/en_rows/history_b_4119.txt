@@ -10,5 +10,8 @@
     <TD class=hist>*</TD>
     <TD class=hist>Relative <tt>RunProgram</tt>/<tt>AutoInstall</tt> commands with arguments (for example, <tt>install.bat 2</tt>) are found in the extraction folder again; the executable path is resolved separately from the arguments</TD></TR>
   <TR>
+    <TD class=hist>*</TD>
+    <TD class=hist>Changed: <tt>Portable="1"</tt> no longer deletes the SFX file after exit; the file stays on disk, self-delete only with <tt>SelfDelete="1"</tt> (<tt>PortableApp</tt> keeps the launcher exe)</TD></TR>
+  <TR>
     <TD class=hist>#</TD>
     <TD class=hist>Module build version raised to 1.9.0.4119; all 14 x86/x64 modules rebuilt</TD></TR>

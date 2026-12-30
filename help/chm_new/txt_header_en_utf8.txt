@@ -23,8 +23,8 @@ What's new in this build:
   - password dialog: show/hide password button ("eye"); Destination Folder
     page: current user name, required and free disk space, browse starts from
     the path in the field; anti-aliased radio buttons, theme scroll bar;
-  - Portable="1" without DataDir no longer creates the Data folder and still
-    deletes the one-shot exe; PortableApp keeps the launcher exe;
+  - Portable="1" without DataDir no longer creates the Data folder; the SFX file
+    stays on disk (deleted only when SelfDelete="1"); PortableApp keeps the launcher exe;
   - Wizard parameters from previous builds: ShowLanguage, LanguageTitle,
     LanguageText, LanguageList, ShowComponents, ComponentsTitle, ComponentsText,
     Component1..Component10, ShowStartMenu, StartMenuTitle, StartMenuText,

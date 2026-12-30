@@ -136,7 +136,8 @@
       <P><B><TT>Portable</TT>="1"</B></P></TD>
     <TD class=main>
       <P>Портативный профиль: только временная папка, ожидание приложения,
-      очистка реестра, удаление папки и exe. <TT>InstallPath</TT> игнорируется.</P></TD></TR>
+      очистка реестра и удаление временной папки; файл SFX остаётся на диске
+      (удаляется только при <TT>SelfDelete="1"</TT>). <TT>InstallPath</TT> игнорируется.</P></TD></TR>
   <TR id=KeepOnError>
     <TD class=main>
       <P><B><TT>KeepOnError</TT>="1"</B></P></TD>

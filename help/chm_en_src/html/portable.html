@@ -28,7 +28,7 @@ archive extraction
   -&gt; RegistryRestore (rollback)
   -&gt; RunAfter
   -&gt; Delete
-  -&gt; Portable: extracted folder and one-shot exe removed (PortableApp keeps the launcher exe)
+  -&gt; Portable: extracted folder removed; the SFX file stays on disk (deleted only when SelfDelete="1"; PortableApp keeps the launcher exe)
 </PRE>
 
 <H3>Quick start</H3>
@@ -154,7 +154,7 @@ LiveMode="1"
 <LI><TT>RunProgram</TT> always waits for the application (like the <TT>waitall:</TT> prefix);</LI>
 <LI>after exit <TT>DataDir</TT>, <TT>RegistrySave</TT>, <TT>RegistryCleanup</TT> and
 <TT>RegistryRestore</TT> run;</LI>
-<LI>the temporary folder and the one-shot exe are removed; <TT>PortableApp</TT> keeps the launcher exe.</LI>
+<LI>the temporary folder is removed; the SFX file stays on disk and is deleted only when <TT>SelfDelete="1"</TT> is set; <TT>PortableApp</TT> keeps the launcher exe.</LI>
 </UL>
 
 <H3>One line: <TT>PortableApp</TT></H3>

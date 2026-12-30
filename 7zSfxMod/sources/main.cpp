@@ -1269,13 +1269,76 @@ static bool IsCmdLineArchiveName( LPCWSTR lpwszToken )
     if( SfxFileHas7zSignature( lpwszToken ) != false )
         return true;
     // name-based fallback: keep the legacy behaviour for ".7z" names (so a typo
-    // still produces the open error dialog) and for ".001"/".0001" volume sets
+    // still produces the open error dialog) and for ".001"/".0001" volume sets.
+    // Only the base name is checked: a directory such as "data.7z\file.bin"
+    // must not turn an ordinary argument into an archive.
+    LPCWSTR lpwszName = lpwszToken;
     for( LPCWSTR p = lpwszToken; *p != L'\0'; p++ )
     {
-        if( *p == L'.' && (p[1]|0x20) == L'7' && (p[2]|0x20) == L'z' )
-            return true;
+        if( *p == L'\\' || *p == L'/' )
+            lpwszName = p + 1;
     }
+    int nNameLen = (int)wcslen( lpwszName );
+    if( nNameLen > 3 && lpwszName[nNameLen-3] == L'.' &&
+            (lpwszName[nNameLen-2]|0x20) == L'7' && (lpwszName[nNameLen-1]|0x20) == L'z' )
+        return true;
     return IsVolumeNameSuffix( lpwszToken );
+}
+
+// Loader mode only: take the first positional archive argument as the payload
+// and remove that token from the command line. Everything else (including
+// further archive-like arguments) stays available to RunProgram. The "-!"
+// delimiter ends SFX argument processing, so tokens after it are never taken.
+static bool SfxExtractCmdLineArchive( CSfxStringU& strCmdLine )
+{
+    LPWSTR pszCmd = strCmdLine.GetBuffer(0);
+    LPWSTR p = pszCmd;
+    bool fTaken = false;
+    while( *p != L'\0' )
+    {
+        while( *p != L'\0' && ((unsigned)*p) <= L' ' )
+            p++;
+        if( *p == L'\0' )
+            break;
+        LPWSTR pTokenStart = p;
+        LPWSTR pTokenValue = p;
+        bool fQuoted = (*p == L'"');
+        if( fQuoted != false )
+        {
+            pTokenValue = ++p;
+            while( *p != L'\0' && *p != L'"' )
+                p++;
+        }
+        else
+        {
+            while( *p != L'\0' && ((unsigned)*p) > L' ' )
+                p++;
+        }
+        WCHAR cSave = *p;
+        *p = L'\0';
+        if( fQuoted == false && lstrcmpW( pTokenValue, L"-!" ) == 0 )
+        {
+            *p = cSave;
+            break;
+        }
+        if( IsCmdLineArchiveName( pTokenValue ) != false )
+        {
+            g_strCmdLineArchive = pTokenValue;
+            LPWSTR pBlankEnd = p;
+            *p = cSave;
+            if( fQuoted != false && cSave == L'"' )
+                pBlankEnd = p + 1;
+            for( LPWSTR q = pTokenStart; q < pBlankEnd; q++ )
+                *q = L' ';
+            fTaken = true;
+            break;
+        }
+        *p = cSave;
+        if( fQuoted != false && cSave == L'"' )
+            p++;
+    }
+    strCmdLine.ReleaseBuffer();
+    return fTaken;
 }
 #ifdef _SFX_USE_CUSTOM_EXCEPTIONS
 int APIENTRY WinMain2( HINSTANCE hInstance,
@@ -1331,52 +1394,6 @@ int APIENTRY WinMain( HINSTANCE hInstance,
 
 	strCmdLine = LoadQuotedString( ::GetCommandLine(), tmpstr );
 	    ReplaceHexChars( strCmdLine );
-
-    // External archive: path from the command line (argument or drag & drop)
-    {
-        LPWSTR pszCmd = strCmdLine.GetBuffer(0);
-        LPWSTR p = pszCmd;
-        while( *p != L'\0' )
-        {
-            while( *p != L'\0' && ((unsigned)*p) <= L' ' )
-                p++;
-            if( *p == L'\0' )
-                break;
-            LPWSTR pTokenStart = p;
-            LPWSTR pTokenValue = p;
-            bool fQuoted = (*p == L'"');
-            if( fQuoted != false )
-            {
-                pTokenValue = ++p;
-                while( *p != L'\0' && *p != L'"' )
-                    p++;
-            }
-            else
-            {
-                while( *p != L'\0' && ((unsigned)*p) > L' ' )
-                    p++;
-            }
-            WCHAR cSave = *p;
-            *p = L'\0';
-            if( IsCmdLineArchiveName( pTokenValue ) != false )
-            {
-                g_strCmdLineArchive = pTokenValue;
-                LPWSTR pBlankEnd = p;
-                *p = cSave;
-                if( fQuoted != false && cSave == L'"' )
-                    pBlankEnd = p + 1;
-                for( LPWSTR q = pTokenStart; q < pBlankEnd; q++ )
-                    *q = L' ';
-            }
-            else
-            {
-                *p = cSave;
-            }
-            if( fQuoted != false && cSave == L'"' )
-                p++;
-        }
-        strCmdLine.ReleaseBuffer();
-    }
 	LPCWSTR str = strCmdLine;
 #ifdef _SFX_USE_ENVIRONMENT_VARS
 	SfxAddEnvironmentVarWithAlias( SFX_ENV_VAR_MODULE_PLATFORM, PLATFORM_NAME_W );
@@ -1640,49 +1657,6 @@ SetConfigVariables();
 SfxLogInit();
 	SfxConfigValidate();
 
-    // External archive mode:
-    //   loader.exe archive.7z   (argument or drag & drop)
-    //   Archive="archive.7z"    (optional fallback in loader config)
-    bool fExternalArchive = false;
-    CSfxStringU archivePathSrc;
-    bool fArchiveFromCmdLine = false;
-    if( g_strCmdLineArchive.IsEmpty() == false )
-    {
-        archivePathSrc = g_strCmdLineArchive;
-        fArchiveFromCmdLine = true;
-    }
-    else if( (lpwszValue = GetTextConfigValue(CFG_ARCHIVE)) != NULL && lpwszValue[0] != L'\0' )
-    {
-        archivePathSrc = lpwszValue;
-        ReplaceVariables( archivePathSrc );
-    }
-    if( archivePathSrc.IsEmpty() == false )
-    {
-        CSfxStringU archivePath = archivePathSrc;
-        bool fAbsolute = (archivePath.Len() > 1 && archivePath[1] == L':')
-            || (archivePath.Len() > 1 && archivePath[0] == L'\\' && archivePath[1] == L'\\');
-        if( fAbsolute == false && fArchiveFromCmdLine == false )
-        {
-            CSfxStringU strPath = strSfxFolder;
-            if( strPath.Len() > 0 && strPath[strPath.Len()-1] != L'\\' )
-                strPath += L'\\';
-            strPath += (LPCWSTR)archivePath;
-            archivePath = strPath;
-        }
-        // diagnostics: any file name is accepted, so record what the loader picked
-        SfxLogAppend( fArchiveFromCmdLine ? L"[loader] archive from command line:" : L"[loader] archive from config:" );
-        SfxLogAppend( (LPCWSTR)archivePath );
-        if( SfxFileHas7zSignature( (LPCWSTR)archivePath ) == false )
-            SfxLogAppend( L"[loader] warning: file has no 7z signature" );
-
-        if( gSfxArchive.Reopen( archivePath ) == false )
-        {
-            SfxErrorDialog( TRUE, ERR_OPEN_ARCHIVE, (LPCWSTR)archivePath );
-            return ERRC_OPEN_ARCHIVE;
-        }
-        fExternalArchive = true;
-    }
-
 #ifdef _SFX_USE_ELEVATION
     // Elevate before the archive is opened. An archive with an encrypted
     // header asks for the password inside Open(), and the elevated restart
@@ -1709,18 +1683,106 @@ SfxLogInit();
 #ifdef SFX_CRYPTO
 	bool fDeferPasswordPrompt = ( fExtractOnlyList == false &&
 			GetTextConfigValue(CFG_EXTRACTONLYLIST) == NULL ) ? true : false;
-	if( fDeferPasswordPrompt != false )
-		CSfxArchive::CPassword::SetDeferPrompt( true );
 #endif
-	fArchiveOpened = gSfxArchive.Open();
+
+    // External archive mode is loader-only:
+    //   loader.exe archive.7z   (argument or drag & drop)
+    //   Archive="archive.7z"    (optional fallback in loader config)
+    // A normal SFX with an embedded payload must never turn a positional .7z
+    // argument into the payload: that argument belongs to RunProgram.
+    bool fExternalArchive = false;
+    LPCWSTR lpwszArchiveCfg = GetTextConfigValue( CFG_ARCHIVE );
+    bool fArchiveConfigured = ( lpwszArchiveCfg != NULL && lpwszArchiveCfg[0] != L'\0' );
+
+    if( fArchiveConfigured == false )
+    {
+        // Try the embedded archive first (with the same deferred password
+        // prompt as the final open below).
 #ifdef SFX_CRYPTO
-	if( fDeferPasswordPrompt != false )
-	{
-		CSfxArchive::CPassword::SetDeferPrompt( false );
-		if( fArchiveOpened == false && CSfxArchive::CPassword::WasPromptDeferred() != false )
-			fArchiveOpenDeferred = true;
-	}
+        if( fDeferPasswordPrompt != false )
+            CSfxArchive::CPassword::SetDeferPrompt( true );
 #endif
+        fArchiveOpened = gSfxArchive.Open();
+#ifdef SFX_CRYPTO
+        if( fDeferPasswordPrompt != false )
+        {
+            CSfxArchive::CPassword::SetDeferPrompt( false );
+            if( fArchiveOpened == false && CSfxArchive::CPassword::WasPromptDeferred() != false )
+                fArchiveOpenDeferred = true;
+        }
+#endif
+    }
+
+    bool fEmbeddedArchive = ( fArchiveOpened != false || fArchiveOpenDeferred != false );
+#ifdef SFX_CRYPTO
+    // The embedded archive existed but asked for a password and was canceled:
+    // still not a loader, let the normal open error path report it below.
+    if( fEmbeddedArchive == false && CSfxArchive::CPassword::GetAttempts() > 0 )
+        fEmbeddedArchive = true;
+#endif
+    if( fArchiveConfigured != false || fEmbeddedArchive == false )
+    {
+        CSfxStringU archivePathSrc;
+        bool fArchiveFromCmdLine = false;
+        // In loader mode the first positional archive argument is the payload
+        // and is removed from the command line; remaining arguments stay for
+        // RunProgram.
+        if( SfxExtractCmdLineArchive( strCmdLine ) != false )
+        {
+            archivePathSrc = g_strCmdLineArchive;
+            fArchiveFromCmdLine = true;
+            // Rebuild the parsed command line without the archive token.
+            gSfxArchive.SetCommandLine( strCmdLine );
+            if( (str=ParseCommandLineParameters()) == NULL )
+                return ERR_CONFIG_CMDLINE;
+        }
+        else if( fArchiveConfigured != false )
+        {
+            archivePathSrc = lpwszArchiveCfg;
+            ReplaceVariables( archivePathSrc );
+        }
+        if( archivePathSrc.IsEmpty() == false )
+        {
+            CSfxStringU archivePath = archivePathSrc;
+            bool fAbsolute = (archivePath.Len() > 1 && archivePath[1] == L':')
+                || (archivePath.Len() > 1 && archivePath[0] == L'\\' && archivePath[1] == L'\\');
+            if( fAbsolute == false && fArchiveFromCmdLine == false )
+            {
+                CSfxStringU strPath = strSfxFolder;
+                if( strPath.Len() > 0 && strPath[strPath.Len()-1] != L'\\' )
+                    strPath += L'\\';
+                strPath += (LPCWSTR)archivePath;
+                archivePath = strPath;
+            }
+            // diagnostics: any file name is accepted, so record what the loader picked
+            SfxLogAppend( fArchiveFromCmdLine ? L"[loader] archive from command line:" : L"[loader] archive from config:" );
+            SfxLogAppend( (LPCWSTR)archivePath );
+            if( SfxFileHas7zSignature( (LPCWSTR)archivePath ) == false )
+                SfxLogAppend( L"[loader] warning: file has no 7z signature" );
+
+            if( gSfxArchive.Reopen( archivePath ) == false )
+            {
+                SfxErrorDialog( TRUE, ERR_OPEN_ARCHIVE, (LPCWSTR)archivePath );
+                return ERRC_OPEN_ARCHIVE;
+            }
+            fExternalArchive = true;
+
+#ifdef SFX_CRYPTO
+            if( fDeferPasswordPrompt != false )
+                CSfxArchive::CPassword::SetDeferPrompt( true );
+#endif
+            fArchiveOpened = gSfxArchive.Open();
+#ifdef SFX_CRYPTO
+            if( fDeferPasswordPrompt != false )
+            {
+                CSfxArchive::CPassword::SetDeferPrompt( false );
+                if( fArchiveOpened == false && CSfxArchive::CPassword::WasPromptDeferred() != false )
+                    fArchiveOpenDeferred = true;
+            }
+#endif
+        }
+    }
+
 	if( fArchiveOpened == false && fArchiveOpenDeferred == false )
 	{
 		// report the missing volume instead of failing silently at extraction

@@ -20,7 +20,8 @@
   <TR id="Portable">
     <TD class="main"><P><B><tt>Portable</tt>="1"</B></P></TD>
     <TD class="main"><P>Portable profile: temporary folder only, waits for the application,
-    cleans the registry and removes the folder and the exe. <tt>InstallPath</tt> is ignored.</P></TD></TR>
+    cleans the registry and removes the temporary folder; the SFX file stays on disk
+    (deleted only when <tt>SelfDelete="1"</tt>). <tt>InstallPath</tt> is ignored.</P></TD></TR>
   <TR id="KeepOnError">
     <TD class="main"><P><B><tt>KeepOnError</tt>="1"</B></P></TD>
     <TD class="main"><P>Keeps the temporary folder when a registry, file operation or

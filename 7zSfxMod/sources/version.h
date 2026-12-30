@@ -6,7 +6,7 @@
 /*              by Oleg N. Scherbakov, mailto:oleg@7zsfx.info                */
 /* Revision:    4000                                                         */
 /* Updated:     Thu, 19 Nov 2026 12:00:00 GMT                                */
-/* Description: 7-Zip sources updated to 26.06                               */
+/* Description: 7-Zip sources updated to 26.07                               */
 /*              Version 1.8.0, build 4000                                    */
 /*              Loader mode, Password, SfxAuthor, Archive                    */
 /*---------------------------------------------------------------------------*/
@@ -347,7 +347,7 @@
 /*						Correct 'x86' and 'x64' prefixes workflow			 */
 /*						for 'RunProgram'									 */
 /*---------------------------------------------------------------------------*/
-#define VERSION_H_REVISION 4119
+#define VERSION_H_REVISION 4120
 #define VERSION_REVISION VERSION_H_REVISION
 
 #ifndef _VERSION_H_INCLUDED_
@@ -355,15 +355,15 @@
 
 #define VERSION_SFX_NUM_TEXT		"1.9.0"
 #define VERSION_SFX_NUM_BIN			1,9,0,VERSION_REVISION
-#define VERSION_SFX_DATE_EN			"December 29, 2026"
-#define VERSION_SFX_DATE_RU			"29 пїЅпїЅпїЅпїЅпїЅпїЅпїЅ 2026"
+#define VERSION_SFX_DATE_EN			"December 30, 2026"
+#define VERSION_SFX_DATE_RU			"30 декабря 2026"
 #define VERSION_SFX_BRANCH_EN		"develop"
 #define VERSION_SFX_BRANCH_RU		VERSION_SFX_BRANCH_EN
-#define VERSION_SFX_LEGAL_COPYRIGHT	"Copyright пїЅ 2005-2026 Oleg N. Scherbakov"
+#define VERSION_SFX_LEGAL_COPYRIGHT	"Copyright © 2005-2026 Oleg N. Scherbakov"
 
-#define VERSION_7ZIP_NUM_TEXT		"26.06"
-#define VERSION_7ZIP_DATE_EN		"November 6, 2026"
-#define VERSION_7ZIP_DATE_RU		"6 пїЅпїЅпїЅпїЅпїЅпїЅ 2026"
+#define VERSION_7ZIP_NUM_TEXT		"26.07"
+#define VERSION_7ZIP_DATE_EN		"December 29, 2026"
+#define VERSION_7ZIP_DATE_RU		"29 декабря 2026"
 #define VERSION_7ZIP_BRANCH_EN		""
 #define VERSION_7ZIP_BRANCH_RU		VERSION_7ZIP_BRANCH_EN
 
@@ -387,7 +387,7 @@
 #define VERSION_BUILD_TEXT	VERSION_BUILD_TEXT2(VERSION_REVISION)
 
 #define VERSION_SFX_TEXT_EN	VERSION_SFX_NUM_TEXT" "VERSION_SFX_BRANCH_EN" ["PLATFORM_NAME_A"] build "VERSION_BUILD_TEXT" ("VERSION_SFX_DATE_EN")"
-#define VERSION_SFX_TEXT_RU	VERSION_SFX_NUM_TEXT" "VERSION_SFX_BRANCH_RU" ["PLATFORM_NAME_A"] пїЅпїЅпїЅпїЅпїЅпїЅ "VERSION_BUILD_TEXT" ("VERSION_SFX_DATE_RU")"
+#define VERSION_SFX_TEXT_RU	VERSION_SFX_NUM_TEXT" "VERSION_SFX_BRANCH_RU" ["PLATFORM_NAME_A"] сборка "VERSION_BUILD_TEXT" ("VERSION_SFX_DATE_RU")"
 #define VERSION_7ZIP_TEXT_EN	VERSION_7ZIP_NUM_TEXT" "VERSION_7ZIP_BRANCH_EN" ("VERSION_7ZIP_DATE_EN")"
 #define VERSION_7ZIP_TEXT_RU	VERSION_7ZIP_NUM_TEXT" "VERSION_7ZIP_BRANCH_RU" ("VERSION_7ZIP_DATE_RU")"
 
